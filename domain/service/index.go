@@ -32,6 +32,8 @@ type Index struct {
 	cache port.Cache
 	// thumbs makes and keeps the thumbnails Thumb serves; set by WithThumbs.
 	thumbs port.Thumbs
+	// decodes holds a token per thumbnail being made, thumbDecodes at most.
+	decodes chan struct{}
 }
 
 // NewIndex returns the index use case over open and index. it reads no

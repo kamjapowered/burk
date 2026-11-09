@@ -31,8 +31,8 @@ type server struct {
 	refreshing sync.Mutex
 }
 
-// NewHandler returns burk serve's handler: the api over x, /raw out of the
-// packs under roots, and the app's files from static (index.html, app.js,
+// NewHandler returns burk serve's handler: the api over x, /raw and /thumb
+// out of the packs under roots, and the app's files from static (index.html, app.js,
 // style.css), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
 	s := &server{x: x, roots: roots, static: static}
@@ -50,6 +50,14 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 			return
 		}
 		writeError(w, http.StatusNotFound, fmt.Errorf("/raw needs an asset's id: /raw/<id>"))
+	})
+	mux.HandleFunc("GET /thumb/{id}", s.thumb)
+	mux.HandleFunc("/thumb/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writeError(w, http.StatusMethodNotAllowed, fmt.Errorf("%s /thumb: only GET", r.Method))
+			return
+		}
+		writeError(w, http.StatusNotFound, fmt.Errorf("/thumb needs an asset's id: /thumb/<id>"))
 	})
 	mux.HandleFunc("GET /app.js", s.file("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", s.file("style.css", "text/css; charset=utf-8"))

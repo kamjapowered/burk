@@ -103,6 +103,16 @@ func indexFile() (string, error) {
 	return filepath.Join(dir, "burk", "index.db"), nil
 }
 
+// thumbsDir is where burk keeps its thumbnails: ~/.cache/burk/thumbs, or
+// under $XDG_CACHE_HOME when it is set.
+func thumbsDir() (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("find the cache folder: %w", err)
+	}
+	return filepath.Join(dir, "burk", "thumbs"), nil
+}
+
 // gamesPath returns the games folder export writes into, absolute: games in
 // config.json.
 func gamesPath() (string, error) {

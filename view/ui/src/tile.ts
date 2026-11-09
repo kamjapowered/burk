@@ -25,8 +25,16 @@ function extension(name: string): string {
 // faceOf is what a tile shows of a above its name.
 function faceOf(a: Asset, name: string): Node {
   switch (a.kind) {
-    case "image":
-      return h("img", { src: `/raw/${a.id}`, alt: "", draggable: "false" });
+    case "image": {
+      // an image with no thumbnail (/thumb's 404) shows its extension instead.
+      const img = h("img", {
+        src: `/thumb/${a.id}`,
+        alt: "",
+        draggable: "false",
+        onerror: () => img.replaceWith(document.createTextNode(extension(name) || a.kind)),
+      });
+      return img;
+    }
     case "audio":
       if (a.duration_ms !== undefined) return document.createTextNode(durationText(a.duration_ms));
       break;
@@ -38,7 +46,7 @@ function faceOf(a: Asset, name: string): Node {
 
 // renderTile is the tile of a, the index-th hit: a div.tile carrying
 // data-id and data-index, its face, and a .name under it holding the file's
-// name, not its folders. an image's face is an <img> of /raw/<id>, an
+// name, not its folders. an image's face is an <img> of /thumb/<id>, an
 // audio's its duration, a font's "Aa", anything else's its extension.
 export function renderTile(a: Asset, index: number): HTMLElement {
   const name = baseName(a.path);

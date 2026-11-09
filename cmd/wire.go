@@ -10,6 +10,7 @@ import (
 	"burk/adapter/probe"
 	"burk/adapter/store"
 	"burk/adapter/thumb"
+	"burk/domain/port"
 	"burk/domain/service"
 )
 
@@ -28,7 +29,18 @@ func openIndex() (*store.Store, error) {
 // newIndexService returns the index use case over packfs and the store,
 // probing metadata.
 func newIndexService(st *store.Store) *service.Index {
-	return service.NewIndex(packfs.Opener{}, st).WithProber(probe.Prober{})
+	return newIndexServiceOver(packfs.Opener{}, st)
+}
+
+// newIndexServiceOver is newIndexService, the packs opened through open.
+func newIndexServiceOver(open port.Opener, st *store.Store) *service.Index {
+	return service.NewIndex(open, st).WithProber(probe.Prober{})
+}
+
+// newZipPool returns the opener burk serve reads packs through: every zip
+// on disk kept open across requests.
+func newZipPool() *packfs.Pool {
+	return packfs.NewPool(packfs.Opener{})
 }
 
 // rawCacheBytes caps the decompressed entries burk serve keeps for /raw.

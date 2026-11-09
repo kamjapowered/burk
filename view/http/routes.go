@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -151,6 +152,12 @@ func (s *server) raw(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer raw.Close()
+	serveRaw(w, r, raw)
+}
+
+// serveRaw answers raw's bytes as /raw does: sandboxed, by extension's
+// content type, with range requests when they seek.
+func serveRaw(w http.ResponseWriter, r *http.Request, raw service.Raw) {
 	ct, known := rawTypes[strings.ToLower(path.Ext(raw.Asset.Path))]
 	if !known {
 		ct = "application/octet-stream"
@@ -167,6 +174,36 @@ func (s *server) raw(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodHead {
 		io.Copy(w, raw.Stream)
 	}
+}
+
+// thumb is GET /thumb/{id}: what a tile shows of an image. a small image or
+// an svg is served as /raw serves it; a larger one is its png thumbnail,
+// sandboxed the same. what has no thumbnail is a 404, so the tile draws its
+// own face.
+func (s *server) thumb(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	th, ok, err := s.x.ThumbContext(r.Context(), s.roots, id)
+	switch {
+	case r.Context().Err() != nil:
+		return // the browser went away: nobody reads an answer
+	case errors.Is(err, model.ErrNoThumb):
+		writeError(w, http.StatusNotFound, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	case !ok:
+		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
+		return
+	}
+	defer th.Close()
+	if th.PNG == nil {
+		serveRaw(w, r, th.Raw)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Security-Policy", rawCSP)
+	http.ServeContent(w, r, "thumb.png", time.Time{}, bytes.NewReader(th.PNG))
 }
 
 // assetOf is a's json shape, what is unknown left out.

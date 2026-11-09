@@ -46,19 +46,28 @@ func (x *Index) Raw(roots []model.Root, id string) (Raw, bool, error) {
 	if err != nil || !ok {
 		return Raw{}, false, err
 	}
+	r, err := x.rawOf(roots, a)
+	if err != nil {
+		return Raw{}, false, err
+	}
+	return r, true, nil
+}
+
+// rawOf is Raw of the asset a.
+func (x *Index) rawOf(roots []model.Root, a model.Asset) (Raw, error) {
 	if x.cache != nil && x.cache.Fits(a.Size) {
 		key := fmt.Sprintf("%s\x00%d\x00%08x", a.Locator, a.Size, a.CRC32)
 		data, err := x.cache.Get(key, func() ([]byte, error) { return x.readAsset(roots, a) })
 		if err != nil {
-			return Raw{}, false, fmt.Errorf("read %s: %w", a.Locator, err)
+			return Raw{}, fmt.Errorf("read %s: %w", a.Locator, err)
 		}
-		return Raw{Asset: a, Content: bytes.NewReader(data)}, true, nil
+		return Raw{Asset: a, Content: bytes.NewReader(data)}, nil
 	}
 	r, err := x.openAsset(roots, a)
 	if err != nil {
-		return Raw{}, false, fmt.Errorf("read %s: %w", a.Locator, err)
+		return Raw{}, fmt.Errorf("read %s: %w", a.Locator, err)
 	}
-	return r, true, nil
+	return r, nil
 }
 
 // openAsset opens a in its pack without reading it, refusing a file whose

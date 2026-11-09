@@ -67,29 +67,19 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 	return newZipFS(r, bytes.NewReader(data), nil), nil
 }
 
-// Open opens the file called name. a decoded cp437 name is opened through
-// its raw entry. otherwise name is looked up as the table of contents spells
-// it when the fs.FS lookup fails: a raw name that is not utf-8 is not a valid
-// fs.FS path, but it is still a file.
-// a stored entry opens as a storedFile, which seeks.
+// Open opens the file called name: a decoded cp437 name through its raw
+// entry, else the entry its table of contents spells name, else what the
+// fs.FS lookup finds (a folder, a name to clean). the first two never build
+// archive/zip's sorted file list, which costs a large zip more than reading
+// its table of contents. a stored entry opens as a storedFile, which seeks.
 func (z zipFS) Open(name string) (fs.File, error) {
 	if zf, ok := z.decoded[name]; ok {
 		return z.openEntry(zf)
 	}
-	f, err := z.Reader.Open(name)
-	if err == nil {
-		if zf := z.stored.lookup(z.File, name); zf != nil {
-			f.Close()
-			return z.openEntry(zf)
-		}
-		return f, nil
+	if zf := z.names.lookup(z.File, name); zf != nil {
+		return z.openEntry(zf)
 	}
-	for _, zf := range z.File {
-		if zf.Name == name {
-			return z.openEntry(zf)
-		}
-	}
-	return nil, err
+	return z.Reader.Open(name)
 }
 
 // openEntry opens zf: a stored entry as a storedFile over the zip's bytes,
@@ -129,20 +119,20 @@ func (e storedFile) Stat() (fs.FileInfo, error) { return e.f.FileInfo(), nil }
 
 func (storedFile) Close() error { return nil }
 
-// storedNames finds a stored entry by name, the map built on first use: a
-// zip only listed never pays for it.
-type storedNames struct {
+// entryNames finds a file entry by its raw name, the first of that name,
+// the map built on first use: a zip only listed never pays for it.
+type entryNames struct {
 	once   sync.Once
 	byName map[string]*zip.File
 }
 
-// lookup returns the stored file entry called name among files, nil when
-// there is none.
-func (s *storedNames) lookup(files []*zip.File, name string) *zip.File {
+// lookup returns the file entry called name among files, nil when there is
+// none.
+func (s *entryNames) lookup(files []*zip.File, name string) *zip.File {
 	s.once.Do(func() {
-		s.byName = map[string]*zip.File{}
+		s.byName = make(map[string]*zip.File, len(files))
 		for _, f := range files {
-			if f.Method == zip.Store && !strings.HasSuffix(f.Name, "/") {
+			if _, dup := s.byName[f.Name]; !dup && !strings.HasSuffix(f.Name, "/") {
 				s.byName[f.Name] = f
 			}
 		}
@@ -169,14 +159,14 @@ type zipFS struct {
 	ra      io.ReaderAt
 	file    fs.File
 	decoded map[string]*zip.File
-	stored  *storedNames
+	names   *entryNames
 }
 
 // utf8Flag is the zip general purpose bit saying a name is utf-8.
 const utf8Flag = 0x800
 
 func newZipFS(r *zip.Reader, ra io.ReaderAt, file fs.File) zipFS {
-	z := zipFS{Reader: r, ra: ra, file: file, stored: &storedNames{}}
+	z := zipFS{Reader: r, ra: ra, file: file, names: &entryNames{}}
 	for _, f := range r.File {
 		name := entryName(f)
 		if name == f.Name {

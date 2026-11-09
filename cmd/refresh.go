@@ -7,7 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"burk/adapter/packfs"
 	"burk/domain/model"
+	"burk/domain/port"
 	"burk/domain/service"
 	"burk/view/text"
 )
@@ -24,7 +26,12 @@ func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err erro
 
 // withIndex opens the index, calls fn with the index use case over it, the
 // licence confirmations and the tags, and closes it.
-func withIndex(fn func(*service.Index) error) (err error) {
+func withIndex(fn func(*service.Index) error) error {
+	return withIndexOver(packfs.Opener{}, fn)
+}
+
+// withIndexOver is withIndex, the packs opened through open.
+func withIndexOver(open port.Opener, fn func(*service.Index) error) (err error) {
 	st, err := openIndex()
 	if err != nil {
 		return err
@@ -42,7 +49,7 @@ func withIndex(fn func(*service.Index) error) (err error) {
 	if err != nil {
 		return err
 	}
-	return fn(newIndexService(st).WithLicences(licences).WithTags(tags))
+	return fn(newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags))
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with

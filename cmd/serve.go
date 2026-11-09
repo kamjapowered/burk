@@ -46,7 +46,13 @@ func newServe() *cobra.Command {
 			return fmt.Errorf("listen on %s: %w: give another port with --addr 127.0.0.1:<port>", *addr, err)
 		}
 		defer l.Close()
-		return withIndex(func(x *service.Index) error {
+		thumbs, err := thumbsDir()
+		if err != nil {
+			return err
+		}
+		pool := newZipPool()
+		defer pool.Close()
+		return withIndexOver(pool, func(x *service.Index) error {
 			start := time.Now()
 			done, err := x.Run(roots, false)
 			if err != nil {
@@ -65,7 +71,7 @@ func newServe() *cobra.Command {
 				<-stop
 				l.Close()
 			}()
-			err = httpview.Serve(l, httpview.NewHandler(x.WithCache(newRawCache()), roots, ui.Files()))
+			err = httpview.Serve(l, httpview.NewHandler(x.WithCache(newRawCache()).WithThumbs(newThumbs(thumbs)), roots, ui.Files()))
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}

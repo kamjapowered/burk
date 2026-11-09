@@ -39,7 +39,7 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
 | `burk export … --dry-run` | prints the plan, writes nothing; a conflict still exits 1 |
 | `burk export … --json` | `{"game", "dry_run", "steps": [{"outcome", "file", "id", "pack", "path", "owner"}]}`, `owner` only for a conflict that has one. `game` is the name, or for a path the absolute game folder |
-| `burk serve` | refreshes, then serves the browser app at `127.0.0.1:8095` and prints `http://127.0.0.1:<port>` as its first line; ctrl-c stops it. the page: a search bar (words, a chip per kind, a pack filter, the count) over a grid of 128×160 tiles, only the rows in view in the dom, the next page fetched as the scroll nears the end. the search lives in the url (`/?q=&kind=&pack=`), so back, reload and a pasted link show it again. keys: `/` focuses the search, arrows move the selection, enter opens the asset (`/a/<id>`), escape goes back. it refreshes again before each `/api/search` and `/api/assets/{id}`. it answers only a `Host` of `localhost` or `127.0.0.1`, any other with 403, and a request other than GET only as `application/json` (`decisions/0007`) |
+| `burk serve` | refreshes, then serves the browser app at `127.0.0.1:8095` and prints `http://127.0.0.1:<port>` as its first line; ctrl-c stops it. the page: a search bar (words, a chip per kind, a pack filter, the count) over a grid of 128×160 tiles (images from `/thumb`), only the rows in view in the dom, the next page fetched as the scroll nears the end. the search lives in the url (`/?q=&kind=&pack=`), so back, reload and a pasted link show it again. keys: `/` focuses the search, arrows move the selection, enter opens the asset (`/a/<id>`), escape goes back. it refreshes again before each `/api/search` and `/api/assets/{id}`. it answers only a `Host` of `localhost` or `127.0.0.1`, any other with 403, and a request other than GET only as `application/json` (`decisions/0007`) |
 | `burk serve --addr 127.0.0.1:<port>` | another port; `:0` picks a free one. any other host, `[::1]` and `0.0.0.0` included, is refused |
 | `burk serve --root <path>` | as for `burk packs` |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
@@ -125,8 +125,19 @@ file's bytes with range requests, so audio seeks: a file within the 256 MB lru i
 read whole once and kept, requests for it at once sharing one read; a larger loose
 file or stored zip entry is read in place, only the bytes asked for; a larger
 deflated entry is streamed whole with `Accept-Ranges: none`; html and unknown types as `application/octet-stream`,
-every one under a `sandbox` content security policy), `/app.js`, `/style.css`, and
+every one under a `sandbox` content security policy), `GET /thumb/{id}` (what a
+tile shows: an image with both sides within 256 px, or any svg, as `/raw` serves
+it; a larger png, jpg or gif scaled nearest-neighbour so its longer side is 256,
+as a png kept in `~/.cache/burk/thumbs/<crc32>-<size>.png` (or under
+`$XDG_CACHE_HOME`) and served from there afterwards; an image whose header says
+its decode would hold over 256 MB (pixels × bytes a pixel: 4 for 8-bit rgba, 8 for
+16-bit), one that does not decode, or anything not an image is a 404,
+and the tile shows its extension; two thumbnails are made at once, the rest wait,
+a cancelled request leaving the queue; a kept file that is no png is made again), `/app.js`, `/style.css`, and
 `index.html` for any other path. every error is `{"error": "…"}` as json.
+serve keeps each zip on disk open across requests, opening it again when its size
+or mtime changes and dropping it when it is gone; zips nested in zips are read
+on demand.
 
 ## just recipes
 
@@ -142,5 +153,5 @@ every one under a `sandbox` content security policy), `/app.js`, `/style.css`, a
 | `just e2e` | the browser checks (`decisions/0009`): `bun test ./e2e` builds burk, writes synthetic packs, runs `burk serve` on them in a temp home and drives the chromium headless shell through `playwright-core@1.56.1`. `BURK_CHROME` is the browser, by default the newest `~/.cache/ms-playwright/chromium_headless_shell-*`; without one it says to run `bunx playwright-core@1.56.1 install chromium-headless-shell`. screenshots land in a temp folder it names |
 | `just check` | lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
-| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone) |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

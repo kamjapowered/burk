@@ -110,4 +110,12 @@ real root="~/piwa/kamja/assets":
     # the search alone, through the use case: cmd/real_search_test.go
     BURK_REAL_INDEX="$tmp/cache/burk/index.db" BURK_REAL_SEARCHES="footstep*=167 door*=1281 tree=1855" \
         go test -count=1 -run '^TestRealSearch$' -v ./cmd/ || fail=1
+    # the first screen of large images through /thumb, on a cold thumb cache,
+    # with the cli's opener and with serve's zip pool,
+    # within 1 s: cmd/real_thumb_test.go. the cache folder is the temp one;
+    # go's build cache stays where it is
+    root={{root}}
+    GOCACHE="$(go env GOCACHE)" XDG_CACHE_HOME="$tmp/cache" BURK_REAL_INDEX="$tmp/cache/burk/index.db" BURK_REAL_ROOT="$root" \
+        BURK_REAL_THUMB_PACK="assets/kenney-game-assets-all-in-1-3-7-0.zip" BURK_REAL_THUMB_TERM="texture" \
+        go test -count=1 -run '^TestRealThumbs(Serve)?$' -v ./cmd/ || fail=1
     exit $fail

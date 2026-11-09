@@ -116,8 +116,15 @@ function extension(name) {
 }
 function faceOf(a, name) {
   switch (a.kind) {
-    case "image":
-      return h("img", { src: `/raw/${a.id}`, alt: "", draggable: "false" });
+    case "image": {
+      const img = h("img", {
+        src: `/thumb/${a.id}`,
+        alt: "",
+        draggable: "false",
+        onerror: () => img.replaceWith(document.createTextNode(extension(name) || a.kind))
+      });
+      return img;
+    }
     case "audio":
       if (a.duration_ms !== undefined)
         return document.createTextNode(durationText(a.duration_ms));
