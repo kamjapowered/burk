@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"burk/adapter/conf"
 	"burk/adapter/packfs"
 	"burk/adapter/probe"
 	"burk/adapter/store"
@@ -36,11 +37,13 @@ const (
 )
 
 // served is a handler over writeServeRoot's packs, the bytes of each of their
-// files by locator, and how many times a pack was opened since it was built.
+// files by locator, how many times a pack was opened since it was built, and
+// the tags.json its tags live in, in a temp dir.
 type served struct {
 	h     http.Handler
 	files map[string][]byte
 	opens *atomic.Int64
+	tags  string
 }
 
 // writeServeRoot builds <dir>/assets and returns it, with each file's bytes
@@ -106,9 +109,11 @@ func newServed(t *testing.T, static fs.FS) served {
 	}
 	t.Cleanup(func() { st.Close() })
 	opens := &atomic.Int64{}
+	tags := filepath.Join(t.TempDir(), "config", "tags.json")
 	x := service.NewIndex(countingOpener{opens: opens}, st).
 		WithProber(probe.Prober{}).
-		WithCache(packfs.NewLRU(1 << 20))
+		WithCache(packfs.NewLRU(1 << 20)).
+		WithTags(conf.TagFile(tags))
 	roots, err := model.NewRoots([]string{root})
 	if err != nil {
 		t.Fatal(err)
@@ -124,7 +129,7 @@ func newServed(t *testing.T, static fs.FS) served {
 		}
 	}
 	opens.Store(0)
-	return served{h: httpview.NewHandler(x, roots, static), files: files, opens: opens}
+	return served{h: httpview.NewHandler(x, roots, static), files: files, opens: opens, tags: tags}
 }
 
 // idOf is the id of the asset at path in the pack key.

@@ -39,3 +39,12 @@ type Pack struct {
 type ErrorBody struct {
 	Error string `json:"error"`
 }
+
+// TagEdit is PUT /api/tags's request: burk tag <id> <word>... on the asset
+// with id, --remove when remove. its answer is the Asset, as
+// /api/assets/{id} answers it after the edit.
+type TagEdit struct {
+	ID     string   `json:"id"`
+	Words  []string `json:"words"`
+	Remove bool     `json:"remove,omitempty"`
+}

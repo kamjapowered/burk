@@ -33,6 +33,14 @@ export interface Pack {
   name: string;
 }
 
+// TagEdit is PUT /api/tags's request: burk tag <id> <word>... on the asset
+// with id, --remove when remove. its answer is the Asset after the edit.
+export interface TagEdit {
+  id: string;
+  words: string[];
+  remove?: boolean;
+}
+
 // KINDS are the index's kinds, in the order burk lists them: the kind chips.
 export const KINDS = ["image", "audio", "font", "model", "archive", "other"] as const;
 
@@ -74,6 +82,18 @@ export async function packs(): Promise<Pack[]> {
   const res = await fetch("/api/packs");
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as Pack[];
+}
+
+// asset asks /api/assets/<id>: the asset's facts and its tags; a non-ok
+// answer throws the server's error.
+export async function asset(id: string): Promise<Asset> {
+  throw new Error(`todo: asset ${id}`);
+}
+
+// putTags sends edit as PUT /api/tags, as json, and returns the asset after
+// it; a non-ok answer throws the server's error, which names a bad word.
+export async function putTags(edit: TagEdit): Promise<Asset> {
+  throw new Error(`todo: putTags ${edit.id}`);
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its

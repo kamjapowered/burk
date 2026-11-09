@@ -197,7 +197,7 @@ async function chips(page: Page): Promise<Chipped> {
 
 async function pack(page: Page): Promise<Packed> {
   await page.goto(url + "/");
-  const all = await searchFor(page, "wav", 1_503);
+  const all = await searchFor(page, "wav", 1_504);
   const filter = page.locator("select.pack-filter");
   await page.waitForFunction(() => document.querySelectorAll("select.pack-filter option").length > 1, null, { timeout: 5_000 });
   const options = await filter.locator("option").evaluateAll((els) => els.map((e) => e.getAttribute("value") ?? ""));
