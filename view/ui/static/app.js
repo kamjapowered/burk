@@ -26,6 +26,22 @@ async function packs() {
     throw new Error(await errorOf(res));
   return await res.json();
 }
+async function asset(id) {
+  const res = await fetch(`/api/assets/${encodeURIComponent(id)}`);
+  if (!res.ok)
+    throw new Error(await errorOf(res));
+  return await res.json();
+}
+async function putTags(edit) {
+  const res = await fetch("/api/tags", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(edit)
+  });
+  if (!res.ok)
+    throw new Error(await errorOf(res));
+  return await res.json();
+}
 async function errorOf(res) {
   try {
     const body = await res.json();
@@ -100,6 +116,134 @@ function renderPackFilter(packs, selected, pick) {
   return select;
 }
 
+// view/ui/src/detail.ts
+function imageScale(width, height, boxWidth, boxHeight) {
+  if (width <= 0 || height <= 0)
+    return 1;
+  const fit = Math.min(boxWidth / width, boxHeight / height);
+  return fit >= 1 ? Math.floor(fit) : fit;
+}
+function factsOf(a) {
+  const out = [
+    ["id", a.id],
+    ["kind", a.kind],
+    ["pack", a.pack],
+    ["path", a.path],
+    ["size", String(a.size)]
+  ];
+  if (a.crc32 !== undefined)
+    out.push(["crc32", a.crc32]);
+  if (a.width !== undefined && a.height !== undefined)
+    out.push(["dimensions", `${a.width}x${a.height}`]);
+  if (a.duration_ms !== undefined)
+    out.push(["duration", `${a.duration_ms / 1000}s`]);
+  return out;
+}
+function tagWords(input) {
+  return input.split(/[\s,]+/).filter((w) => w !== "");
+}
+var SAMPLE = "the quick brown fox jumps over the lazy dog";
+var GLYPHS = ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"];
+var FONT_SIZES = [16, 32, 64];
+function previewOf(a) {
+  const raw = `/raw/${encodeURIComponent(a.id)}`;
+  switch (a.kind) {
+    case "image": {
+      const img = h("img", { src: raw, alt: a.path });
+      const preview = h("div", { class: "preview image" }, img);
+      img.addEventListener("load", () => fitImage(img, preview), { once: true });
+      return preview;
+    }
+    case "audio":
+      return h("div", { class: "preview audio" }, h("audio", { src: raw, controls: "", preload: "metadata" }));
+    case "font":
+      return fontPreview(a, raw);
+  }
+  return h("div", { class: "preview none" }, "no preview");
+}
+function fitImage(img, preview) {
+  const fit = () => {
+    const k = imageScale(img.naturalWidth, img.naturalHeight, preview.clientWidth, preview.clientHeight);
+    img.style.width = `${img.naturalWidth * k}px`;
+    img.style.height = `${img.naturalHeight * k}px`;
+  };
+  fit();
+  new ResizeObserver(fit).observe(preview);
+}
+function fontPreview(a, raw) {
+  const lines = h("div", { class: "font-lines" });
+  const status = h("p", { class: "message" }, "loading the font");
+  const samples = [];
+  const input = h("input", {
+    type: "text",
+    class: "sample-input",
+    value: SAMPLE,
+    "aria-label": "sample text",
+    oninput: () => {
+      for (const s of samples)
+        s.textContent = input.value;
+    }
+  });
+  const family = `burk-${a.id}`;
+  const face = new FontFace(family, `url(${raw})`);
+  document.fonts.add(face);
+  face.load().then(() => {
+    status.replaceChildren();
+    for (const size of FONT_SIZES) {
+      const sample = sampleLine(input.value, family, size);
+      samples.push(sample);
+      lines.append(sample, ...GLYPHS.map((g) => sampleLine(g, family, size)));
+    }
+  }).catch((e) => {
+    status.replaceChildren(`the font did not load: ${e instanceof Error ? e.message : String(e)}`);
+  });
+  return h("div", { class: "preview font" }, input, status, lines);
+}
+function sampleLine(text, family, size) {
+  const line = h("div", { class: "font-sample" }, text);
+  line.style.fontFamily = `"${family}"`;
+  line.style.fontSize = `${size}px`;
+  return line;
+}
+function renderAssetPage(a, opts) {
+  const facts = h("dl", { class: "facts" });
+  for (const [name, value] of factsOf(a))
+    facts.append(h("dt", {}, name), h("dd", {}, value));
+  const add = h("button", { type: "button", class: "add-export", onclick: () => opts.addToExport(a.id) }, "add to export");
+  const pack = h("a", { class: "pack-link", href: `/p/${encodeURIComponent(a.pack)}` }, "the pack and its licence");
+  const message = h("p", { class: "message" });
+  return h("section", { class: "asset", "data-id": a.id }, previewOf(a), h("aside", {}, facts, add, pack, renderTags(a, message), message));
+}
+function renderTags(a, message) {
+  const list = h("div", { class: "tag-list" });
+  const input = h("input", { type: "text", class: "tag-input", placeholder: "add tags: ui, cozy", "aria-label": "add tags" });
+  const edit = (words, remove) => {
+    putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }).then((after) => {
+      message.replaceChildren();
+      if (!remove)
+        input.value = "";
+      draw(after);
+    }).catch((e) => message.replaceChildren(e instanceof Error ? e.message : String(e)));
+  };
+  const draw = (now) => {
+    list.replaceChildren(...(now.tags ?? []).map((t) => {
+      const pack = now.pack_tags?.find((p) => p.tag === t);
+      if (pack !== undefined)
+        return h("span", { class: "tag pack-tag", "data-tag": t, title: `a tag of the pack ${pack.pack}` }, t);
+      return h("span", { class: "tag", "data-tag": t }, t, h("button", { type: "button", "aria-label": `remove ${t}`, onclick: () => edit([t], true) }, "×"));
+    }));
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter")
+      return;
+    const words = tagWords(input.value);
+    if (words.length > 0)
+      edit(words, false);
+  });
+  draw(a);
+  return h("div", { class: "tags" }, list, input);
+}
+
 // view/ui/src/tile.ts
 function durationText(ms) {
   if (ms < 60000)
@@ -143,6 +287,8 @@ function renderTile(a, index) {
 var TILES = { width: 128, height: 160, gap: 8 };
 var OVERSCAN = 2;
 var AHEAD = 6;
+var PAGE = 200;
+var MAX_PAGE = 2000;
 function columnsFor(width, t) {
   return Math.max(1, Math.floor((width + t.gap) / (t.width + t.gap)));
 }
@@ -163,6 +309,13 @@ function tileAt(index, columns, t) {
 }
 function needsPage(rows, columns, loaded, total, ahead) {
   return loaded < total && (rows.end + ahead) * columns >= loaded;
+}
+function pageSize(rows, columns, loaded, ahead, page, max) {
+  const need = (rows.end + ahead) * columns - loaded;
+  return Math.min(max, Math.max(page, Math.ceil(need / page) * page));
+}
+function loadingText(loaded, total) {
+  return `loading ${loaded.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
 }
 var ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 function moveSelection(index, key, columns, count) {
@@ -192,6 +345,9 @@ function createGrid(opts) {
   let hits = [];
   let total = 0;
   let cursor;
+  const page = opts.page ?? PAGE;
+  const maxPage = opts.maxPage ?? MAX_PAGE;
+  const loading = h("div", { class: "grid-loading" });
   let fetchPage = () => Promise.reject(new Error("no search shown"));
   let search = 0;
   let fetching = null;
@@ -217,10 +373,11 @@ function createGrid(opts) {
       clear();
       drawnColumns = cols;
     }
-    rows.style.height = `${totalHeight(hits.length, cols, tiles)}px`;
-    const range = visibleRows(view.scrollTop, view.height, rowCount(hits.length, cols), tiles, overscan);
-    const first = range.first * cols;
+    rows.style.height = `${totalHeight(Math.max(total, hits.length), cols, tiles)}px`;
+    const range = visibleRows(view.scrollTop, view.height, rowCount(Math.max(total, hits.length), cols), tiles, overscan);
+    const first = Math.min(range.first * cols, hits.length);
     const end = Math.min(range.end * cols, hits.length);
+    showLoading(cursor !== undefined && range.end * cols > hits.length && hits.length < total);
     for (const [i, el] of drawn) {
       if (i < first || i >= end) {
         el.remove();
@@ -243,6 +400,16 @@ function createGrid(opts) {
     }
     return range;
   }
+  function showLoading(on) {
+    if (!on) {
+      loading.remove();
+      return;
+    }
+    loading.textContent = loadingText(hits.length, total);
+    loading.style.top = `${view.scrollTop}px`;
+    if (loading.parentNode === null)
+      rows.appendChild(loading);
+  }
   function select(index) {
     const was = drawn.get(selected);
     if (was !== undefined)
@@ -252,29 +419,31 @@ function createGrid(opts) {
     if (now !== undefined)
       mark(now, true);
   }
-  async function fetchNext(after) {
+  async function fetchNext(after, limit) {
     const mine = search;
     try {
       let restart = false;
-      const page = await fetchPage(after).catch((e) => {
+      const got = await fetchPage(after, limit).catch((e) => {
         if (!(e instanceof StaleCursor) || mine !== search)
           throw e;
         restart = true;
-        return fetchPage("");
+        return fetchPage("", limit);
       });
       if (mine !== search)
         return;
       if (restart)
         clear();
-      hits = restart ? page.hits.slice() : hits.concat(page.hits);
+      hits = restart ? got.hits.slice() : hits.concat(got.hits);
       if (selected >= hits.length)
         selected = -1;
-      total = page.total;
+      total = got.total;
       opts.counted?.(total);
-      cursor = page.hits.length > 0 ? page.next : undefined;
+      cursor = got.hits.length > 0 ? got.next : undefined;
     } finally {
-      if (mine === search)
+      if (mine === search) {
         fetching = null;
+        loading.remove();
+      }
     }
   }
   async function update(v) {
@@ -287,7 +456,7 @@ function createGrid(opts) {
     }
     if (cursor === undefined || !needsPage(range, columns(), hits.length, total, ahead))
       return;
-    fetching = fetchNext(cursor);
+    fetching = fetchNext(cursor, pageSize(range, columns(), hits.length, ahead, page, maxPage));
     await fetching;
     if (mine === search)
       await update(view);
@@ -301,6 +470,7 @@ function createGrid(opts) {
       search++;
       fetching = null;
       clear();
+      loading.remove();
       hits = first.hits.slice();
       total = first.total;
       cursor = first.next;
@@ -331,8 +501,34 @@ function createGrid(opts) {
   };
 }
 
+// view/ui/src/tray.ts
+var SELECTION_KEY = "burk.selection";
+function selectedIDs(store) {
+  const raw = store.getItem(SELECTION_KEY);
+  if (raw === null)
+    return [];
+  let held;
+  try {
+    held = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(held) || !held.every((id) => typeof id === "string"))
+    return [];
+  return held;
+}
+function addToSelection(store, id) {
+  const ids = selectedIDs(store);
+  if (!ids.includes(id))
+    ids.push(id);
+  store.setItem(SELECTION_KEY, JSON.stringify(ids));
+  return ids;
+}
+function selectionText(n) {
+  return n === 1 ? "1 to export" : `${n} to export`;
+}
+
 // view/ui/src/main.ts
-var PAGE = 200;
 function boot() {
   const count = h("p", { class: "count" });
   const grid = createGrid({ open: openAsset, counted: (total) => count.replaceChildren(countText(total)) });
@@ -349,15 +545,22 @@ function boot() {
   const packFilter = h("div", {});
   const message = h("p", { class: "message" });
   const screen = h("main", {});
+  const selection = h("p", { class: "selection-count" });
   let listed = [];
   let shown = 0;
+  let gridSearch = "";
+  let gridScroll = 0;
   function go(q) {
     history.pushState(null, "", urlOfQuery(q));
-    route();
+    route(true);
   }
   function openAsset(a) {
+    gridScroll = grid.element.scrollTop;
     history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
-    route();
+    route(false);
+  }
+  function countSelection(ids) {
+    selection.replaceChildren(ids.length === 0 ? "" : selectionText(ids.length));
   }
   function viewOf() {
     const rows = grid.element.firstElementChild;
@@ -382,6 +585,7 @@ function boot() {
     message.replaceChildren();
     if (q.q.trim() === "") {
       grid.show({ total: 0, hits: [] }, () => Promise.reject(new Error("no search")));
+      gridSearch = "";
       count.replaceChildren();
       return;
     }
@@ -389,7 +593,8 @@ function boot() {
       const first = await search({ ...q, limit: PAGE });
       if (mine !== shown)
         return;
-      grid.show(first, (after) => search({ ...q, limit: PAGE, after: after === "" ? undefined : after }));
+      grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
+      gridSearch = location.search;
       grid.element.scrollTop = 0;
       count.replaceChildren(countText(first.total));
       await grid.update(viewOf());
@@ -398,25 +603,40 @@ function boot() {
         say(e);
     }
   }
-  function showSearch() {
+  function showSearch(fresh) {
     const q = queryOfURL(location.search);
     words.value = q.q;
     renderBar(q);
     screen.replaceChildren(message, grid.element);
+    if (!fresh && gridSearch !== "" && gridSearch === location.search) {
+      shown++;
+      message.replaceChildren();
+      grid.element.scrollTop = gridScroll;
+      redraw();
+      return;
+    }
     runSearch(q);
   }
-  function showAsset(id) {
-    shown++;
-    const state = history.state;
-    const path = typeof state === "object" && state !== null && "path" in state ? String(state.path) : id;
-    screen.replaceChildren(h("section", { class: "asset" }, h("p", {}, path), h("p", { class: "message" }, "escape goes back")));
+  async function showAsset(id) {
+    const mine = ++shown;
+    message.replaceChildren();
+    screen.replaceChildren(message);
+    try {
+      const a = await asset(id);
+      if (mine !== shown)
+        return;
+      screen.replaceChildren(renderAssetPage(a, { addToExport: (id) => countSelection(addToSelection(sessionStorage, id)) }));
+    } catch (e) {
+      if (mine === shown)
+        say(e);
+    }
   }
-  function route() {
+  function route(fresh) {
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
     if (asset !== null)
       showAsset(decodeURIComponent(asset[1]));
     else
-      showSearch();
+      showSearch(fresh);
   }
   function back() {
     if (history.state !== null)
@@ -448,9 +668,10 @@ function boot() {
   });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
-  window.addEventListener("popstate", route);
-  document.body.replaceChildren(h("header", {}, words, chips, packFilter, count), screen);
-  route();
+  window.addEventListener("popstate", () => route(false));
+  document.body.replaceChildren(h("header", {}, words, chips, packFilter, count, selection), screen);
+  countSelection(selectedIDs(sessionStorage));
+  route(true);
   if (location.pathname === "/")
     words.focus();
   packs().then((p) => {

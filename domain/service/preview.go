@@ -139,5 +139,5 @@ func (x *Index) AssetInfo(id string) (model.AssetInfo, bool, error) {
 	if err != nil {
 		return model.AssetInfo{}, false, err
 	}
-	return model.AssetInfo{Asset: a, Tags: assetTags(tags, a)}, true, nil
+	return model.AssetInfo{Asset: a, Tags: assetTags(tags, a), PackTags: inheritedTags(tags, a)}, true, nil
 }

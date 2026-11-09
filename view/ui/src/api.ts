@@ -15,7 +15,17 @@ export interface Asset {
   width?: number;
   height?: number;
   duration_ms?: number;
-  tags?: string[]; // from /api/assets/{id}
+  tags?: string[]; // from /api/assets/{id}: its own and its packs'
+  // pack_tags are those of tags a pack around it holds, from
+  // /api/assets/{id}: the asset's page cannot remove them.
+  pack_tags?: PackTag[];
+}
+
+// PackTag is a tag an asset has from a pack around it: the word and the
+// closest pack's key.
+export interface PackTag {
+  tag: string;
+  pack: string;
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many
@@ -87,13 +97,21 @@ export async function packs(): Promise<Pack[]> {
 // asset asks /api/assets/<id>: the asset's facts and its tags; a non-ok
 // answer throws the server's error.
 export async function asset(id: string): Promise<Asset> {
-  throw new Error(`todo: asset ${id}`);
+  const res = await fetch(`/api/assets/${encodeURIComponent(id)}`);
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as Asset;
 }
 
 // putTags sends edit as PUT /api/tags, as json, and returns the asset after
 // it; a non-ok answer throws the server's error, which names a bad word.
 export async function putTags(edit: TagEdit): Promise<Asset> {
-  throw new Error(`todo: putTags ${edit.id}`);
+  const res = await fetch("/api/tags", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(edit),
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as Asset;
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its

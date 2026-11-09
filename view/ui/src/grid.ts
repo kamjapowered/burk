@@ -25,6 +25,12 @@ export const OVERSCAN = 2;
 // AHEAD is how many rows past the view a page is fetched before it is needed.
 export const AHEAD = 6;
 
+// PAGE is how many hits a page holds; MAX_PAGE how many one fetch may ask
+// for when the view is far past the loaded hits, so a jump to the end of
+// 30,000 takes 15 fetches, not 150.
+export const PAGE = 200;
+export const MAX_PAGE = 2000;
+
 // RowRange is the rows from first up to, not including, end.
 export interface RowRange {
   first: number;
@@ -83,6 +89,20 @@ export function needsPage(rows: RowRange, columns: number, loaded: number, total
   return loaded < total && (rows.end + ahead) * columns >= loaded;
 }
 
+// pageSize is how many hits the next fetch asks for: page, or, when the rows
+// wanted plus ahead reach further past the loaded hits, enough whole pages
+// to reach them, at most max.
+export function pageSize(rows: RowRange, columns: number, loaded: number, ahead: number, page: number, max: number): number {
+  const need = (rows.end + ahead) * columns - loaded;
+  return Math.min(max, Math.max(page, Math.ceil(need / page) * page));
+}
+
+// loadingText is what the grid says while it fetches its way to the rows in
+// view: "loading 4,200 of 30,000".
+export function loadingText(loaded: number, total: number): string {
+  return `loading ${loaded.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
+}
+
 // ARROWS are the keys that move the selection.
 const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
@@ -116,12 +136,15 @@ export interface GridOptions {
   tiles?: Tiles; // TILES when left out
   overscan?: number; // OVERSCAN when left out
   ahead?: number; // AHEAD when left out
+  page?: number; // PAGE when left out
+  maxPage?: number; // MAX_PAGE when left out
 }
 
 // Grid is the grid of one search's results at a time.
 export interface Grid {
-  // element is the scroller, class "grid": a child as tall as every loaded
-  // row, holding the tiles of the drawn rows and nothing else.
+  // element is the scroller, class "grid": a child as tall as every row of
+  // the search, loaded or not, holding the tiles of the drawn rows and
+  // nothing else. a scroll past the loaded rows fetches the pages up to it.
   readonly element: HTMLElement;
   // selected is the index of the selected tile; -1 when none is.
   readonly selected: number;
@@ -130,7 +153,11 @@ export interface Grid {
   // page after a cursor, or the first page for "": when it throws
   // StaleCursor, the grid starts over from the first page, keeping the
   // selected index when the new hits reach it.
-  show(first: SearchResult, next: (after: string) => Promise<SearchResult>): void;
+  // next is asked for limit hits, pageSize's: a view far past the loaded
+  // hits asks for larger pages until it is reached, saying loadingText in a
+  // .grid-loading over the view meanwhile; another search shown, or a view
+  // moved back among the loaded hits, stops it.
+  show(first: SearchResult, next: (after: string, limit: number) => Promise<SearchResult>): void;
   // update draws the rows view shows at once, before it returns, then
   // fetches the next page when they near the loaded end, one fetch at a
   // time, and draws again once it is in; it resolves then. the latest view
@@ -155,7 +182,10 @@ export function createGrid(opts: GridOptions): Grid {
   let hits: Asset[] = [];
   let total = 0;
   let cursor: string | undefined;
-  let fetchPage: (after: string) => Promise<SearchResult> = () => Promise.reject(new Error("no search shown"));
+  const page = opts.page ?? PAGE;
+  const maxPage = opts.maxPage ?? MAX_PAGE;
+  const loading = h("div", { class: "grid-loading" });
+  let fetchPage: (after: string, limit: number) => Promise<SearchResult> = () => Promise.reject(new Error("no search shown"));
   // search counts the searches shown: a page that lands for an older one is
   // dropped.
   let search = 0;
@@ -186,10 +216,12 @@ export function createGrid(opts: GridOptions): Grid {
       clear();
       drawnColumns = cols;
     }
-    rows.style.height = `${totalHeight(hits.length, cols, tiles)}px`;
-    const range = visibleRows(view.scrollTop, view.height, rowCount(hits.length, cols), tiles, overscan);
-    const first = range.first * cols;
+    rows.style.height = `${totalHeight(Math.max(total, hits.length), cols, tiles)}px`;
+    // the rows in view, loaded or not; only the loaded ones have tiles.
+    const range = visibleRows(view.scrollTop, view.height, rowCount(Math.max(total, hits.length), cols), tiles, overscan);
+    const first = Math.min(range.first * cols, hits.length);
     const end = Math.min(range.end * cols, hits.length);
+    showLoading(cursor !== undefined && range.end * cols > hits.length && hits.length < total);
     for (const [i, el] of drawn) {
       if (i < first || i >= end) {
         el.remove();
@@ -211,6 +243,17 @@ export function createGrid(opts: GridOptions): Grid {
     return range;
   }
 
+  // showLoading puts loadingText over the view while on, and takes it away.
+  function showLoading(on: boolean): void {
+    if (!on) {
+      loading.remove();
+      return;
+    }
+    loading.textContent = loadingText(hits.length, total);
+    loading.style.top = `${view.scrollTop}px`;
+    if (loading.parentNode === null) rows.appendChild(loading);
+  }
+
   function select(index: number): void {
     const was = drawn.get(selected);
     if (was !== undefined) mark(was, false);
@@ -222,25 +265,28 @@ export function createGrid(opts: GridOptions): Grid {
   // fetchNext fetches the page after cursor for the search shown now and
   // appends it, or, the cursor stale, the first page again in place of every
   // hit; a page that lands after another search was shown is dropped.
-  async function fetchNext(after: string): Promise<void> {
+  async function fetchNext(after: string, limit: number): Promise<void> {
     const mine = search;
     try {
       let restart = false;
-      const page = await fetchPage(after).catch((e: unknown) => {
+      const got = await fetchPage(after, limit).catch((e: unknown) => {
         if (!(e instanceof StaleCursor) || mine !== search) throw e;
         restart = true;
-        return fetchPage("");
+        return fetchPage("", limit);
       });
       if (mine !== search) return;
       if (restart) clear();
-      hits = restart ? page.hits.slice() : hits.concat(page.hits);
+      hits = restart ? got.hits.slice() : hits.concat(got.hits);
       if (selected >= hits.length) selected = -1;
-      total = page.total;
+      total = got.total;
       opts.counted?.(total);
       // a page with no hits ends the search, whatever it says follows.
-      cursor = page.hits.length > 0 ? page.next : undefined;
+      cursor = got.hits.length > 0 ? got.next : undefined;
     } finally {
-      if (mine === search) fetching = null;
+      if (mine === search) {
+        fetching = null;
+        loading.remove();
+      }
     }
   }
 
@@ -253,7 +299,7 @@ export function createGrid(opts: GridOptions): Grid {
       return;
     }
     if (cursor === undefined || !needsPage(range, columns(), hits.length, total, ahead)) return;
-    fetching = fetchNext(cursor);
+    fetching = fetchNext(cursor, pageSize(range, columns(), hits.length, ahead, page, maxPage));
     await fetching;
     // drawn with the latest view, which may need the page after this one.
     if (mine === search) await update(view);
@@ -264,10 +310,11 @@ export function createGrid(opts: GridOptions): Grid {
     get selected() {
       return selected;
     },
-    show(first: SearchResult, next: (after: string) => Promise<SearchResult>): void {
+    show(first: SearchResult, next: (after: string, limit: number) => Promise<SearchResult>): void {
       search++;
       fetching = null;
       clear();
+      loading.remove();
       hits = first.hits.slice();
       total = first.total;
       cursor = first.next;

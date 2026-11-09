@@ -124,7 +124,12 @@ func (s *server) asset(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	id := r.PathValue("id")
+	s.answerAsset(w, r.PathValue("id"))
+}
+
+// answerAsset answers the asset with id as /api/assets/{id} does: its
+// facts, with its own tags and its packs'.
+func (s *server) answerAsset(w http.ResponseWriter, id string) {
 	info, ok, err := s.x.AssetInfo(id)
 	switch {
 	case err != nil:
@@ -136,6 +141,9 @@ func (s *server) asset(w http.ResponseWriter, r *http.Request) {
 	}
 	a := assetOf(info.Asset)
 	a.Tags = info.Tags
+	for _, t := range info.PackTags {
+		a.PackTags = append(a.PackTags, PackTag{Tag: t.Word, Pack: t.Pack})
+	}
 	writeJSON(w, http.StatusOK, a)
 }
 

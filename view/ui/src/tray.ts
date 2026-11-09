@@ -12,13 +12,28 @@ export type SelectionStore = Pick<Storage, "getItem" | "setItem">;
 // selectedIDs is the selection in store: none when it holds nothing, or
 // anything but a json list of strings.
 export function selectedIDs(store: Pick<Storage, "getItem">): string[] {
-  void store;
-  return [];
+  const raw = store.getItem(SELECTION_KEY);
+  if (raw === null) return [];
+  let held: unknown;
+  try {
+    held = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(held) || !held.every((id): id is string => typeof id === "string")) return [];
+  return held;
 }
 
 // addToSelection adds id to the selection in store, once, and returns the
 // selection after it.
 export function addToSelection(store: SelectionStore, id: string): string[] {
-  void [store, id];
-  return [];
+  const ids = selectedIDs(store);
+  if (!ids.includes(id)) ids.push(id);
+  store.setItem(SELECTION_KEY, JSON.stringify(ids));
+  return ids;
+}
+
+// selectionText is what the header says of a selection of n assets.
+export function selectionText(n: number): string {
+  return n === 1 ? "1 to export" : `${n} to export`;
 }

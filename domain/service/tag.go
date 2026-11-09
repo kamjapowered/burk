@@ -19,6 +19,17 @@ func (x *Index) WithTags(tags port.Tags) *Index {
 	return x
 }
 
+// ErrBadTag is what Tag's errors about its words match: none given, one
+// that is not a tag word, or one to remove that the key does not hold. the
+// message is the one under it, unchanged.
+var ErrBadTag = errors.New("bad tag")
+
+// badTag is err, matching ErrBadTag too.
+type badTag struct{ err error }
+
+func (e badTag) Error() string   { return e.err.Error() }
+func (e badTag) Unwrap() []error { return []error{e.err, ErrBadTag} }
+
 // Tagged is what burk tag changed: an asset or a pack, the other nil, and
 // the words its own key holds after the change, sorted.
 type Tagged struct {
@@ -33,16 +44,16 @@ type Tagged struct {
 // written. the index's search terms follow at once.
 func (x *Index) Tag(arg string, words []string, remove bool) (Tagged, error) {
 	if len(words) == 0 && remove {
-		return Tagged{}, fmt.Errorf("burk tag --remove needs a word to remove: burk tag %s ui --remove", arg)
+		return Tagged{}, badTag{fmt.Errorf("burk tag --remove needs a word to remove: burk tag %s ui --remove", arg)}
 	}
 	if len(words) == 0 {
-		return Tagged{}, fmt.Errorf("burk tag needs a word to add: burk tag %s ui", arg)
+		return Tagged{}, badTag{fmt.Errorf("burk tag needs a word to add: burk tag %s ui", arg)}
 	}
 	norm := make([]string, len(words))
 	for i, w := range words {
 		t, err := model.TagWord(w)
 		if err != nil {
-			return Tagged{}, err
+			return Tagged{}, badTag{err}
 		}
 		norm[i] = t
 	}
@@ -68,7 +79,7 @@ func (x *Index) Tag(arg string, words []string, remove bool) (Tagged, error) {
 		var after []string
 		if remove {
 			if err := missingWord(tags, key, done.Asset, norm); err != nil {
-				return err
+				return badTag{err}
 			}
 			after = slices.DeleteFunc(slices.Clone(tags[key]), func(w string) bool { return slices.Contains(norm, w) })
 		} else {
@@ -128,6 +139,21 @@ func assetTags(tags map[string][]string, a model.Asset) []string {
 		words = append(words, tags[p]...)
 	}
 	return sortedWords(words, nil)
+}
+
+// inheritedTags are the words a has from its pack and the packs it is
+// nested in, each once with the closest pack holding it, sorted by word.
+func inheritedTags(tags map[string][]string, a model.Asset) []model.PackTag {
+	var out []model.PackTag
+	for _, p := range packAndAncestors(a.Pack) {
+		for _, w := range tags[p] {
+			if !slices.ContainsFunc(out, func(t model.PackTag) bool { return t.Word == w }) {
+				out = append(out, model.PackTag{Word: w, Pack: p})
+			}
+		}
+	}
+	slices.SortFunc(out, func(x, y model.PackTag) int { return strings.Compare(x.Word, y.Word) })
+	return out
 }
 
 // packAndAncestors is key, then the keys of the zips it is nested in, from

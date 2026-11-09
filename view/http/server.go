@@ -18,8 +18,10 @@ import (
 )
 
 // pageCSP is the app page's policy: its own script and style only, nothing
-// inline, nothing from elsewhere, never framed.
-const pageCSP = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+// inline, nothing from elsewhere, never framed and framing nothing: fonts,
+// sounds and images come from burk's own /raw, and an svg is only ever an
+// <img>.
+const pageCSP = "default-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // server holds what the routes answer from.
 type server struct {

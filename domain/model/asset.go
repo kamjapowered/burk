@@ -20,10 +20,19 @@ type Asset struct {
 
 // AssetInfo is what burk info shows of an asset: the asset, and the owner's
 // tags that apply to it: its own, its pack's and those of the zips its pack
-// is nested in, sorted and de-duplicated.
+// is nested in, sorted and de-duplicated. PackTags are those of Tags that a
+// pack around it holds, which only that pack's tags can remove.
 type AssetInfo struct {
 	Asset
-	Tags []string
+	Tags     []string
+	PackTags []PackTag
+}
+
+// PackTag is a tag an asset has from a pack around it: the word, and the key
+// of the closest pack that holds it.
+type PackTag struct {
+	Word string
+	Pack string
 }
 
 // idEncoding is crockford's base32: digits and letters minus i, l, o and u,

@@ -16,7 +16,17 @@ type Asset struct {
 	Width      int      `json:"width,omitempty"`
 	Height     int      `json:"height,omitempty"`
 	DurationMS int64    `json:"duration_ms,omitempty"`
-	Tags       []string `json:"tags,omitempty"` // from /api/assets/{id}
+	Tags       []string `json:"tags,omitempty"` // from /api/assets/{id}: its own and its packs'
+	// PackTags are those of Tags a pack around it holds, from
+	// /api/assets/{id}: the asset's page cannot remove them.
+	PackTags []PackTag `json:"pack_tags,omitempty"`
+}
+
+// PackTag is a tag an asset has from a pack around it: the word and the
+// closest pack's key.
+type PackTag struct {
+	Tag  string `json:"tag"`
+	Pack string `json:"pack"`
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many

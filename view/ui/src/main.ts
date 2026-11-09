@@ -1,14 +1,14 @@
 // main.ts: boots the app and routes it: / is the search (the bar over the
-// grid, the search in the url), /a/<id> an asset. everything lives inside
+// grid, the search in the url), /a/<id> an asset (detail.ts). back from an
+// asset, the grid is the one left, scrolled where it was. everything lives inside
 // boot: bun bundles top-level names as globals, where one such as status
 // would be window.status.
-import { packs, search, type Asset, type Pack, type SearchQuery } from "./api";
+import { asset, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
 import { countText, queryOfURL, renderChips, renderPackFilter, urlOfQuery } from "./bar";
+import { renderAssetPage } from "./detail";
 import { h } from "./dom";
-import { createGrid, type Viewport } from "./grid";
-
-// PAGE is how many hits the grid asks for at a time.
-const PAGE = 200;
+import { createGrid, PAGE, type Viewport } from "./grid";
+import { addToSelection, selectedIDs, selectionText } from "./tray";
 
 function boot(): void {
   const count = h("p", { class: "count" });
@@ -25,19 +25,30 @@ function boot(): void {
   const packFilter = h("div", {});
   const message = h("p", { class: "message" });
   const screen = h("main", {});
+  const selection = h("p", { class: "selection-count" });
   let listed: Pack[] = [];
-  // shown counts the searches run: an answer for an older one is dropped.
+  // shown counts the screens shown: an answer for an older one is dropped.
   let shown = 0;
+  // gridSearch is the location.search the grid holds the hits of, "" when
+  // it holds none; gridScroll is where it was scrolled when an asset was
+  // opened from it.
+  let gridSearch = "";
+  let gridScroll = 0;
 
   // go shows the search q and puts it in the url, a new history entry.
   function go(q: SearchQuery): void {
     history.pushState(null, "", urlOfQuery(q));
-    route();
+    route(true);
   }
 
   function openAsset(a: Asset): void {
+    gridScroll = grid.element.scrollTop;
     history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
-    route();
+    route(false);
+  }
+
+  function countSelection(ids: string[]): void {
+    selection.replaceChildren(ids.length === 0 ? "" : selectionText(ids.length));
   }
 
   function viewOf(): Viewport {
@@ -69,13 +80,15 @@ function boot(): void {
     message.replaceChildren();
     if (q.q.trim() === "") {
       grid.show({ total: 0, hits: [] }, () => Promise.reject(new Error("no search")));
+      gridSearch = "";
       count.replaceChildren();
       return;
     }
     try {
       const first = await search({ ...q, limit: PAGE });
       if (mine !== shown) return;
-      grid.show(first, (after) => search({ ...q, limit: PAGE, after: after === "" ? undefined : after }));
+      grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
+      gridSearch = location.search;
       grid.element.scrollTop = 0;
       count.replaceChildren(countText(first.total));
       await grid.update(viewOf());
@@ -84,25 +97,43 @@ function boot(): void {
     }
   }
 
-  function showSearch(): void {
+  // showSearch shows the search in the url: the grid as it was left when
+  // it holds that search and fresh is false (back from an asset), else the
+  // search run again.
+  function showSearch(fresh: boolean): void {
     const q = queryOfURL(location.search);
     words.value = q.q;
     renderBar(q);
     screen.replaceChildren(message, grid.element);
+    if (!fresh && gridSearch !== "" && gridSearch === location.search) {
+      shown++;
+      message.replaceChildren();
+      grid.element.scrollTop = gridScroll;
+      redraw();
+      return;
+    }
     void runSearch(q);
   }
 
-  function showAsset(id: string): void {
-    shown++;
-    const state: unknown = history.state;
-    const path = typeof state === "object" && state !== null && "path" in state ? String(state.path) : id;
-    screen.replaceChildren(h("section", { class: "asset" }, h("p", {}, path), h("p", { class: "message" }, "escape goes back")));
+  async function showAsset(id: string): Promise<void> {
+    const mine = ++shown;
+    message.replaceChildren();
+    screen.replaceChildren(message);
+    try {
+      const a = await asset(id);
+      if (mine !== shown) return;
+      screen.replaceChildren(renderAssetPage(a, { addToExport: (id) => countSelection(addToSelection(sessionStorage, id)) }));
+    } catch (e) {
+      if (mine === shown) say(e);
+    }
   }
 
-  function route(): void {
+  // route shows the screen of the url; fresh runs its search again even
+  // when the grid holds it.
+  function route(fresh: boolean): void {
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
-    if (asset !== null) showAsset(decodeURIComponent(asset[1]));
-    else showSearch();
+    if (asset !== null) void showAsset(decodeURIComponent(asset[1]));
+    else showSearch(fresh);
   }
 
   // back leaves an asset: to the search it was opened from, or else to /.
@@ -135,10 +166,11 @@ function boot(): void {
   });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
-  window.addEventListener("popstate", route);
+  window.addEventListener("popstate", () => route(false));
 
-  document.body.replaceChildren(h("header", {}, words, chips, packFilter, count), screen);
-  route();
+  document.body.replaceChildren(h("header", {}, words, chips, packFilter, count, selection), screen);
+  countSelection(selectedIDs(sessionStorage));
+  route(true);
   if (location.pathname === "/") words.focus();
   packs()
     .then((p) => {
