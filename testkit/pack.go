@@ -17,11 +17,14 @@ import (
 // a zip entry is deflated unless Stored is set. a Corrupt entry's table of
 // contents describes Data, but its compressed bytes are garbage: it can be
 // listed, never read. a path ending in / is a folder entry, with no data.
+// a NonUTF8 entry is written without the utf-8 flag and its Path's bytes as
+// they are: an old zip's cp437 name.
 type File struct {
 	Path    string
 	Data    []byte
 	Stored  bool
 	Corrupt bool
+	NonUTF8 bool
 }
 
 // Placeholder returns a file at path holding only the magic bytes of its
@@ -49,7 +52,7 @@ func ZipBytes(t testing.TB, files ...File) []byte {
 		if f.Stored {
 			method = zip.Store
 		}
-		e, err := w.CreateHeader(&zip.FileHeader{Name: f.Path, Method: method})
+		e, err := w.CreateHeader(&zip.FileHeader{Name: f.Path, Method: method, NonUTF8: f.NonUTF8})
 		if err != nil {
 			t.Fatalf("testkit: zip entry %s: %v", f.Path, err)
 		}
