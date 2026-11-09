@@ -49,10 +49,19 @@ type Pack struct {
 	Size int64  // bytes: the zip, or the files a folder or the loose pack holds
 }
 
-// PackInfo is what the index knows of a pack: the pack, its assets, and how
-// many of them are of each kind.
+// PackInfo is what burk knows of a pack: the pack, its assets, how many of
+// them are of each kind, and its licence.
 type PackInfo struct {
 	Pack
-	Assets int
-	Kinds  map[Kind]int
+	Assets     int
+	Kinds      map[Kind]int
+	Licence    *Licence // the owner's confirmation; nil when there is none
+	Candidates []string // the files that may be its licence, best first
+}
+
+// Licence is the owner's confirmation of a pack's licence: the file inside
+// the pack that holds it, or none, and an optional label.
+type Licence struct {
+	File  string // slash-separated, inside the pack; "" when it has none
+	Label string // CC0, itch.io personal + commercial; "" when not given
 }

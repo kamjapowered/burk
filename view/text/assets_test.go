@@ -143,7 +143,7 @@ func TestSearchEmpty(t *testing.T) {
 		if err := PackInfo(&got, model.PackInfo{Pack: samplePacks[0]}); err != nil {
 			t.Fatalf("PackInfo: %v", err)
 		}
-		want := "key  assets\nname  assets\nkind  loose\nsize  31\nassets  0\n"
+		want := "key  assets\nname  assets\nkind  loose\nsize  31\nassets  0\nlicence  not confirmed\n"
 		if got.String() != want {
 			t.Errorf("PackInfo of an empty pack printed\n%s\nwant\n%s", got.String(), want)
 		}

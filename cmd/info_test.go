@@ -30,7 +30,7 @@ func TestInfo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return fmt.Sprintf("key  %s\nname  kenney\nkind  zip\nsize  %d\nassets  9: image 4, audio 4, font 1\n", kenneyKey, size.Size())
+		return fmt.Sprintf("key  %s\nname  kenney\nkind  zip\nsize  %d\nassets  9: image 4, audio 4, font 1\nlicence  not confirmed\n", kenneyKey, size.Size())
 	}
 	// each case runs burk info with the argument it returns on
 	// writeSearchRoot, and wants exactly the text it returns.
@@ -64,11 +64,11 @@ func TestInfo(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return "psx-nature", fmt.Sprintf("key  %s\nname  psx-nature\nkind  zip\nsize  %d\nassets  3: image 1, audio 1, model 1\n", psxKey, size.Size())
+			return "psx-nature", fmt.Sprintf("key  %s\nname  psx-nature\nkind  zip\nsize  %d\nassets  3: image 1, audio 1, model 1\nlicence  not confirmed\n", psxKey, size.Size())
 		}},
 		{"info_of_a_folder_pack", func(t *testing.T, home string) (string, string) {
 			size := len(testkit.WAV(8000, 1, 16, 8000))
-			return "assets/sounds", fmt.Sprintf("key  assets/sounds\nname  sounds\nkind  folder\nsize  %d\nassets  1: audio 1\n", size)
+			return "assets/sounds", fmt.Sprintf("key  assets/sounds\nname  sounds\nkind  folder\nsize  %d\nassets  1: audio 1\nlicence  not confirmed\n", size)
 		}},
 	}
 	for _, c := range cases {

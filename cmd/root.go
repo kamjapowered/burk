@@ -38,6 +38,7 @@ func newRoot(version string) *cobra.Command {
 	root.AddCommand(newIndex())
 	root.AddCommand(newSearch())
 	root.AddCommand(newInfo())
+	root.AddCommand(newLicence())
 	root.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
 		return fmt.Errorf("%w: run %s --help", err, c.CommandPath())
 	})

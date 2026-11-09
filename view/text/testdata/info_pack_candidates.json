@@ -1,0 +1,23 @@
+{
+  "pack": {
+    "key": "assets/kenney-game-assets-all-in-1-3-7-0.zip",
+    "name": "kenney-game-assets-all-in-1-3-7-0",
+    "kind": "zip",
+    "size": 541203456,
+    "assets": 93371,
+    "kinds": {
+      "archive": 7,
+      "audio": 1200,
+      "font": 30,
+      "image": 64051,
+      "model": 16522,
+      "other": 11561
+    },
+    "licence": null,
+    "candidates": [
+      "License.txt",
+      "Docs/README.md",
+      "2D assets/Terms of Use.pdf"
+    ]
+  }
+}

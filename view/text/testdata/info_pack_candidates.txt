@@ -1,0 +1,9 @@
+key  assets/kenney-game-assets-all-in-1-3-7-0.zip
+name  kenney-game-assets-all-in-1-3-7-0
+kind  zip
+size  541203456
+assets  93371: image 64051, audio 1200, font 30, model 16522, archive 7, other 11561
+licence  not confirmed
+candidate  License.txt
+candidate  Docs/README.md
+candidate  2D assets/Terms of Use.pdf
