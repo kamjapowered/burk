@@ -42,9 +42,13 @@ func svgSize(r io.Reader) (model.Meta, error) {
 	}
 }
 
-// svgRootSize reads the size from the svg element's attributes.
+// svgRootSize reads the size from the svg element's attributes. an svg that
+// declares neither a size in px nor a viewBox is still a readable svg: its
+// size is unknown, so it gets no metadata and no error. a viewBox that is
+// there but unreadable is an error.
 func svgRootSize(attrs []xml.Attr) (model.Meta, error) {
 	var width, height, viewBox string
+	hasViewBox := false
 	for _, a := range attrs {
 		switch a.Name.Local {
 		case "width":
@@ -53,6 +57,7 @@ func svgRootSize(attrs []xml.Attr) (model.Meta, error) {
 			height = a.Value
 		case "viewBox":
 			viewBox = a.Value
+			hasViewBox = true
 		}
 	}
 	w, wok := svgLength(width)
@@ -60,9 +65,12 @@ func svgRootSize(attrs []xml.Attr) (model.Meta, error) {
 	if wok && hok {
 		return model.Meta{Width: w, Height: h}, nil
 	}
+	if !hasViewBox {
+		return model.Meta{}, nil
+	}
 	f := strings.FieldsFunc(viewBox, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' })
 	if len(f) != 4 {
-		return model.Meta{}, errors.New("no width and height in px, and no viewBox")
+		return model.Meta{}, fmt.Errorf("a viewBox of %q", viewBox)
 	}
 	w, wok = svgLength(f[2])
 	h, hok = svgLength(f[3])

@@ -44,7 +44,7 @@ a file in it was added, removed or changed. loose files get their crc32 when
 first indexed and again when their size or mtime changes; loose archives get
 none. a command waits for another one's refresh instead of failing. each image
 read gets its width and height (png, jpg, gif from the header; svg from
-`width`/`height` in px, else its `viewBox`), each sound its length (wav, flac,
+`width`/`height` in px, else its `viewBox`, else no size and no error), each sound its length (wav, flac,
 ogg vorbis and opus, mp3), as columns `width`, `height`, `duration_ms`. a file
 the probe cannot read keeps its row with those null. an asset's id is the first 10 lower-case crockford base32 characters of the sha-256
 of its locator (`<pack key>!/<path inside>`).
