@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"burk/domain/model"
@@ -44,6 +45,8 @@ type assetJSON struct {
 	Width      int    `json:"width,omitempty"`
 	Height     int    `json:"height,omitempty"`
 	DurationMS int64  `json:"duration_ms,omitempty"`
+	// Tags is nil in burk search --json, a list in burk info --json.
+	Tags *[]string `json:"tags,omitempty"`
 }
 
 // toAssetJSON is a's json, with its crc32 when withCRC32 and it is known.
@@ -73,7 +76,8 @@ func SearchJSON(w io.Writer, p model.Page) error {
 }
 
 // Asset writes one line per fact of an asset: id, kind, pack, path, size,
-// then crc32, size in pixels or length when known.
+// then crc32, size in pixels or length when known, and its tags when it has
+// any.
 func Asset(w io.Writer, a model.AssetInfo) error {
 	facts := [][2]string{
 		{"id", a.ID}, {"kind", string(a.Kind)}, {"pack", a.Pack}, {"path", a.Path},
@@ -88,14 +92,26 @@ func Asset(w io.Writer, a model.AssetInfo) error {
 	if a.Duration > 0 {
 		facts = append(facts, [2]string{"duration", meta(a.Meta)})
 	}
-	return writeFacts(w, facts)
+	return writeFacts(w, append(facts, tagFacts(a.Tags)...))
 }
 
-// AssetJSON writes the asset as one json document.
+// AssetJSON writes the asset as one json document, its tags a list even
+// when empty.
 func AssetJSON(w io.Writer, a model.AssetInfo) error {
+	j := toAssetJSON(a.Asset, true)
+	tags := append([]string{}, a.Tags...)
+	j.Tags = &tags
 	return writeJSON(w, struct {
 		Asset assetJSON `json:"asset"`
-	}{toAssetJSON(a.Asset, true)})
+	}{j})
+}
+
+// tagFacts is the tags line, all words on one line, or none without tags.
+func tagFacts(tags []string) [][2]string {
+	if len(tags) == 0 {
+		return nil
+	}
+	return [][2]string{{"tags", strings.Join(tags, " ")}}
 }
 
 // meta is an image's size in pixels, 64x64, or a sound's length in seconds,
@@ -105,7 +121,8 @@ func meta(m model.Meta) string {
 	case m.Width > 0 && m.Height > 0:
 		return fmt.Sprintf("%dx%d", m.Width, m.Height)
 	case m.Duration > 0:
-		return strconv.FormatFloat(m.Duration.Round(time.Millisecond).Seconds(), 'f', -1, 64) + "s"
+		// from whole milliseconds: a float of seconds prints 3.97 as 3.9699999999999998.
+		return strconv.FormatFloat(float64(m.Duration.Round(time.Millisecond).Milliseconds())/1000, 'f', -1, 64) + "s"
 	}
 	return ""
 }

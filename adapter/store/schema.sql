@@ -8,7 +8,10 @@ CREATE TABLE packs (
     path   TEXT NOT NULL,
     size   INTEGER NOT NULL,
     mtime  INTEGER, -- a zip on disk's, unix ns: what a refresh compares
-    assets INTEGER NOT NULL DEFAULT 0 -- how many, so a refresh counts without a scan
+    assets INTEGER NOT NULL DEFAULT 0, -- how many, so a refresh counts without a scan
+    -- of the owner's tags its assets' search terms hold, '' for none: a
+    -- refresh rewrites the terms of a pack whose tags.json entries differ
+    tags_fingerprint TEXT NOT NULL DEFAULT ''
 );
 
 -- an asset's seq is its rowid in assets_fts. it is declared, not implicit,
@@ -31,9 +34,10 @@ CREATE TABLE assets (
 
 CREATE INDEX assets_by_pack ON assets (pack, path);
 
--- name search: the file's name, its folders, its pack's name. the default
--- unicode61 tokenizer splits words at _ and -.
+-- name search: the file's name, its folders, its pack's name, and the
+-- owner's tags (decisions/0011). the default unicode61 tokenizer splits
+-- words at _ and -.
 CREATE VIRTUAL TABLE assets_fts USING fts5 (
-    name, folders, pack,
+    name, folders, pack, tags,
     content = '', contentless_delete = 1
 );

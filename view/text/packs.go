@@ -41,8 +41,8 @@ func PacksJSON(w io.Writer, packs []model.Pack) error {
 }
 
 // PackInfo writes one line per fact of a pack: key, name, kind, size, its
-// assets with their count by kind, and its licence: the confirmed one, or
-// else the candidates.
+// assets with their count by kind, its own tags when it has any, and its
+// licence: the confirmed one, or else the candidates.
 func PackInfo(w io.Writer, p model.PackInfo) error {
 	assets := strconv.Itoa(p.Assets)
 	var kinds []string
@@ -58,6 +58,7 @@ func PackInfo(w io.Writer, p model.PackInfo) error {
 		{"key", p.Key}, {"name", p.Name}, {"kind", string(p.Kind)},
 		{"size", strconv.FormatInt(p.Size, 10)}, {"assets", assets},
 	}
+	facts = append(facts, tagFacts(p.Tags)...)
 	return writeFacts(w, append(facts, licenceFacts(p.Licence, p.Candidates)...))
 }
 
@@ -68,12 +69,14 @@ func PackInfoJSON(w io.Writer, p model.PackInfo) error {
 		packJSON
 		Assets     int            `json:"assets"`
 		Kinds      map[string]int `json:"kinds"`
+		Tags       []string       `json:"tags"`
 		Licence    *licenceJSON   `json:"licence"`
 		Candidates *[]string      `json:"candidates,omitempty"`
 	}
 	j := packInfoJSON{
 		packJSON: packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size},
-		Assets:   p.Assets, Kinds: map[string]int{}, Licence: toLicenceJSON(p.Licence),
+		Assets:   p.Assets, Kinds: map[string]int{}, Tags: append([]string{}, p.Tags...),
+		Licence: toLicenceJSON(p.Licence),
 	}
 	if p.Licence == nil {
 		candidates := append([]string{}, p.Candidates...)

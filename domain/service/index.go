@@ -25,6 +25,9 @@ type Index struct {
 	// Unlicensed read it, so they need WithLicences.
 	licences port.Licences
 	games    port.Games // where Export writes; set by WithGames
+	// tags holds the owner's tags: Run copies them into the search terms,
+	// Info and Tag read them. nil is no tag.
+	tags port.Tags
 }
 
 // NewIndex returns the index use case over open and index. it reads no
@@ -70,8 +73,10 @@ func (r Indexed) Wrote() bool {
 // mtime changed is read again, nested zips with it; a folder or the loose
 // pack is read again when one of its files was added, removed or changed,
 // and only those files are read for their crc32. what is not under roots
-// is removed, so the index mirrors the roots of this run. full empties the
-// index first.
+// is removed, so the index mirrors the roots of this run. a pack written
+// gets the owner's tags with it; then those of the packs it kept are
+// rewritten where tags.json changed.
+// full empties the index first.
 func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	if full {
 		if err := x.index.Clear(); err != nil {
@@ -82,7 +87,11 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	if err != nil {
 		return Indexed{}, err
 	}
-	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, live: map[string]bool{}}
+	tags, err := x.readTags()
+	if err != nil {
+		return Indexed{}, err
+	}
+	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, tags: tags, live: map[string]bool{}}
 	r.done.First = len(stored.Packs) == 0
 	err = eachRoot(x.open, roots, func(root model.Root, fsys port.FS) error {
 		found, err := pack.Scan(root, fsys)
@@ -108,6 +117,9 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	if err := x.index.RemovePacks(r.done.Removed); err != nil {
 		return Indexed{}, err
 	}
+	if err := x.retag(tags); err != nil {
+		return Indexed{}, err
+	}
 	slices.Sort(r.done.New)
 	slices.Sort(r.done.Changed)
 	r.done.Packs, r.done.Assets, err = x.index.Counts()
@@ -121,6 +133,7 @@ type refresh struct {
 	index  port.Index
 	probe  port.Prober
 	stored port.Stored
+	tags   map[string][]string // the owner's, written with each pack
 	live   map[string]bool
 	done   Indexed
 }
@@ -259,8 +272,10 @@ func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) er
 	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
 }
 
-// write replaces the pack in the index and records it as new or changed.
+// write replaces the pack in the index, with the tags that apply to it, and
+// records it as new or changed.
 func (r *refresh) write(s port.Stamped) error {
+	s.Tags = stampedTags(r.tags, s)
 	if err := r.index.ReplaceStamped(s); err != nil {
 		return err
 	}

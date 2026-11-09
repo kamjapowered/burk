@@ -20,16 +20,19 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
 | `burk packs --unlicensed` | only the packs whose licence is not confirmed in `licences.json`; with `--json` too |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
-| `burk search <terms>` | refreshes the index, then finds the assets whose file name, folders or pack name hold every word of terms, sorted by fts rank, then path. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix: quote it, as zsh globs a bare `*` (`burk search 'door*'`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
+| `burk search <terms>` | refreshes the index, then finds the assets whose file name, folders, pack name or tags hold every word of terms, sorted by fts rank, then path. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix: quote it, as zsh globs a bare `*` (`burk search 'door*'`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
 | `burk search … --type <kind>` | only `image`, `audio`, `font`, `model`, `archive` or `other` |
 | `burk search … --pack <pack>` | only the pack with that key or name, exactly, and every zip nested in it at any depth; a nested zip's own key or name narrows to it and its own nested zips. a zip inside a folder is its own pack, not part of the folder's. a name several packs share is an error listing their keys |
+| `burk search … --tag <word>` | only the assets tagged with that word, as a whole word in any case: their own tag, their pack's or that of a zip they are nested in, never a name or folder word. alone, with no terms, it lists every one of them. a word that is not one tag word is an error naming it |
 | `burk search … --limit <n>` | at most n hits, 50 by default |
 | `burk search … --json` | `{"total", "hits": [{"id", "kind", "pack", "pack_name", "path", "size", "width", "height", "duration_ms"}]}`, unknowns left out |
-| `burk info <id>` | refreshes, then prints an asset one fact per line: `id`, `kind`, `pack`, `path`, `size`, then `crc32`, `dimensions` or `duration` when known. `--json`: `{"asset": {…}}` |
-| `burk info <pack>` | a pack by key or name: `key`, `name`, `kind`, `size`, `assets  <n>: image <n>, audio <n>, …`, then its licence: `licence  <file>` or `licence  none`, and `label  <label>` when it has one; or, unconfirmed, `licence  not confirmed` and one `candidate  <path>` per file that may be it, best first. `--json`: `{"pack": {"key", "name", "kind", "size", "assets", "kinds", "licence", "candidates"}}`, `licence` `{"file", "label"}` or `{"none": true, "label"}` or null; `candidates` only while it is null |
+| `burk info <id>` | refreshes, then prints an asset one fact per line: `id`, `kind`, `pack`, `path`, `size`, then `crc32`, `dimensions` or `duration` when known, and `tags  <word> …` when it has any: its own and those of its pack and the zips that pack is nested in, sorted. `--json`: `{"asset": {…, "tags": [...]}}`, `tags` a list even when empty |
+| `burk info <pack>` | a pack by key or name: `key`, `name`, `kind`, `size`, `assets  <n>: image <n>, audio <n>, …`, `tags  <word> …` when the pack itself has any, then its licence: `licence  <file>` or `licence  none`, and `label  <label>` when it has one; or, unconfirmed, `licence  not confirmed` and one `candidate  <path>` per file that may be it, best first. `--json`: `{"pack": {"key", "name", "kind", "size", "assets", "kinds", "tags", "licence", "candidates"}}`, `licence` `{"file", "label"}` or `{"none": true, "label"}` or null; `candidates` only while it is null |
 | `burk licence <pack> --file <path> [--label <label>]` | refreshes, then confirms that file of the pack, any file, as its licence in `licences.json`, replacing what was confirmed before; prints `key`, `licence` and `label` lines. a path the pack does not hold is an error |
 | `burk licence <pack> --none [--label <label>]` | confirms the pack has no licence file; the label says what it is (`itch.io personal + commercial`) |
-| `burk search`, `burk info`, `burk licence` `--root <path>` | as for `burk packs` |
+| `burk tag <id\|pack> <word>...` | refreshes, then adds the words to the asset with that id, or to the pack with that key or name, in `tags.json`; a pack's words apply to every asset in it and in the zips nested in it. words are lower-cased, sorted, each once; prints `id` and `locator`, or `key`, then `tags  <word> …`: every word the key holds now. a word that is not letters and digits alone (`sci-fi`, `low_poly`, `cozy town`, `ui*`) is refused naming it, and nothing is written |
+| `burk tag … --remove` | removes the words instead; a word the key does not hold is an error naming it, and nothing is removed. a key left with no word leaves `tags.json` |
+| `burk search`, `burk info`, `burk licence`, `burk tag` `--root <path>` | as for `burk packs` |
 | `burk export <game> <id>...` | refreshes, then copies each asset into `<game>/assets/<folder>/<basename>`. `<game>` is a plain name, a folder in the config's `games`, or a path (it holds a `/` or is `.`; `~` expanded, else relative to the working folder) to the game folder itself, which needs no `games` in the config: `images`, `audio`, `fonts` or `models` by kind; `other` and `archive` need `--to`. the game folder must exist; burk never creates one. one line per asset: `new`, `already there` or `conflict`, the file, id, locator; a conflict ends `owned by <locator>` or `not exported by burk`. an asset in the manifest stays at its file and is copied again only when that file is missing or differs from the manifest's size and crc32; an identical file already at the target is `already there` and recorded. any conflict refuses the whole export and writes nothing. each file is streamed to a temp file beside it, checked against the index's size and crc32 (when it has one), then renamed. a file that would leave `assets/` (a zip entry named `..`, a hand-edited `burk.json`, a symlinked folder) or take the place of `burk.json`, `burk.md` or `LICENSE.md` in any case, as a file or a folder, refuses the whole export. exports into one game take turns: a flock on the game folder. the packs are only read |
 | `burk export … --to <folder>` | puts every new asset in that folder inside `assets/`; a folder outside it, `assets/` itself, or one starting with `burk.json`, `burk.md` or `LICENSE.md` is refused before the refresh |
 | `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
@@ -68,6 +71,20 @@ index, no zip is opened. `burk licence` holds an exclusive lock on
 `licences.json.lock` beside it while it reads and rewrites the file, so runs at
 once all land. a hand edit with an unknown field (`"lable"`) is an error naming
 the file and the key: fix or delete it.
+
+## tags
+
+`~/.config/burk/tags.json` (or under `$XDG_CONFIG_HOME`), written by `burk tag`,
+keyed by pack key or locator: `{"<key|locator>": ["medieval", "ui"]}`
+(`decisions/0011`). it is not in the cache, so it survives a deleted index. every
+command's refresh copies the tags into the index's search terms, so a hand edit
+takes effect on the next command: the index keeps a fingerprint of the entries that
+apply to each pack and rewrites the search terms of only the packs whose entries
+changed. a tag of a pack or locator no longer there changes nothing. `burk tag`
+holds an exclusive lock on `tags.json.lock` beside it while it reads and rewrites
+the file. a hand edit that is not a list of words, or with a word `burk tag` would
+refuse (`"UI"`, `"sci-fi"`), is an error naming the file and the key: fix or
+delete it.
 
 ## a game's manifest
 

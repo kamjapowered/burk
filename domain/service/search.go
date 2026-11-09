@@ -12,11 +12,18 @@ import (
 // NewQuery returns the query of burk search's arguments: terms split into
 // words wherever the index splits them, a trailing * making a word's last
 // part a prefix, nothing else read as fts syntax. kind "" is every kind,
-// tag "" every asset.
+// tag "" every asset. a tag alone, with no term, is a query.
 func NewQuery(terms []string, kind, tag string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}
-	if len(q.Terms) == 0 {
-		return q, errors.New("search needs a word to look for: burk search door*")
+	if len(q.Terms) == 0 && tag == "" {
+		return q, errors.New("search needs a word to look for: burk search door*, or burk search --tag ui")
+	}
+	if tag != "" {
+		t, err := model.TagWord(tag)
+		if err != nil {
+			return q, fmt.Errorf("--tag: %w", err)
+		}
+		q.Tag = t
 	}
 	if limit < 1 {
 		return q, fmt.Errorf("--limit %d: want at least 1", limit)
@@ -84,15 +91,20 @@ type Found struct {
 }
 
 // Info returns the asset whose id is arg, or else the pack whose key or name
-// is arg, with its assets counted by kind and its licence: the confirmed
-// one, or else the candidates.
+// is arg, with its assets counted by kind, its tags, and its licence: the
+// confirmed one, or else the candidates. an asset's tags are its own and
+// those of the packs around it; a pack's, its own.
 func (x *Index) Info(arg string) (Found, error) {
 	a, ok, err := x.index.Asset(arg)
 	if err != nil {
 		return Found{}, err
 	}
+	tags, err := x.readTags()
+	if err != nil {
+		return Found{}, err
+	}
 	if ok {
-		return Found{Asset: &model.AssetInfo{Asset: a}}, nil
+		return Found{Asset: &model.AssetInfo{Asset: a, Tags: assetTags(tags, a)}}, nil
 	}
 	p, ok, err := x.findPack(arg)
 	if err != nil {
@@ -105,7 +117,7 @@ func (x *Index) Info(arg string) (Found, error) {
 	if err != nil {
 		return Found{}, err
 	}
-	info := model.PackInfo{Pack: p, Kinds: kinds}
+	info := model.PackInfo{Pack: p, Kinds: kinds, Tags: sortedWords(tags[p.Key], nil)}
 	for _, n := range kinds {
 		info.Assets += n
 	}

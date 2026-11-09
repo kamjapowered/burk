@@ -36,11 +36,11 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	if err := clearPack(tx, p.Key); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets)); err != nil {
+	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets, tags_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets), st.Tags.Fingerprint); err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
-	if err := insertAssets(tx, p, st.Assets, st.ModTimes); err != nil {
+	if err := insertAssets(tx, p, st); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -89,15 +89,16 @@ func clearPack(tx *sql.Tx, key string) error {
 	return nil
 }
 
-// insertAssets writes the rows of p's assets and their search terms, with
-// mtimes[i] as assets[i]'s mtime when mtimes is given.
-func insertAssets(tx *sql.Tx, p model.Pack, assets []model.Asset, mtimes []time.Time) error {
+// insertAssets writes the rows of st's assets and their search terms, with
+// st.ModTimes[i] as st.Assets[i]'s mtime when it is given, and st.Tags.
+func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
+	assets, mtimes := st.Assets, st.ModTimes
 	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime, width, height, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
 	defer row.Close()
-	terms, err := tx.Prepare(`INSERT INTO assets_fts (rowid, name, folders, pack) VALUES (?, ?, ?, ?)`)
+	terms, err := tx.Prepare(insertTerms)
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
@@ -126,12 +127,16 @@ func insertAssets(tx *sql.Tx, p model.Pack, assets []model.Asset, mtimes []time.
 		if err != nil {
 			return fmt.Errorf("index %s: %s: %w", p.Key, a.Locator, err)
 		}
-		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name); err != nil {
+		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name, assetWords(st.Tags, a.Locator)); err != nil {
 			return fmt.Errorf("index %s: search terms of %s: %w", p.Key, a.Locator, err)
 		}
 	}
 	return nil
 }
+
+// insertTerms writes an asset's search terms: name, folders, pack name and
+// tags.
+const insertTerms = `INSERT INTO assets_fts (rowid, name, folders, pack, tags) VALUES (?, ?, ?, ?, ?)`
 
 // folders returns the folders of the slash-separated path p, space-separated.
 func folders(p string) string {

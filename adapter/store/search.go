@@ -23,7 +23,7 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		count = `SELECT count(*) FROM assets_fts JOIN assets a ON a.seq = assets_fts.rowid WHERE ` + where
 	}
 	if err := s.db.QueryRow(count, args...).Scan(&page.Total); err != nil {
-		return page, fmt.Errorf("search %s: %w", matchExpr(q.Terms), err)
+		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	if page.Total == 0 {
 		return page, nil
@@ -33,18 +33,18 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		JOIN packs p ON p.key = a.pack
 		WHERE `+where+` ORDER BY assets_fts.rank, a.path, a.id LIMIT ?`, append(args, q.Limit)...)
 	if err != nil {
-		return page, fmt.Errorf("search %s: %w", matchExpr(q.Terms), err)
+		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var h model.Hit
 		if err := scanAsset(rows, &h.Asset, &h.PackName); err != nil {
-			return page, fmt.Errorf("search %s: %w", matchExpr(q.Terms), err)
+			return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 		}
 		page.Hits = append(page.Hits, h)
 	}
 	if err := rows.Err(); err != nil {
-		return page, fmt.Errorf("search %s: %w", matchExpr(q.Terms), err)
+		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	return page, nil
 }
@@ -52,7 +52,7 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 // searchWhere is the WHERE clause of q and its arguments.
 func searchWhere(q model.Query) (string, []any) {
 	where := []string{`assets_fts MATCH ?`}
-	args := []any{matchExpr(q.Terms)}
+	args := []any{matchExpr(q)}
 	if q.Kind != "" {
 		where = append(where, `a.kind = ?`)
 		args = append(args, string(q.Kind))
@@ -67,18 +67,27 @@ func searchWhere(q model.Query) (string, []any) {
 	return strings.Join(where, " AND "), args
 }
 
-// matchExpr is the fts5 expression of terms: each word quoted, so nothing in
-// it is fts syntax, a prefix term followed by *, all joined by AND.
-func matchExpr(terms []model.Term) string {
-	parts := make([]string, 0, len(terms))
-	for _, t := range terms {
-		p := `"` + strings.ReplaceAll(t.Word, `"`, `""`) + `"`
+// matchExpr is the fts5 expression of q: each term's word quoted, so nothing
+// in it is fts syntax, a prefix term followed by *, and q's tag as a whole
+// word of the tags column, all joined by AND.
+func matchExpr(q model.Query) string {
+	parts := make([]string, 0, len(q.Terms)+1)
+	for _, t := range q.Terms {
+		p := quote(t.Word)
 		if t.Prefix {
 			p += "*"
 		}
 		parts = append(parts, p)
 	}
+	if q.Tag != "" {
+		parts = append(parts, "tags : "+quote(q.Tag))
+	}
 	return strings.Join(parts, " AND ")
+}
+
+// quote is word as an fts5 string.
+func quote(word string) string {
+	return `"` + strings.ReplaceAll(word, `"`, `""`) + `"`
 }
 
 // Asset returns the asset with id; false when the index holds none.

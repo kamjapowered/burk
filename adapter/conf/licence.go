@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
-	"syscall"
 
 	"burk/domain/model"
 	"burk/domain/port"
@@ -67,26 +65,7 @@ func WriteLicences(path string, licences map[string]model.Licence) error {
 	if err != nil {
 		return fmt.Errorf("write licences %s: %w", path, err)
 	}
-	data = append(data, '\n')
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("write licences %s: %w", path, err)
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "licences-*.json")
-	if err != nil {
-		return fmt.Errorf("write licences %s: %w", path, err)
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Chmod(tmp.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	if err != nil {
+	if err := replaceFile(path, append(data, '\n')); err != nil {
 		return fmt.Errorf("write licences %s: %w", path, err)
 	}
 	return nil
@@ -108,17 +87,11 @@ func (f LicenceFile) Read() (map[string]model.Licence, error) {
 // fails writes nothing.
 func (f LicenceFile) Update(change func(map[string]model.Licence) error) (err error) {
 	path := string(f)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("write licences %s: %w", path, err)
-	}
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o644)
+	unlock, err := lockFile(path)
 	if err != nil {
 		return fmt.Errorf("lock licences %s: %w", path, err)
 	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return fmt.Errorf("lock licences %s: %w", path, err)
-	}
+	defer func() { err = errors.Join(err, unlock()) }()
 	licences, err := ReadLicences(path)
 	if err != nil {
 		return err

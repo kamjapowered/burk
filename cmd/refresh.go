@@ -22,8 +22,8 @@ func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err erro
 	return done, err
 }
 
-// withIndex opens the index, calls fn with the index use case over it and
-// the licence confirmations, and closes it.
+// withIndex opens the index, calls fn with the index use case over it, the
+// licence confirmations and the tags, and closes it.
 func withIndex(fn func(*service.Index) error) (err error) {
 	st, err := openIndex()
 	if err != nil {
@@ -38,7 +38,11 @@ func withIndex(fn func(*service.Index) error) (err error) {
 	if err != nil {
 		return err
 	}
-	return fn(newIndexService(st).WithLicences(licences))
+	tags, err := newTags()
+	if err != nil {
+		return err
+	}
+	return fn(newIndexService(st).WithLicences(licences).WithTags(tags))
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with

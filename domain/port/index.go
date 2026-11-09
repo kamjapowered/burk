@@ -36,6 +36,21 @@ type Index interface {
 	Counts() (packs, assets int, err error)
 	// Clear empties the index.
 	Clear() error
+	// TagFingerprints returns every pack's key and the fingerprint of the
+	// tags its search terms hold: "" for none.
+	TagFingerprints() (map[string]string, error)
+	// Retag rewrites the search terms of the pack with t.Key with t's tags,
+	// and records t.Fingerprint, in one transaction.
+	Retag(t PackTags) error
+}
+
+// PackTags are the owner's tags that apply to a pack's assets, as the index
+// holds them in its search terms.
+type PackTags struct {
+	Key         string
+	Fingerprint string              // of every entry of tags.json that applies; "" for none
+	Pack        []string            // every asset's: the pack's own and those of the packs it is nested in
+	Assets      map[string][]string // an asset's own, by locator
 }
 
 // Stamped is a pack on disk as a refresh writes it.
@@ -44,6 +59,7 @@ type Stamped struct {
 	ModTime  time.Time // a zip's; zero for a folder or the loose pack
 	Assets   []model.Asset
 	ModTimes []time.Time // a folder's or the loose pack's: Assets[i]'s mtime
+	Tags     PackTags    // the owner's tags its search terms are written with
 }
 
 // Stored is what the index holds of the last refresh.

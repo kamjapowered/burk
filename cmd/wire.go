@@ -39,3 +39,12 @@ func newLicences() (conf.LicenceFile, error) {
 	}
 	return conf.LicenceFile(path), nil
 }
+
+// newTags returns the owner's tags: tags.json in the config folder.
+func newTags() (conf.TagFile, error) {
+	path, err := tagsJSONPath()
+	if err != nil {
+		return "", err
+	}
+	return conf.TagFile(path), nil
+}

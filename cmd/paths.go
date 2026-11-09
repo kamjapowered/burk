@@ -31,6 +31,16 @@ func licencesJSONPath() (string, error) {
 	return filepath.Join(dir, "burk", "licences.json"), nil
 }
 
+// tagsJSONPath is where burk keeps the owner's tags, next to config.json,
+// out of the cache (decisions/0011).
+func tagsJSONPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("find the config folder: %w", err)
+	}
+	return filepath.Join(dir, "burk", "tags.json"), nil
+}
+
 // rootPaths returns the roots to scan, absolute: the --root flag when given,
 // else the roots in config.json.
 func rootPaths(flagRoot string) ([]string, error) {
