@@ -84,13 +84,16 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 	return steps, errors.Join(err, x.writeManifest(game, m, steps, written), goneError(gone))
 }
 
-// CheckExportArgs refuses a game that is not one folder name and a --to
-// that leaves assets, is assets itself, or is one of its reserved files
+// CheckExportArgs refuses a game that is neither one folder name nor a
+// clean absolute path (cmd resolves a path the owner typed to one), and a
+// --to that leaves assets, is assets itself, or is one of its reserved files
 // (model.CheckFile), and returns --to cleaned. cmd runs it before the
 // refresh, Export again.
 func CheckExportArgs(req ExportRequest) (string, error) {
-	if !fs.ValidPath(req.Game) || strings.Contains(req.Game, "/") || req.Game == "." {
-		return "", fmt.Errorf("game %q: want the name of a folder in the games folder, like burk export my-game <id>", req.Game)
+	name := fs.ValidPath(req.Game) && !strings.Contains(req.Game, "/") && req.Game != "."
+	abs := path.IsAbs(req.Game) && path.Clean(req.Game) == req.Game && req.Game != "/"
+	if !name && !abs {
+		return "", fmt.Errorf("game %q: want the name of a folder in the games folder, like burk export my-game <id>, or a path to the game folder, like burk export ./my-game <id>", req.Game)
 	}
 	if req.To == "" {
 		return "", nil

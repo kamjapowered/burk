@@ -9,8 +9,9 @@ import (
 // Games is the games folder export writes into.
 type Games interface {
 	// Open returns the game called name, a folder directly in the games
-	// folder. a game that does not exist is an error naming it: burk never
-	// creates a game.
+	// folder, or the game folder itself when name is an absolute path. a
+	// game that does not exist is an error naming it: burk never creates a
+	// game.
 	Open(name string) (Game, error)
 }
 

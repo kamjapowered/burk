@@ -1,6 +1,7 @@
 // Package gamedir reads and writes a game's assets folder: its manifest,
 // burk.json and burk.md, and the files export copies in. It is handed the
-// games folder's absolute path and never reads the environment.
+// games folder's absolute path, or a game folder's, and never reads the
+// environment.
 package gamedir
 
 import (
@@ -24,10 +25,13 @@ type Games string
 
 var _ port.Games = Games("")
 
-// Open returns the game called name, a folder in g. its assets folder need
-// not exist yet.
+// Open returns the game called name, a folder in g, or the folder name
+// itself when it is absolute. its assets folder need not exist yet.
 func (g Games) Open(name string) (port.Game, error) {
 	dir := filepath.Join(string(g), name)
+	if filepath.IsAbs(name) {
+		dir = filepath.Clean(name)
+	}
 	info, err := os.Stat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("no game %q: %s does not exist, and burk never creates a game: make the folder first", name, dir)

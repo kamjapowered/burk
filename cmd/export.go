@@ -2,6 +2,10 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -25,12 +29,12 @@ func newExport() *cobra.Command {
 	dryRun := c.Flags().Bool("dry-run", false, "print the plan and write nothing")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		req := service.ExportRequest{Game: args[0], IDs: args[1:], To: *to, DryRun: *dryRun}
-		if _, err := service.CheckExportArgs(req); err != nil {
+		game, games, err := gameFolder(args[0])
+		if err != nil {
 			return err
 		}
-		games, err := gamesPath()
-		if err != nil {
+		req := service.ExportRequest{Game: game, IDs: args[1:], To: *to, DryRun: *dryRun}
+		if _, err := service.CheckExportArgs(req); err != nil {
 			return err
 		}
 		paths, err := rootPaths("")
@@ -60,4 +64,24 @@ func newExport() *cobra.Command {
 		return errors.Join(exportErr, err)
 	}
 	return c
+}
+
+// gameFolder returns how export names the game arg and the games folder to
+// look it up in. a path (it holds a / or is .) is the game folder itself:
+// ~ expanded, then absolute against the working folder, and needs no games
+// folder. anything else is a name in the config's games folder.
+func gameFolder(arg string) (game, games string, err error) {
+	if !strings.Contains(arg, "/") && arg != "." {
+		games, err = gamesPath()
+		return arg, games, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", fmt.Errorf("find the home folder: %w", err)
+	}
+	abs, err := filepath.Abs(expandHome(arg, home))
+	if err != nil {
+		return "", "", fmt.Errorf("resolve game %s: %w", arg, err)
+	}
+	return abs, "", nil
 }
