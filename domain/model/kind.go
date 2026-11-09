@@ -37,3 +37,8 @@ func KindOf(name string) Kind {
 	}
 	return KindOther
 }
+
+// Kinds returns every kind, in the order burk lists them.
+func Kinds() []Kind {
+	return []Kind{KindImage, KindAudio, KindFont, KindModel, KindArchive, KindOther}
+}

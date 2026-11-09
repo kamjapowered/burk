@@ -43,8 +43,9 @@ untouched sha:
     echo "untouched since {{sha}}"
 
 # the real collection, read only, against the spike's numbers: a full index
-# within 3 s, at least the packs and entries the spike listed, then a refresh
-# of the unchanged collection within 50 ms that prints only its counts
+# within 3 s, at least the packs and entries the spike listed, a refresh of
+# the unchanged collection within 50 ms that prints only its counts, then the
+# spike's searches, each with at least its hits and within 5 ms
 real root="~/piwa/kamja/assets":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -65,4 +66,7 @@ real root="~/piwa/kamja/assets":
     if [ "$(echo "$again" | wc -l)" -ne 1 ]; then echo "refresh: printed changes, want only its counts on an unchanged collection"; fail=1; fi
     took=$(echo "$again" | sed -E 's/^indexed .* in (.*)$/\1/')
     if awk -v ms="$(ms "$took")" 'BEGIN { exit !(ms > 50) }'; then echo "refresh: $took, want at most 50ms"; fail=1; fi
+    # the search alone, through the use case: cmd/real_search_test.go
+    BURK_REAL_INDEX="$tmp/cache/burk/index.db" BURK_REAL_SEARCHES="footstep*=167 door*=1281 tree=1855" \
+        go test -count=1 -run '^TestRealSearch$' -v ./cmd/ || fail=1
     exit $fail

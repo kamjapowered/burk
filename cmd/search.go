@@ -1,9 +1,11 @@
 package cmd
 
 import (
-	"errors"
-
 	"github.com/spf13/cobra"
+
+	"burk/domain/model"
+	"burk/domain/service"
+	"burk/view/text"
 )
 
 // newSearch builds burk search: the assets whose name, folders or pack name
@@ -12,14 +14,31 @@ func newSearch() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "search <terms>",
 		Short: "find assets by name, folder and pack name",
+		Long: "search finds the assets whose name, folders or pack name hold every " +
+			"word of terms. _ and - split words; a trailing * makes a word a prefix: door*.",
 	}
-	c.Flags().String("type", "", "only assets of this kind")
-	c.Flags().String("pack", "", "only assets of this pack, by name or key")
-	c.Flags().Int("limit", 50, "print at most this many hits")
-	c.Flags().Bool("json", false, "print one json document")
-	c.Flags().String("root", "", "scan this folder instead of the configured roots")
+	kind := c.Flags().String("type", "", "only assets of this kind")
+	pack := c.Flags().String("pack", "", "only assets of this pack, by name or key")
+	limit := c.Flags().Int("limit", 50, "print at most this many hits")
+	asJSON := c.Flags().Bool("json", false, "print one json document")
+	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		return errors.New("todo")
+		q, err := service.NewQuery(args, *kind, *limit)
+		if err != nil {
+			return err
+		}
+		var page model.Page
+		err = refreshThen(c, *root, func(x *service.Index) (err error) {
+			page, err = x.Search(q, *pack)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return text.SearchJSON(c.OutOrStdout(), page)
+		}
+		return text.Search(c.OutOrStdout(), page)
 	}
 	return c
 }

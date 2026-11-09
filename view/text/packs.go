@@ -3,10 +3,10 @@
 package text
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 
 	"burk/domain/model"
 )
@@ -37,18 +37,43 @@ func PacksJSON(w io.Writer, packs []model.Pack) error {
 	for _, p := range packs {
 		doc.Packs = append(doc.Packs, packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size})
 	}
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	return enc.Encode(doc)
+	return writeJSON(w, doc)
 }
 
 // PackInfo writes one line per fact of a pack: key, name, kind, size, and its
 // assets with their count by kind.
 func PackInfo(w io.Writer, p model.PackInfo) error {
-	return errors.New("todo")
+	assets := strconv.Itoa(p.Assets)
+	var kinds []string
+	for _, k := range model.Kinds() {
+		if n := p.Kinds[k]; n > 0 {
+			kinds = append(kinds, fmt.Sprintf("%s %d", k, n))
+		}
+	}
+	if len(kinds) > 0 {
+		assets += ": " + strings.Join(kinds, ", ")
+	}
+	return writeFacts(w, [][2]string{
+		{"key", p.Key}, {"name", p.Name}, {"kind", string(p.Kind)},
+		{"size", strconv.FormatInt(p.Size, 10)}, {"assets", assets},
+	})
 }
 
 // PackInfoJSON writes the pack as one json document.
 func PackInfoJSON(w io.Writer, p model.PackInfo) error {
-	return errors.New("todo")
+	type packInfoJSON struct {
+		packJSON
+		Assets int            `json:"assets"`
+		Kinds  map[string]int `json:"kinds"`
+	}
+	j := packInfoJSON{
+		packJSON: packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size},
+		Assets:   p.Assets, Kinds: map[string]int{},
+	}
+	for k, n := range p.Kinds {
+		j.Kinds[string(k)] = n
+	}
+	return writeJSON(w, struct {
+		Pack packInfoJSON `json:"pack"`
+	}{j})
 }

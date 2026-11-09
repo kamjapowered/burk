@@ -34,7 +34,7 @@ func (s *Store) Packs() ([]model.Pack, error) {
 
 // Assets returns the assets of the pack whose key is pack, sorted by path.
 func (s *Store) Assets(pack string) ([]model.Asset, error) {
-	rows, err := s.db.Query(`SELECT id, locator, pack, path, kind, size, crc32, width, height, duration_ms FROM assets WHERE pack = ? ORDER BY path`, pack)
+	rows, err := s.db.Query(`SELECT `+assetColumns+` FROM assets a WHERE a.pack = ? ORDER BY a.path`, pack)
 	if err != nil {
 		return nil, fmt.Errorf("list assets of %s: %w", pack, err)
 	}
@@ -42,14 +42,9 @@ func (s *Store) Assets(pack string) ([]model.Asset, error) {
 	var out []model.Asset
 	for rows.Next() {
 		var a model.Asset
-		var kind string
-		var crc, width, height, ms sql.NullInt64
-		if err := rows.Scan(&a.ID, &a.Locator, &a.Pack, &a.Path, &kind, &a.Size, &crc, &width, &height, &ms); err != nil {
+		if err := scanAsset(rows, &a); err != nil {
 			return nil, fmt.Errorf("list assets of %s: %w", pack, err)
 		}
-		a.Kind = model.Kind(kind)
-		a.CRC32, a.HasCRC32 = uint32(crc.Int64), crc.Valid
-		a.Meta = meta(width, height, ms)
 		out = append(out, a)
 	}
 	if err := rows.Err(); err != nil {

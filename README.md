@@ -19,9 +19,21 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk packs` | refreshes the index, then lists every pack it holds, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key across the roots. a zip nested in a zip is a `zip` pack keyed `<zip>!/<path>.zip`. when the refresh read or removed anything it says so on stderr, as `burk index` would |
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
+| `burk search <terms>` | refreshes the index, then finds the assets whose file name, folders or pack name hold every word of terms, sorted by fts rank, then path. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix (`door*`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
+| `burk search … --type <kind>` | only `image`, `audio`, `font`, `model`, `archive` or `other` |
+| `burk search … --pack <pack>` | only the pack with that key or name, exactly. a nested zip is its own pack, not part of its parent's. a name several packs share is an error listing their keys |
+| `burk search … --limit <n>` | at most n hits, 50 by default |
+| `burk search … --json` | `{"total", "hits": [{"id", "kind", "pack", "pack_name", "path", "size", "width", "height", "duration_ms"}]}`, unknowns left out |
+| `burk info <id>` | refreshes, then prints an asset one fact per line: `id`, `kind`, `pack`, `path`, `size`, then `crc32`, `dimensions` or `duration` when known. `--json`: `{"asset": {…}}` |
+| `burk info <pack>` | a pack by key or name: `key`, `name`, `kind`, `size`, `assets  <n>: image <n>, audio <n>, …`. `--json`: `{"pack": {"key", "name", "kind", "size", "assets", "kinds"}}` |
+| `burk search`, `burk info` `--root <path>` | as for `burk packs` |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
 | `burk index --full` | empties the index first and reads every pack again |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
+
+errors go to stderr with exit 1, and say what to run next (`burk packs`,
+`burk search`, `--help`). `search` and `info` say on stderr what their refresh
+changed, as `packs` does.
 
 ## config
 
@@ -58,5 +70,5 @@ of its locator (`<pack key>!/<path inside>`).
 | `just lint` | `gofmt -l` (fails on any file listed) and `go vet` |
 | `just check` | lint, then test: the gate |
 | `just install` | `go install .` |
-| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone) |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

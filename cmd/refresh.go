@@ -3,9 +3,13 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"time"
+
+	"github.com/spf13/cobra"
 
 	"burk/domain/model"
 	"burk/domain/service"
+	"burk/view/text"
 )
 
 // refreshIndex opens the index and brings it in step with the packs under
@@ -31,4 +35,33 @@ func withIndex(fn func(*service.Index) error) (err error) {
 		}
 	}()
 	return fn(newIndexService(st))
+}
+
+// refreshThen refreshes the index from the roots of flagRoot, calls fn with
+// the index use case, and says on stderr what the refresh changed, if it
+// changed anything.
+func refreshThen(c *cobra.Command, flagRoot string, fn func(*service.Index) error) error {
+	start := time.Now()
+	paths, err := rootPaths(flagRoot)
+	if err != nil {
+		return err
+	}
+	roots, err := model.NewRoots(paths)
+	if err != nil {
+		return err
+	}
+	var done service.Indexed
+	err = withIndex(func(x *service.Index) error {
+		if done, err = x.Run(roots, false); err != nil {
+			return err
+		}
+		return fn(x)
+	})
+	if err != nil {
+		return err
+	}
+	if done.Wrote() {
+		return text.Index(c.ErrOrStderr(), done, time.Since(start))
+	}
+	return nil
 }

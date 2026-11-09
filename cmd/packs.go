@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"time"
-
 	"github.com/spf13/cobra"
 
 	"burk/domain/model"
@@ -21,31 +19,13 @@ func newPacks() *cobra.Command {
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, _ []string) error {
-		start := time.Now()
-		paths, err := rootPaths(*root)
-		if err != nil {
-			return err
-		}
-		roots, err := model.NewRoots(paths)
-		if err != nil {
-			return err
-		}
-		var done service.Indexed
 		var packs []model.Pack
-		err = withIndex(func(x *service.Index) error {
-			if done, err = x.Run(roots, false); err != nil {
-				return err
-			}
+		err := refreshThen(c, *root, func(x *service.Index) (err error) {
 			packs, err = x.Packs()
 			return err
 		})
 		if err != nil {
 			return err
-		}
-		if done.Wrote() {
-			if err := text.Index(c.ErrOrStderr(), done, time.Since(start)); err != nil {
-				return err
-			}
 		}
 		if *asJSON {
 			return text.PacksJSON(c.OutOrStdout(), packs)

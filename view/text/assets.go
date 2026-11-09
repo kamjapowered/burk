@@ -1,8 +1,11 @@
 package text
 
 import (
-	"errors"
+	"encoding/json"
+	"fmt"
 	"io"
+	"strconv"
+	"time"
 
 	"burk/domain/model"
 )
@@ -11,21 +14,120 @@ import (
 // unknown), pack name, path. a page short of its total ends with a line
 // saying how many more there are.
 func Search(w io.Writer, p model.Page) error {
-	return errors.New("todo")
+	for _, h := range p.Hits {
+		m := meta(h.Meta)
+		if m == "" {
+			m = "-"
+		}
+		if _, err := fmt.Fprintf(w, "%s  %s  %s  %s  %s\n", h.ID, h.Kind, m, h.PackName, h.Path); err != nil {
+			return err
+		}
+	}
+	if more := p.Total - len(p.Hits); more > 0 && len(p.Hits) > 0 {
+		if _, err := fmt.Fprintf(w, "%d more: --limit %d lists all\n", more, p.Total); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// assetJSON is an asset in burk search --json and burk info --json. what is
+// unknown is left out.
+type assetJSON struct {
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Pack       string `json:"pack"`
+	PackName   string `json:"pack_name,omitempty"`
+	Path       string `json:"path"`
+	Size       int64  `json:"size"`
+	CRC32      string `json:"crc32,omitempty"`
+	Width      int    `json:"width,omitempty"`
+	Height     int    `json:"height,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+}
+
+// toAssetJSON is a's json, with its crc32 when withCRC32 and it is known.
+func toAssetJSON(a model.Asset, withCRC32 bool) assetJSON {
+	j := assetJSON{
+		ID: a.ID, Kind: string(a.Kind), Pack: a.Pack, Path: a.Path, Size: a.Size,
+		Width: a.Width, Height: a.Height, DurationMS: a.Duration.Milliseconds(),
+	}
+	if withCRC32 && a.HasCRC32 {
+		j.CRC32 = crc32Hex(a.CRC32)
+	}
+	return j
 }
 
 // SearchJSON writes the page as one json document.
 func SearchJSON(w io.Writer, p model.Page) error {
-	return errors.New("todo")
+	doc := struct {
+		Total int         `json:"total"`
+		Hits  []assetJSON `json:"hits"`
+	}{Total: p.Total, Hits: make([]assetJSON, 0, len(p.Hits))}
+	for _, h := range p.Hits {
+		j := toAssetJSON(h.Asset, false)
+		j.PackName = h.PackName
+		doc.Hits = append(doc.Hits, j)
+	}
+	return writeJSON(w, doc)
 }
 
 // Asset writes one line per fact of an asset: id, kind, pack, path, size,
 // then crc32, size in pixels or length when known.
 func Asset(w io.Writer, a model.Asset) error {
-	return errors.New("todo")
+	facts := [][2]string{
+		{"id", a.ID}, {"kind", string(a.Kind)}, {"pack", a.Pack}, {"path", a.Path},
+		{"size", strconv.FormatInt(a.Size, 10)},
+	}
+	if a.HasCRC32 {
+		facts = append(facts, [2]string{"crc32", crc32Hex(a.CRC32)})
+	}
+	if a.Width > 0 && a.Height > 0 {
+		facts = append(facts, [2]string{"dimensions", meta(a.Meta)})
+	}
+	if a.Duration > 0 {
+		facts = append(facts, [2]string{"duration", meta(a.Meta)})
+	}
+	return writeFacts(w, facts)
 }
 
 // AssetJSON writes the asset as one json document.
 func AssetJSON(w io.Writer, a model.Asset) error {
-	return errors.New("todo")
+	return writeJSON(w, struct {
+		Asset assetJSON `json:"asset"`
+	}{toAssetJSON(a, true)})
+}
+
+// meta is an image's size in pixels, 64x64, or a sound's length in seconds,
+// 0.42s; "" when neither is known.
+func meta(m model.Meta) string {
+	switch {
+	case m.Width > 0 && m.Height > 0:
+		return fmt.Sprintf("%dx%d", m.Width, m.Height)
+	case m.Duration > 0:
+		return strconv.FormatFloat(m.Duration.Round(time.Millisecond).Seconds(), 'f', -1, 64) + "s"
+	}
+	return ""
+}
+
+// crc32Hex is a crc32 as 8 lower-case hex digits.
+func crc32Hex(c uint32) string {
+	return fmt.Sprintf("%08x", c)
+}
+
+// writeFacts writes one line per fact: its name, two spaces, its value.
+func writeFacts(w io.Writer, facts [][2]string) error {
+	for _, f := range facts {
+		if _, err := fmt.Fprintf(w, "%s  %s\n", f[0], f[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeJSON writes doc as one indented json document.
+func writeJSON(w io.Writer, doc any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(doc)
 }
