@@ -1,0 +1,35 @@
+{
+  "game": "demo",
+  "dry_run": true,
+  "steps": [
+    {
+      "outcome": "new",
+      "file": "images/door.png",
+      "id": "42vegq29vp",
+      "pack": "assets/kenney.zip",
+      "path": "Sprites/door.png"
+    },
+    {
+      "outcome": "already there",
+      "file": "audio/click.ogg",
+      "id": "fddzve9g7z",
+      "pack": "assets/kenney.zip!/Extra/bonus.zip",
+      "path": "click.ogg"
+    },
+    {
+      "outcome": "conflict",
+      "file": "images/door.png",
+      "id": "2rmrcnbevp",
+      "pack": "assets/other.zip",
+      "path": "Sprites/door.png",
+      "owner": "assets/kenney.zip!/Sprites/door.png"
+    },
+    {
+      "outcome": "conflict",
+      "file": "audio/rain.wav",
+      "id": "vexmhmq9mt",
+      "pack": "assets/sounds",
+      "path": "rain.wav"
+    }
+  ]
+}

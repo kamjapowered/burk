@@ -1,0 +1,56 @@
+{
+  "files": [
+    {
+      "file": "audio/click.ogg",
+      "pack": "assets/kenney.zip!/Extra/bonus.zip",
+      "path": "click.ogg",
+      "crc32": "8a94b119",
+      "size": 9,
+      "licence": null
+    },
+    {
+      "file": "audio/rain.wav",
+      "pack": "assets/sounds",
+      "path": "rain.wav",
+      "crc32": "2572771f",
+      "size": 9,
+      "licence": {
+        "none": true,
+        "label": "CC-BY 4.0"
+      }
+    },
+    {
+      "file": "fonts/blocky.ttf",
+      "pack": "assets/kenney.zip",
+      "path": "Fonts/blocky.ttf",
+      "crc32": "f7a49228",
+      "size": 10,
+      "licence": {
+        "file": "License.txt",
+        "label": "CC0"
+      }
+    },
+    {
+      "file": "images/door.png",
+      "pack": "assets/kenney.zip",
+      "path": "Sprites/door.png",
+      "crc32": "7740a995",
+      "size": 15,
+      "licence": {
+        "file": "License.txt",
+        "label": "CC0"
+      }
+    },
+    {
+      "file": "models/pine.glb",
+      "pack": "assets/kenney.zip",
+      "path": "Models/pine.glb",
+      "crc32": "7c8ac52b",
+      "size": 9,
+      "licence": {
+        "file": "License.txt",
+        "label": "CC0"
+      }
+    }
+  ]
+}

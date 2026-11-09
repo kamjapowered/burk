@@ -1,0 +1,4 @@
+new  images/door.png  42vegq29vp  assets/kenney.zip!/Sprites/door.png
+already there  audio/click.ogg  fddzve9g7z  assets/kenney.zip!/Extra/bonus.zip!/click.ogg
+conflict  images/door.png  2rmrcnbevp  assets/other.zip!/Sprites/door.png  owned by assets/kenney.zip!/Sprites/door.png
+conflict  audio/rain.wav  vexmhmq9mt  assets/sounds!/rain.wav  not exported by burk
