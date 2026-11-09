@@ -1,0 +1,32 @@
+package http
+
+// the json shapes the browser reads. view/ui/src/api.ts mirrors each one,
+// field by field, as an interface of the same name (contract_test.go).
+
+// Asset is an asset, in a search's hits and from /api/assets/{id}. what is
+// unknown is left out.
+type Asset struct {
+	ID         string   `json:"id"`
+	Kind       string   `json:"kind"`
+	Pack       string   `json:"pack"`                // the pack's key
+	PackName   string   `json:"pack_name,omitempty"` // in a search's hits
+	Path       string   `json:"path"`
+	Size       int64    `json:"size"`
+	CRC32      string   `json:"crc32,omitempty"` // 8 hex digits
+	Width      int      `json:"width,omitempty"`
+	Height     int      `json:"height,omitempty"`
+	DurationMS int64    `json:"duration_ms,omitempty"`
+	Tags       []string `json:"tags,omitempty"` // from /api/assets/{id}
+}
+
+// SearchResult is /api/search's answer: the hits of one page, and how many
+// assets matched in all.
+type SearchResult struct {
+	Total int     `json:"total"`
+	Hits  []Asset `json:"hits"`
+}
+
+// ErrorBody is every error's answer, with a 4xx or 5xx status.
+type ErrorBody struct {
+	Error string `json:"error"`
+}

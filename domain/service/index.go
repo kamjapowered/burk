@@ -28,6 +28,8 @@ type Index struct {
 	// tags holds the owner's tags: Run copies them into the search terms,
 	// Info and Tag read them. nil is no tag.
 	tags port.Tags
+	// cache keeps the entries Raw read, decompressed; nil reads each time.
+	cache port.Cache
 }
 
 // NewIndex returns the index use case over open and index. it reads no
