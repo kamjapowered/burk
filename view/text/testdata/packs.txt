@@ -1,4 +1,5 @@
 assets  assets  loose  31
 assets/kenney-game-assets-all-in-1-3-7-0.zip  kenney-game-assets-all-in-1-3-7-0  zip  541203456
+assets/kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip  Foo  zip  2048
 assets/kevin-macleod  kevin-macleod  folder  8812
 assets/kevin-macleod/2D assets/Foo Bar.zip  Foo Bar  zip  1024

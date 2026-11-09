@@ -10,10 +10,12 @@ import (
 	"burk/domain/model"
 )
 
-// samplePacks has one pack of each kind, and a key with spaces.
+// samplePacks has one pack of each kind, a key with spaces, and a zip nested
+// in a zip.
 var samplePacks = []model.Pack{
 	{Key: "assets", Name: "assets", Kind: model.PackLoose, Path: "", Size: 31},
 	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip", Name: "kenney-game-assets-all-in-1-3-7-0", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip", Size: 541203456},
+	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Name: "Foo", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Size: 2048},
 	{Key: "assets/kevin-macleod", Name: "kevin-macleod", Kind: model.PackFolder, Path: "kevin-macleod", Size: 8812},
 	{Key: "assets/kevin-macleod/2D assets/Foo Bar.zip", Name: "Foo Bar", Kind: model.PackZip, Path: "kevin-macleod/2D assets/Foo Bar.zip", Size: 1024},
 }

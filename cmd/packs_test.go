@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -222,4 +223,116 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// packLine is a pack as burk packs prints it: key, name, kind, size.
+func packLine(key, name, kind string, size int64) string {
+	return fmt.Sprintf("%s  %s  %s  %d", key, name, kind, size)
+}
+
+// packsJSON runs burk packs --json with args and returns its packs as lines.
+func packsJSON(t *testing.T, args ...string) []string {
+	t.Helper()
+	out, err := run(t, append([]string{"packs", "--json"}, args...)...)
+	if err != nil {
+		t.Fatalf("burk packs --json: %v", err)
+	}
+	var doc struct {
+		Packs []struct {
+			Key  string `json:"key"`
+			Name string `json:"name"`
+			Kind string `json:"kind"`
+			Size int64  `json:"size"`
+		} `json:"packs"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("burk packs --json printed %q: %v", out, err)
+	}
+	var got []string
+	for _, p := range doc.Packs {
+		got = append(got, packLine(p.Key, p.Name, p.Kind, p.Size))
+	}
+	return got
+}
+
+// keysOf returns the key of each packs line.
+func keysOf(packLines []string) []string {
+	var keys []string
+	for _, l := range packLines {
+		keys = append(keys, strings.SplitN(l, "  ", 2)[0])
+	}
+	return keys
+}
+
+func TestNestedPacks(t *testing.T) {
+	// writeCollection holds kenney.zip!/2D assets/Foo Bar.zip, and
+	// deeper.zip inside that: zips nested one and two deep.
+	collection := func(t *testing.T) (home, root string, want []string) {
+		home = isolate(t)
+		root = filepath.Join(home, "assets")
+		for _, w := range writeCollection(t, root) {
+			want = append(want, packLine(w.pack.Key, w.pack.Name, string(w.pack.Kind), w.pack.Size))
+		}
+		return home, root, want
+	}
+	t.Run("packs_lists_every_pack_the_index_holds_nested_zips_included", func(t *testing.T) {
+		home, root, want := collection(t)
+		out, err := run(t, "packs", "--root", root)
+		if err != nil {
+			t.Fatalf("burk packs: %v", err)
+		}
+		got := lines(out)
+		if !slices.Equal(got, want) {
+			t.Errorf("burk packs printed\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+		if keys := packKeys(t, home); !slices.Equal(keysOf(got), keys) {
+			t.Errorf("burk packs printed the keys %q, want the index's %q", keysOf(got), keys)
+		}
+	})
+	t.Run("packs_json_lists_every_pack_the_index_holds_nested_zips_included", func(t *testing.T) {
+		home, root, want := collection(t)
+		got := packsJSON(t, "--root", root)
+		if !slices.Equal(got, want) {
+			t.Errorf("burk packs --json held\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+		if keys := packKeys(t, home); !slices.Equal(keysOf(got), keys) {
+			t.Errorf("burk packs --json held the keys %q, want the index's %q", keysOf(got), keys)
+		}
+	})
+	t.Run("nested_packs_are_kind_zip_sized_as_their_entry", func(t *testing.T) {
+		home := isolate(t)
+		root := filepath.Join(home, "assets")
+		b := testkit.ZipBytes(t, testkit.File{Path: "b.png", Data: []byte("b png")})
+		testkit.WriteZip(t, filepath.Join(root, "a.zip"),
+			testkit.File{Path: "a.png", Data: []byte("a png")},
+			testkit.File{Path: "inner/b.zip", Data: b})
+		want := packLine("assets/a.zip!/inner/b.zip", "b", "zip", int64(len(b)))
+		out, err := run(t, "packs", "--root", root)
+		if err != nil {
+			t.Fatalf("burk packs: %v", err)
+		}
+		if got := lines(out); !slices.Contains(got, want) {
+			t.Errorf("burk packs printed\n%s\nwant a line %q", out, want)
+		}
+		if got := packsJSON(t, "--root", root); !slices.Contains(got, want) {
+			t.Errorf("burk packs --json held\n%s\nwant %q", strings.Join(got, "\n"), want)
+		}
+	})
+	t.Run("packs_are_sorted_by_key_nested_zips_included", func(t *testing.T) {
+		home := isolate(t)
+		writeCollection(t, filepath.Join(home, "zipped"))
+		writeCollection(t, filepath.Join(home, "sorted"))
+		writeConfig(t, home, `{"roots": ["~/zipped", "~/sorted"], "games": "~/games"}`)
+		out, err := run(t, "packs")
+		if err != nil {
+			t.Fatalf("burk packs: %v", err)
+		}
+		got := keysOf(lines(out))
+		if len(got) != 12 || !slices.IsSorted(got) {
+			t.Errorf("burk packs printed the keys\n%s\nwant the 12 packs of both roots, sorted by key", strings.Join(got, "\n"))
+		}
+		if j := keysOf(packsJSON(t)); !slices.Equal(j, got) {
+			t.Errorf("burk packs --json held the keys %q, want the text's %q", j, got)
+		}
+	})
 }
