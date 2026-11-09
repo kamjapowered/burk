@@ -1,10 +1,53 @@
 package port
 
-import "burk/domain/model"
+import (
+	"time"
 
-// Index is the store of packs and their assets.
+	"burk/domain/model"
+)
+
+// Index is the store of packs and their assets, and of the stamps a refresh
+// compares: a file's size and mtime.
 type Index interface {
-	// ReplacePack replaces the pack's row and all its assets, in one
-	// transaction. an id already held by another locator fails it, naming both.
-	ReplacePack(p model.Pack, assets []model.Asset) error
+	// ReplaceStamped replaces the pack's row, its stamps and all its assets,
+	// in one transaction. an id already held by another locator fails it,
+	// naming both.
+	ReplaceStamped(s Stamped) error
+	// RemovePacks removes the packs with keys and their assets, in one
+	// transaction.
+	RemovePacks(keys []string) error
+	// Stamps returns every pack's key and stamp, and the files of the folders
+	// and loose packs.
+	Stamps() (Stored, error)
+	// Counts returns how many packs and assets the index holds.
+	Counts() (packs, assets int, err error)
+	// Clear empties the index.
+	Clear() error
+}
+
+// Stamped is a pack on disk as a refresh writes it.
+type Stamped struct {
+	Pack     model.Pack
+	ModTime  time.Time // a zip's; zero for a folder or the loose pack
+	Assets   []model.Asset
+	ModTimes []time.Time // a folder's or the loose pack's: Assets[i]'s mtime
+}
+
+// Stored is what the index holds of the last refresh.
+type Stored struct {
+	Packs map[string]Stamp                 // every pack by key; a nested zip's mtime is zero
+	Files map[string]map[string]StoredFile // folder and loose packs by key, their files by path
+}
+
+// Stamp is what a refresh compares to tell a file changed.
+type Stamp struct {
+	Size    int64
+	ModTime time.Time
+}
+
+// StoredFile is a file of a folder or of the loose pack, as last indexed.
+type StoredFile struct {
+	Stamp
+	CRC32    uint32
+	HasCRC32 bool
 }

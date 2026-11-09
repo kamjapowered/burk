@@ -1,8 +1,6 @@
 package cmd
 
 import (
-	"errors"
-	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -11,15 +9,17 @@ import (
 	"burk/view/text"
 )
 
-// newIndex builds burk index: every pack under the roots into the index.
+// newIndex builds burk index: the refresh every command starts with, saying
+// what changed.
 func newIndex() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "index",
-		Short: "index every pack under the roots",
+		Short: "bring the index in step with the packs under the roots",
 		Args:  cobra.NoArgs,
 	}
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
-	c.RunE = func(c *cobra.Command, _ []string) (err error) {
+	full := c.Flags().Bool("full", false, "empty the index first and read every pack again")
+	c.RunE = func(c *cobra.Command, _ []string) error {
 		start := time.Now()
 		paths, err := rootPaths(*root)
 		if err != nil {
@@ -29,16 +29,7 @@ func newIndex() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		st, err := openIndex()
-		if err != nil {
-			return err
-		}
-		defer func() {
-			if cerr := st.Close(); cerr != nil {
-				err = errors.Join(err, fmt.Errorf("close the index: %w", cerr))
-			}
-		}()
-		done, err := newIndexService(st).Run(roots)
+		done, err := refreshIndex(roots, *full)
 		if err != nil {
 			return err
 		}

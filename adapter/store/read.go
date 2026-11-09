@@ -1,0 +1,122 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"time"
+
+	"burk/domain/model"
+	"burk/domain/port"
+)
+
+// Packs returns every pack, sorted by key.
+func (s *Store) Packs() ([]model.Pack, error) {
+	rows, err := s.db.Query(`SELECT key, name, kind, path, size FROM packs ORDER BY key`)
+	if err != nil {
+		return nil, fmt.Errorf("list packs: %w", err)
+	}
+	defer rows.Close()
+	var out []model.Pack
+	for rows.Next() {
+		var p model.Pack
+		var kind string
+		if err := rows.Scan(&p.Key, &p.Name, &kind, &p.Path, &p.Size); err != nil {
+			return nil, fmt.Errorf("list packs: %w", err)
+		}
+		p.Kind = model.PackKind(kind)
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list packs: %w", err)
+	}
+	return out, nil
+}
+
+// Assets returns the assets of the pack whose key is pack, sorted by path.
+func (s *Store) Assets(pack string) ([]model.Asset, error) {
+	rows, err := s.db.Query(`SELECT id, locator, pack, path, kind, size, crc32 FROM assets WHERE pack = ? ORDER BY path`, pack)
+	if err != nil {
+		return nil, fmt.Errorf("list assets of %s: %w", pack, err)
+	}
+	defer rows.Close()
+	var out []model.Asset
+	for rows.Next() {
+		var a model.Asset
+		var kind string
+		var crc sql.NullInt64
+		if err := rows.Scan(&a.ID, &a.Locator, &a.Pack, &a.Path, &kind, &a.Size, &crc); err != nil {
+			return nil, fmt.Errorf("list assets of %s: %w", pack, err)
+		}
+		a.Kind = model.Kind(kind)
+		a.CRC32, a.HasCRC32 = uint32(crc.Int64), crc.Valid
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list assets of %s: %w", pack, err)
+	}
+	return out, nil
+}
+
+// Stamps returns every pack's key and stamp, and the files of the folders
+// and loose packs.
+func (s *Store) Stamps() (port.Stored, error) {
+	st := port.Stored{Packs: map[string]port.Stamp{}, Files: map[string]map[string]port.StoredFile{}}
+	rows, err := s.db.Query(`SELECT key, size, mtime FROM packs`)
+	if err != nil {
+		return st, fmt.Errorf("read the stamps: %w", err)
+	}
+	for rows.Next() {
+		var key string
+		var size int64
+		var mtime sql.NullInt64
+		if err := rows.Scan(&key, &size, &mtime); err != nil {
+			rows.Close()
+			return st, fmt.Errorf("read the stamps: %w", err)
+		}
+		st.Packs[key] = port.Stamp{Size: size, ModTime: fromUnixNano(mtime)}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return st, fmt.Errorf("read the stamps: %w", err)
+	}
+	// IN, not a join: sqlite would scan every asset for the join.
+	rows, err = s.db.Query(`SELECT pack, path, size, mtime, crc32 FROM assets WHERE pack IN (SELECT key FROM packs WHERE kind != 'zip')`)
+	if err != nil {
+		return st, fmt.Errorf("read the stamps: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pack, path string
+		var f port.StoredFile
+		var mtime, crc sql.NullInt64
+		if err := rows.Scan(&pack, &path, &f.Size, &mtime, &crc); err != nil {
+			return st, fmt.Errorf("read the stamps: %w", err)
+		}
+		f.ModTime = fromUnixNano(mtime)
+		f.CRC32, f.HasCRC32 = uint32(crc.Int64), crc.Valid
+		if st.Files[pack] == nil {
+			st.Files[pack] = map[string]port.StoredFile{}
+		}
+		st.Files[pack][path] = f
+	}
+	if err := rows.Err(); err != nil {
+		return st, fmt.Errorf("read the stamps: %w", err)
+	}
+	return st, nil
+}
+
+// Counts returns how many packs and assets the index holds.
+func (s *Store) Counts() (packs, assets int, err error) {
+	if err := s.db.QueryRow(`SELECT count(*), coalesce(sum(assets), 0) FROM packs`).Scan(&packs, &assets); err != nil {
+		return 0, 0, fmt.Errorf("count the index: %w", err)
+	}
+	return packs, assets, nil
+}
+
+// fromUnixNano is the time n holds, or the zero time for null.
+func fromUnixNano(n sql.NullInt64) time.Time {
+	if !n.Valid {
+		return time.Time{}
+	}
+	return time.Unix(0, n.Int64)
+}

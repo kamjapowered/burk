@@ -1,0 +1,150 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"path"
+	"strings"
+	"time"
+
+	"burk/domain/model"
+	"burk/domain/port"
+)
+
+// ReplacePack is ReplaceStamped for a pack with no stamps.
+func (s *Store) ReplacePack(p model.Pack, assets []model.Asset) error {
+	return s.ReplaceStamped(port.Stamped{Pack: p, Assets: assets})
+}
+
+// ReplaceStamped replaces the pack's row, its stamps and all its assets, in
+// one transaction. an id already held by another locator fails it, naming
+// both.
+func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
+	p := st.Pack
+	if st.ModTimes != nil && len(st.ModTimes) != len(st.Assets) {
+		return fmt.Errorf("index %s: %d mtimes for %d assets", p.Key, len(st.ModTimes), len(st.Assets))
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+	if err := clearPack(tx, p.Key); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets)); err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	if err := insertAssets(tx, p, st.Assets, st.ModTimes); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("index %s: commit: %w", p.Key, err)
+	}
+	return nil
+}
+
+// RemovePacks removes the packs with keys and their assets, in one
+// transaction.
+func (s *Store) RemovePacks(keys []string) (err error) {
+	if len(keys) == 0 {
+		return nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("remove packs: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+	for _, k := range keys {
+		if err := clearPack(tx, k); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("remove packs: commit: %w", err)
+	}
+	return nil
+}
+
+// clearPack deletes the pack with key, its assets and their search terms.
+func clearPack(tx *sql.Tx, key string) error {
+	for _, q := range []string{
+		`DELETE FROM assets_fts WHERE rowid IN (SELECT seq FROM assets WHERE pack = ?)`,
+		`DELETE FROM assets WHERE pack = ?`,
+		`DELETE FROM packs WHERE key = ?`,
+	} {
+		if _, err := tx.Exec(q, key); err != nil {
+			return fmt.Errorf("index %s: clear: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// insertAssets writes the rows of p's assets and their search terms, with
+// mtimes[i] as assets[i]'s mtime when mtimes is given.
+func insertAssets(tx *sql.Tx, p model.Pack, assets []model.Asset, mtimes []time.Time) error {
+	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	defer row.Close()
+	terms, err := tx.Prepare(`INSERT INTO assets_fts (rowid, name, folders, pack) VALUES (?, ?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	defer terms.Close()
+	for i, a := range assets {
+		var crc, mtime any
+		if a.HasCRC32 {
+			crc = int64(a.CRC32)
+		}
+		if mtimes != nil {
+			mtime = unixNano(mtimes[i])
+		}
+		res, err := row.Exec(a.ID, a.Locator, a.Pack, a.Path, string(a.Kind), a.Size, crc, mtime)
+		if err != nil {
+			var held string
+			if tx.QueryRow(`SELECT locator FROM assets WHERE locator = ?`, a.Locator).Scan(&held) == nil {
+				return fmt.Errorf("index %s: the pack lists %s twice: its zip holds two entries with that path", p.Key, a.Locator)
+			}
+			if tx.QueryRow(`SELECT locator FROM assets WHERE id = ?`, a.ID).Scan(&held) == nil {
+				return fmt.Errorf("index %s: %s and %s share the id %s: an id collision, see decisions/0003", p.Key, held, a.Locator, a.ID)
+			}
+			return fmt.Errorf("index %s: %s: %w", p.Key, a.Locator, err)
+		}
+		rowid, err := res.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("index %s: %s: %w", p.Key, a.Locator, err)
+		}
+		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name); err != nil {
+			return fmt.Errorf("index %s: search terms of %s: %w", p.Key, a.Locator, err)
+		}
+	}
+	return nil
+}
+
+// folders returns the folders of the slash-separated path p, space-separated.
+func folders(p string) string {
+	dir := path.Dir(p)
+	if dir == "." {
+		return ""
+	}
+	return strings.ReplaceAll(dir, "/", " ")
+}
+
+// unixNano is t in unix nanoseconds, or null for the zero time.
+func unixNano(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t.UnixNano()
+}

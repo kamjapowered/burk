@@ -15,26 +15,23 @@ import (
 // by key. zips inside zips are not opened: they are the index's to find.
 func FindPacks(open port.Opener, roots []model.Root) ([]model.Pack, error) {
 	var packs []model.Pack
-	err := eachRoot(open, roots, func(r model.Root, _ port.FS, found []model.Pack) error {
+	err := eachRoot(open, roots, func(r model.Root, fsys port.FS) error {
+		found, err := pack.Find(r, fsys)
 		packs = append(packs, found...)
-		return nil
+		return err
 	})
 	return packs, err
 }
 
-// eachRoot opens each root and calls fn with it and the packs it holds. a
-// root must be a folder: a zip given as a root would turn its inside into
-// folder packs.
-func eachRoot(open port.Opener, roots []model.Root, fn func(model.Root, port.FS, []model.Pack) error) error {
+// eachRoot opens each root and calls fn with it. a root must be a folder: a
+// zip given as a root would turn its inside into folder packs.
+func eachRoot(open port.Opener, roots []model.Root, fn func(model.Root, port.FS) error) error {
 	for _, r := range roots {
 		fsys, err := open.OpenRoot(r.Path)
 		if err != nil {
 			return fmt.Errorf("%w: fix config.json or --root", err)
 		}
-		found, err := pack.Find(r, fsys)
-		if err == nil {
-			err = fn(r, fsys, found)
-		}
+		err = fn(r, fsys)
 		if cerr := fsys.Close(); cerr != nil {
 			err = errors.Join(err, fmt.Errorf("close root %s: %w", r.Path, cerr))
 		}

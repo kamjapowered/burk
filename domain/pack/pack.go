@@ -8,17 +8,47 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 
 	"burk/domain/model"
 )
 
+// Found is a pack under a root and the stamps a refresh compares: a zip's
+// file's mtime, or the files of a folder or of the loose pack.
+type Found struct {
+	model.Pack
+	ModTime time.Time // a zip's; zero for a folder or the loose pack
+	Files   []File    // a folder's or the loose pack's, minus zips, sorted by path
+}
+
+// File is a file of a folder or of the loose pack, as the root's stat says.
+type File struct {
+	Path    string // slash-separated, inside the pack
+	Size    int64
+	ModTime time.Time
+}
+
 // Find returns the packs under root, whose files fsys holds, sorted by key.
-// every zip at any depth is a pack; every top-level folder is a pack of its
-// files minus its zips; the files directly in the root form the loose pack.
-// a folder or a root with no file but zips has no pack of its own.
 func Find(root model.Root, fsys fs.FS) ([]model.Pack, error) {
-	var zips []model.Pack
-	sizes := map[string]int64{} // top-level folder ("" for the root) → bytes of its non-zip files
+	found, err := Scan(root, fsys)
+	if err != nil {
+		return nil, err
+	}
+	packs := make([]model.Pack, len(found))
+	for i, f := range found {
+		packs[i] = f.Pack
+	}
+	return packs, nil
+}
+
+// Scan returns the packs under root, whose files fsys holds, sorted by key,
+// with their stamps. every zip at any depth is a pack; every top-level folder
+// is a pack of its files minus its zips; the files directly in the root form
+// the loose pack. a folder or a root with no file but zips has no pack of its
+// own.
+func Scan(root model.Root, fsys fs.FS) ([]Found, error) {
+	var found []Found
+	loose := map[string]*Found{} // top-level folder ("" for the root) → its pack
 	var order []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -32,38 +62,45 @@ func Find(root model.Root, fsys fs.FS) ([]model.Pack, error) {
 			return err
 		}
 		if IsZip(p) {
-			zips = append(zips, model.Pack{
-				Key:  root.Name + "/" + p,
-				Name: ZipName(p),
-				Kind: model.PackZip,
-				Path: p,
-				Size: info.Size(),
+			found = append(found, Found{
+				Pack: model.Pack{
+					Key:  root.Name + "/" + p,
+					Name: ZipName(p),
+					Kind: model.PackZip,
+					Path: p,
+					Size: info.Size(),
+				},
+				ModTime: info.ModTime(),
 			})
 			return nil
 		}
-		top, _, nested := strings.Cut(p, "/")
+		top, inside, nested := strings.Cut(p, "/")
 		if !nested {
-			top = ""
+			top, inside = "", p
 		}
-		if _, ok := sizes[top]; !ok {
+		f, ok := loose[top]
+		if !ok {
+			f = &Found{Pack: model.Pack{Key: root.Name, Name: root.Name, Kind: model.PackLoose}}
+			if top != "" {
+				f.Pack = model.Pack{Key: root.Name + "/" + top, Name: top, Kind: model.PackFolder, Path: top}
+			}
+			loose[top] = f
 			order = append(order, top)
 		}
-		sizes[top] += info.Size()
+		f.Size += info.Size()
+		f.Files = append(f.Files, File{Path: inside, Size: info.Size(), ModTime: info.ModTime()})
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("find packs in %s: %w", root.Path, err)
 	}
-	packs := zips
 	for _, top := range order {
-		if top == "" {
-			packs = append(packs, model.Pack{Key: root.Name, Name: root.Name, Kind: model.PackLoose, Size: sizes[top]})
-			continue
-		}
-		packs = append(packs, model.Pack{Key: root.Name + "/" + top, Name: top, Kind: model.PackFolder, Path: top, Size: sizes[top]})
+		f := loose[top]
+		sort.Slice(f.Files, func(i, j int) bool { return f.Files[i].Path < f.Files[j].Path })
+		found = append(found, *f)
 	}
-	sort.Slice(packs, func(i, j int) bool { return packs[i].Key < packs[j].Key })
-	return packs, nil
+	sort.Slice(found, func(i, j int) bool { return found[i].Key < found[j].Key })
+	return found, nil
 }
 
 // IsZip says whether the file at p is a zip, whatever the case of .zip.

@@ -8,9 +8,25 @@ import (
 	"burk/domain/service"
 )
 
-// Index writes what burk index did on one line: packs, assets, the time it
-// took to the millisecond.
+// Index writes what a refresh did: packs, assets and the time it took to the
+// millisecond on one line, then one line per pack it added, indexed again or
+// removed. a first index lists none: every pack would be new.
 func Index(w io.Writer, r service.Indexed, took time.Duration) error {
-	_, err := fmt.Fprintf(w, "indexed %d packs, %d assets in %s\n", r.Packs, r.Assets, took.Round(time.Millisecond))
-	return err
+	if _, err := fmt.Fprintf(w, "indexed %d packs, %d assets in %s\n", r.Packs, r.Assets, took.Round(time.Millisecond)); err != nil {
+		return err
+	}
+	if r.First {
+		return nil
+	}
+	for _, change := range []struct {
+		word string
+		keys []string
+	}{{"new", r.New}, {"changed", r.Changed}, {"removed", r.Removed}} {
+		for _, k := range change.keys {
+			if _, err := fmt.Fprintf(w, "%s  %s\n", change.word, k); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

@@ -2,16 +2,21 @@ package service
 
 import (
 	"fmt"
+	"hash/crc32"
+	"io"
 	"io/fs"
+	"path"
+	"slices"
 	"strings"
+	"time"
 
 	"burk/domain/model"
 	"burk/domain/pack"
 	"burk/domain/port"
 )
 
-// Index lists every pack under the roots, nested zips included, into the
-// index.
+// Index keeps the index in step with the packs under the roots, nested zips
+// included (decisions/0004).
 type Index struct {
 	open  port.Opener
 	index port.Index
@@ -30,68 +35,163 @@ type Indexed struct {
 	New     []string
 	Changed []string
 	Removed []string
+	First   bool // the index was empty: every pack is new
 }
 
-// Run indexes every pack under roots. a zip inside a zip is a pack of its
-// own, not an asset of its parent, as a zip inside a folder is. archives that
-// are not zips are listed, never opened.
-func (x *Index) Run(roots []model.Root) (Indexed, error) {
-	var done Indexed
-	err := eachRoot(x.open, roots, func(_ model.Root, fsys port.FS, packs []model.Pack) error {
-		for _, p := range packs {
-			var err error
-			switch p.Kind {
-			case model.PackZip:
-				err = x.zip(fsys, p.Path, p, &done)
-			case model.PackFolder:
-				err = x.files(fsys, p, p.Path, true, &done)
-			case model.PackLoose:
-				err = x.files(fsys, p, ".", false, &done)
-			}
-			if err != nil {
+// Wrote says whether the run changed the index.
+func (r Indexed) Wrote() bool {
+	return len(r.New)+len(r.Changed)+len(r.Removed) > 0
+}
+
+// Run refreshes the index from the packs under roots: a zip whose size or
+// mtime changed is read again, nested zips with it; a folder or the loose
+// pack is read again when one of its files was added, removed or changed,
+// and only those files are read for their crc32. what is not under roots
+// is removed, so the index mirrors the roots of this run. full empties the
+// index first.
+func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
+	if full {
+		if err := x.index.Clear(); err != nil {
+			return Indexed{}, err
+		}
+	}
+	stored, err := x.index.Stamps()
+	if err != nil {
+		return Indexed{}, err
+	}
+	r := &refresh{open: x.open, index: x.index, stored: stored, live: map[string]bool{}}
+	r.done.First = len(stored.Packs) == 0
+	err = eachRoot(x.open, roots, func(root model.Root, fsys port.FS) error {
+		found, err := pack.Scan(root, fsys)
+		if err != nil {
+			return err
+		}
+		for _, f := range found {
+			if err := r.pack(fsys, f); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	return done, err
-}
-
-// files writes p, whose files are those under dir in fsys, minus zips:
-// all the way down when deep, else only those directly in dir.
-func (x *Index) files(fsys fs.FS, p model.Pack, dir string, deep bool, done *Indexed) error {
-	var assets []model.Asset
-	err := fs.WalkDir(fsys, dir, func(name string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if name != dir && !deep {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || pack.IsZip(name) {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		inside := strings.TrimPrefix(name, dir+"/")
-		assets = append(assets, model.NewAsset(p.Key, inside, info.Size()))
-		return nil
-	})
 	if err != nil {
-		return fmt.Errorf("index %s: %w", p.Key, err)
+		return Indexed{}, err
 	}
-	return x.write(p, assets, done)
+	for k := range stored.Packs {
+		if !r.live[k] {
+			r.done.Removed = append(r.done.Removed, k)
+		}
+	}
+	slices.Sort(r.done.Removed)
+	if err := x.index.RemovePacks(r.done.Removed); err != nil {
+		return Indexed{}, err
+	}
+	slices.Sort(r.done.New)
+	slices.Sort(r.done.Changed)
+	r.done.Packs, r.done.Assets, err = x.index.Counts()
+	return r.done, err
 }
 
-// zip writes the zip p, called name in fsys, then each zip it holds as a
-// pack of its own.
-func (x *Index) zip(fsys fs.FS, name string, p model.Pack, done *Indexed) error {
-	z, err := x.open.OpenZip(fsys, name)
+// refresh is one run: what the index held before it, and the keys of the
+// packs it found.
+type refresh struct {
+	open   port.Opener
+	index  port.Index
+	stored port.Stored
+	live   map[string]bool
+	done   Indexed
+}
+
+// pack indexes f again when it changed, and keeps it when it did not.
+func (r *refresh) pack(fsys fs.FS, f pack.Found) error {
+	if r.unchanged(f) {
+		r.live[f.Key] = true
+		prefix := f.Key + "!/"
+		for k := range r.stored.Packs {
+			if strings.HasPrefix(k, prefix) {
+				r.live[k] = true
+			}
+		}
+		return nil
+	}
+	if f.Kind == model.PackZip {
+		return r.zip(fsys, f.Path, f.Pack, f.ModTime)
+	}
+	return r.files(fsys, f)
+}
+
+// unchanged says whether f is as the last refresh saw it.
+func (r *refresh) unchanged(f pack.Found) bool {
+	old, ok := r.stored.Packs[f.Key]
+	if !ok || old.Size != f.Size {
+		return false
+	}
+	if f.Kind == model.PackZip {
+		return old.ModTime.Equal(f.ModTime)
+	}
+	files := r.stored.Files[f.Key]
+	if len(files) != len(f.Files) {
+		return false
+	}
+	for _, file := range f.Files {
+		if !same(files[file.Path], file) {
+			return false
+		}
+	}
+	return true
+}
+
+// same says whether the stored file and the file on disk have one stamp.
+// a file missing from the store has a zero mtime, so it is never the same.
+func same(old port.StoredFile, file pack.File) bool {
+	return !old.ModTime.IsZero() && old.Size == file.Size && old.ModTime.Equal(file.ModTime)
+}
+
+// files writes the folder or loose pack f, reading the crc32 of each file
+// that is new or changed. an archive is never opened, so it has none.
+func (r *refresh) files(fsys fs.FS, f pack.Found) error {
+	assets := make([]model.Asset, len(f.Files))
+	mtimes := make([]time.Time, len(f.Files))
+	old := r.stored.Files[f.Key]
+	for i, file := range f.Files {
+		a := model.NewAsset(f.Key, file.Path, file.Size)
+		if o := old[file.Path]; same(o, file) && o.HasCRC32 {
+			a.CRC32, a.HasCRC32 = o.CRC32, true
+		} else if a.Kind != model.KindArchive {
+			name := file.Path
+			if f.Path != "" {
+				name = path.Join(f.Path, file.Path)
+			}
+			sum, err := checksum(fsys, name)
+			if err != nil {
+				return fmt.Errorf("index %s: %w", f.Key, err)
+			}
+			a.CRC32, a.HasCRC32 = sum, true
+		}
+		assets[i], mtimes[i] = a, file.ModTime
+	}
+	return r.write(port.Stamped{Pack: f.Pack, Assets: assets, ModTimes: mtimes})
+}
+
+// checksum reads the file called name in fsys whole for its crc32.
+func checksum(fsys fs.FS, name string) (uint32, error) {
+	file, err := fsys.Open(name)
+	if err != nil {
+		return 0, fmt.Errorf("crc32 of %s: %w", name, err)
+	}
+	defer file.Close()
+	h := crc32.NewIEEE()
+	if _, err := io.Copy(h, file); err != nil {
+		return 0, fmt.Errorf("crc32 of %s: %w", name, err)
+	}
+	return h.Sum32(), nil
+}
+
+// zip writes each zip the zip p, called name in fsys, holds as a pack of its
+// own, then p itself. mtime is the zip's on disk, zero for a nested one. p's
+// stamp is committed last: a run stopped halfway leaves the old stamp, so the
+// next run reads the zip again instead of keeping stale nested packs.
+func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) error {
+	z, err := r.open.OpenZip(fsys, name)
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
@@ -111,9 +211,6 @@ func (x *Index) zip(fsys fs.FS, name string, p model.Pack, done *Indexed) error 
 		a.CRC32, a.HasCRC32 = e.CRC32, true
 		assets = append(assets, a)
 	}
-	if err := x.write(p, assets, done); err != nil {
-		return err
-	}
 	for _, e := range nested {
 		inner := model.Pack{
 			Key:  p.Key + "!/" + e.Path,
@@ -122,18 +219,24 @@ func (x *Index) zip(fsys fs.FS, name string, p model.Pack, done *Indexed) error 
 			Path: p.Path + "!/" + e.Path,
 			Size: e.Size,
 		}
-		if err := x.zip(z, e.Path, inner, done); err != nil {
+		if err := r.zip(z, e.Path, inner, time.Time{}); err != nil {
 			return err
 		}
 	}
-	return nil
+	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
 }
 
-func (x *Index) write(p model.Pack, assets []model.Asset, done *Indexed) error {
-	if err := x.index.ReplacePack(p, assets); err != nil {
+// write replaces the pack in the index and records it as new or changed.
+func (r *refresh) write(s port.Stamped) error {
+	if err := r.index.ReplaceStamped(s); err != nil {
 		return err
 	}
-	done.Packs++
-	done.Assets += len(assets)
+	key := s.Pack.Key
+	r.live[key] = true
+	if _, ok := r.stored.Packs[key]; ok {
+		r.done.Changed = append(r.done.Changed, key)
+	} else {
+		r.done.New = append(r.done.New, key)
+	}
 	return nil
 }

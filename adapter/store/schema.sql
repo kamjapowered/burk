@@ -2,11 +2,13 @@
 -- bumps store.Version.
 
 CREATE TABLE packs (
-    key  TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    path TEXT NOT NULL,
-    size INTEGER NOT NULL
+    key    TEXT PRIMARY KEY,
+    name   TEXT NOT NULL,
+    kind   TEXT NOT NULL,
+    path   TEXT NOT NULL,
+    size   INTEGER NOT NULL,
+    mtime  INTEGER, -- a zip on disk's, unix ns: what a refresh compares
+    assets INTEGER NOT NULL DEFAULT 0 -- how many, so a refresh counts without a scan
 );
 
 -- an asset's seq is its rowid in assets_fts. it is declared, not implicit,
@@ -19,7 +21,8 @@ CREATE TABLE assets (
     path    TEXT NOT NULL,
     kind    TEXT NOT NULL,
     size    INTEGER NOT NULL,
-    crc32   INTEGER -- null while a loose file's crc32 is unknown
+    crc32   INTEGER, -- null for an archive on disk: it is never opened
+    mtime   INTEGER  -- a file of a folder or the loose pack, unix ns
 );
 
 CREATE INDEX assets_by_pack ON assets (pack, path);
