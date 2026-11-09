@@ -92,3 +92,24 @@ func indexFile() (string, error) {
 	}
 	return filepath.Join(dir, "burk", "index.db"), nil
 }
+
+// gamesPath returns the games folder export writes into, absolute: games in
+// config.json.
+func gamesPath() (string, error) {
+	cfg, err := readConfig()
+	if err != nil {
+		return "", err
+	}
+	if cfg.Games == "" {
+		return "", errors.New(`config.json has no games folder: add "games": "~/games"`)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find the home folder: %w", err)
+	}
+	abs, err := filepath.Abs(expandHome(cfg.Games, home))
+	if err != nil {
+		return "", fmt.Errorf("resolve games %s: %w", cfg.Games, err)
+	}
+	return abs, nil
+}

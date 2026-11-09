@@ -24,6 +24,7 @@ type Index struct {
 	// licences holds the owner's confirmations: Info, Confirm and
 	// Unlicensed read it, so they need WithLicences.
 	licences port.Licences
+	games    port.Games // where Export writes; set by WithGames
 }
 
 // NewIndex returns the index use case over open and index. it reads no

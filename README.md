@@ -30,13 +30,19 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk licence <pack> --file <path> [--label <label>]` | refreshes, then confirms that file of the pack, any file, as its licence in `licences.json`, replacing what was confirmed before; prints `key`, `licence` and `label` lines. a path the pack does not hold is an error |
 | `burk licence <pack> --none [--label <label>]` | confirms the pack has no licence file; the label says what it is (`itch.io personal + commercial`) |
 | `burk search`, `burk info`, `burk licence` `--root <path>` | as for `burk packs` |
+| `burk export <game> <id>...` | refreshes, then copies each asset into `<games>/<game>/assets/<folder>/<basename>`: `images`, `audio`, `fonts` or `models` by kind; `other` and `archive` need `--to`. the game folder must exist; burk never creates one. one line per asset: `new`, `already there` or `conflict`, the file, id, locator; a conflict ends `owned by <locator>` or `not exported by burk`. an asset in the manifest stays at its file and is copied again only when that file is missing or differs from the manifest's size and crc32; an identical file already at the target is `already there` and recorded. any conflict refuses the whole export and writes nothing. each file is streamed to a temp file beside it, checked against the index's size and crc32 (when it has one), then renamed. a file that would leave `assets/` (a zip entry named `..`, a hand-edited `burk.json`, a symlinked folder) or take the place of `burk.json`, `burk.md` or `LICENSE.md` in any case, as a file or a folder, refuses the whole export. exports into one game take turns: a flock on the game folder. the packs are only read |
+| `burk export … --to <folder>` | puts every new asset in that folder inside `assets/`; a folder outside it, `assets/` itself, or one starting with `burk.json`, `burk.md` or `LICENSE.md` is refused before the refresh |
+| `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
+| `burk export … --dry-run` | prints the plan, writes nothing; a conflict still exits 1 |
+| `burk export … --json` | `{"game", "dry_run", "steps": [{"outcome", "file", "id", "pack", "path", "owner"}]}`, `owner` only for a conflict that has one |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
 | `burk index --full` | empties the index first and reads every pack again |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
 
 errors go to stderr with exit 1, and say what to run next (`burk packs`,
 `burk search`, `--help`). `search` and `info` say on stderr what their refresh
-changed, as `packs` does.
+changed, as `packs` does. `burk export` has no `--root`: it reads the
+configured roots and the configured games folder.
 
 ## config
 
@@ -62,6 +68,16 @@ index, no zip is opened. `burk licence` holds an exclusive lock on
 `licences.json.lock` beside it while it reads and rewrites the file, so runs at
 once all land. a hand edit with an unknown field (`"lable"`) is an error naming
 the file and the key: fix or delete it.
+
+## a game's manifest
+
+every export writes `assets/burk.json` and regenerates `assets/burk.md`, the
+per-file table, from it; burk never writes `LICENSE.md` (`decisions/0006`).
+`burk.json` is `{"files": [{"file", "pack", "path", "crc32", "size", "licence"}]}`,
+sorted by file: pack key and path, never an id; `crc32` 8 hex digits; `licence`
+as in `licences.json` or null when not confirmed, refreshed from it on every run.
+an unknown field, or a `file` outside `assets/` or naming one of those three, is an
+error naming the entry.
 
 ## the index
 
