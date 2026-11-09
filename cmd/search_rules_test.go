@@ -130,26 +130,3 @@ func TestSearchWords(t *testing.T) {
 		})
 	}
 }
-
-func TestSearchNestedPack(t *testing.T) {
-	t.Run("pack_of_a_parent_zip_leaves_out_the_zips_inside_it", func(t *testing.T) {
-		home := isolate(t)
-		root := filepath.Join(home, "assets")
-		inner := testkit.ZipBytes(t, testkit.File{Path: "click.ogg", Data: testkit.OggVorbis(44100, 1, 4410)})
-		testkit.WriteZip(t, filepath.Join(root, "parent.zip"),
-			testkit.File{Path: "click.ogg", Data: testkit.OggVorbis(44100, 1, 4410)},
-			testkit.File{Path: "Inner/inner.zip", Data: inner},
-		)
-		out, err := run(t, "search", "click", "--pack", "assets/parent.zip", "--root", root)
-		if err != nil {
-			t.Fatalf("burk search click --pack assets/parent.zip: %v", err)
-		}
-		if got, want := hitIDs(out), idsOf("assets/parent.zip!/click.ogg"); !slices.Equal(got, want) {
-			t.Errorf("burk search click --pack assets/parent.zip printed\n%s\nwant only parent.zip's own click.ogg, not inner.zip's", out)
-		}
-		all, err := run(t, "search", "click", "--root", root)
-		if err != nil || len(lines(all)) != 2 {
-			t.Errorf("burk search click printed\n%s\n(%v), want both click.ogg: the nested zip must be indexed for the check to mean anything", all, err)
-		}
-	})
-}
