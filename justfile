@@ -25,8 +25,30 @@ lint:
     fi
     go vet ./...
 
+# type-check view/ui with tsc, pinned, from bun's cache (decisions/0005)
+ts:
+    bunx -p typescript@7.0.2 tsc --noEmit -p view/ui
+
+# bundle view/ui/src/main.ts into the committed view/ui/static/app.js
+js:
+    bun build view/ui/src/main.ts --outfile view/ui/static/app.js
+
+# fail if the committed app.js is not what view/ui/src bundles to now
+js-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    bun build view/ui/src/main.ts --outfile "$tmp/app.js" > /dev/null
+    cmp -s "$tmp/app.js" view/ui/static/app.js \
+        || { echo "view/ui/static/app.js is stale: run just js and commit it"; exit 1; }
+
+# bun test over view/ui
+js-test:
+    bun test ./view/ui
+
 # the gate: a milestone is done only when this is green
-check: lint test
+check: lint ts js-check js-test test
 
 # install burk into ~/go/bin
 install:

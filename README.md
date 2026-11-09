@@ -118,7 +118,11 @@ of its locator (`<pack key>!/<path inside>`).
 | `just run <args>` | runs burk from source |
 | `just test` | `go test -race ./...` |
 | `just lint` | `gofmt -l` (fails on any file listed) and `go vet` |
-| `just check` | lint, then test: the gate |
+| `just ts` | `tsc --noEmit` on `view/ui` (strict, its tests too), typescript 7.0.2 through `bunx`: no `node_modules` |
+| `just js` | `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`; run it after touching `view/ui/src`, and commit the bundle |
+| `just js-check` | fails when the committed `app.js` differs from a fresh bundle, and says to run `just js` |
+| `just js-test` | `bun test` over `view/ui` |
+| `just check` | lint, ts, js-check, js-test, then test: the gate |
 | `just install` | `go install .` |
 | `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone) |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |
