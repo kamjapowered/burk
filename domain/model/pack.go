@@ -1,6 +1,9 @@
 package model
 
-import "errors"
+import (
+	"fmt"
+	"path"
+)
 
 // Root is a folder burk scans for packs. its name is its folder's name, and
 // must be unique among the roots.
@@ -10,9 +13,20 @@ type Root struct {
 }
 
 // NewRoots names each root after its folder, refusing two roots with the same
-// name.
+// name: a pack key starts with its root's name, so two would collide.
 func NewRoots(paths []string) ([]Root, error) {
-	return nil, errors.New("todo")
+	var roots []Root
+	seen := map[string]string{}
+	for _, p := range paths {
+		p = path.Clean(p)
+		name := path.Base(p)
+		if other, ok := seen[name]; ok {
+			return nil, fmt.Errorf("roots %s and %s are both named %q: a root's folder name must be unique, rename or drop one", other, p, name)
+		}
+		seen[name] = p
+		roots = append(roots, Root{Name: name, Path: p})
+	}
+	return roots, nil
 }
 
 // PackKind is how a pack is stored under its root.

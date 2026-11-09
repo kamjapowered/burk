@@ -1,6 +1,74 @@
 package cmd
 
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"burk/adapter/conf"
+)
+
+// configFile is where burk reads config.json: ~/.config/burk, or under
+// $XDG_CONFIG_HOME when it is set.
+func configFile() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("find the config folder: %w", err)
+	}
+	return filepath.Join(dir, "burk", "config.json"), nil
+}
+
+// rootPaths returns the roots to scan, absolute: the --root flag when given,
+// else the roots in config.json.
+func rootPaths(flagRoot string) ([]string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("find the home folder: %w", err)
+	}
+	paths := []string{flagRoot}
+	if flagRoot == "" {
+		cfg, err := readConfig()
+		if err != nil {
+			return nil, err
+		}
+		paths = cfg.Roots
+	}
+	abs := make([]string, 0, len(paths))
+	for _, p := range paths {
+		a, err := filepath.Abs(expandHome(p, home))
+		if err != nil {
+			return nil, fmt.Errorf("resolve root %s: %w", p, err)
+		}
+		abs = append(abs, a)
+	}
+	return abs, nil
+}
+
+// readConfig reads config.json, and says how to write one when it is missing.
+func readConfig() (conf.Config, error) {
+	path, err := configFile()
+	if err != nil {
+		return conf.Config{}, err
+	}
+	cfg, err := conf.ReadConfig(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return conf.Config{}, fmt.Errorf("no config at %s: write one like\n"+
+			`  {"roots": ["~/assets"], "games": "~/games"}`+
+			"\nor pass --root <path>", path)
+	}
+	return cfg, err
+}
+
 // expandHome replaces a leading ~ in path with home.
 func expandHome(path, home string) string {
-	return ""
+	if path == "~" {
+		return home
+	}
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return filepath.Join(home, rest)
+	}
+	return path
 }

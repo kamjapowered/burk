@@ -2,7 +2,11 @@
 // handed absolute paths and never reads the environment.
 package conf
 
-import "errors"
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+)
 
 // Config is config.json as written, before cmd resolves its paths.
 type Config struct {
@@ -10,7 +14,16 @@ type Config struct {
 	Games string   `json:"games"`
 }
 
-// ReadConfig reads the config.json at path.
+// ReadConfig reads the config.json at path. a missing file wraps
+// fs.ErrNotExist.
 func ReadConfig(path string) (Config, error) {
-	return Config{}, errors.New("todo")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("read config: %w", err)
+	}
+	var c Config
+	if err := json.Unmarshal(data, &c); err != nil {
+		return Config{}, fmt.Errorf("read config %s: %w", path, err)
+	}
+	return c, nil
 }
