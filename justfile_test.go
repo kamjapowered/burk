@@ -26,7 +26,7 @@ func TestJustfile(t *testing.T) {
 		for _, r := range strings.Fields(out) {
 			have[r] = true
 		}
-		for _, r := range []string{"run", "test", "lint", "check", "install", "untouched", "real"} {
+		for _, r := range []string{"run", "test", "lint", "check", "install", "untouched", "real", "ts", "js", "js-check", "js-test"} {
 			if !have[r] {
 				t.Errorf("justfile has no %q recipe (have %q)", r, strings.TrimSpace(out))
 			}
