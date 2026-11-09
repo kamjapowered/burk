@@ -88,6 +88,13 @@ func Plan(selection []model.Asset, to string, m model.Manifest, disk map[string]
 	return steps
 }
 
+// PlanFolders is Plan, each asset of selection whose id folders holds
+// going to that folder instead of to. an asset the manifest holds stays at
+// its file, whatever its folder says, as with to. nil folders is Plan.
+func PlanFolders(selection []model.Asset, to string, folders map[string]string, m model.Manifest, disk map[string]model.FileSum) []Step {
+	return nil
+}
+
 // planOne is Plan's step for a, claiming its file unless it is a conflict.
 func planOne(a model.Asset, to string, byLocator map[string]model.ManifestFile, byFile, claimed map[string]string, disk map[string]model.FileSum) Step {
 	s := Step{Asset: a}

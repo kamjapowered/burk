@@ -84,6 +84,48 @@ export interface PackTagEdit {
   remove?: boolean;
 }
 
+// Games is /api/games's answer: the games folder, absolute, and the games
+// in it by name, sorted: the export tray's game picker.
+export interface Games {
+  folder: string;
+  games: string[];
+}
+
+// ExportRequest is POST /api/export's request: burk export <game> <id>...,
+// --dry-run when dry_run. game is a name in the games folder, never a path.
+export interface ExportRequest {
+  game: string;
+  items: ExportItem[];
+  dry_run?: boolean;
+}
+
+// ExportItem is one asset of an ExportRequest: its id, and its folder inside
+// the game's assets, which --to would give; left out, its kind's.
+export interface ExportItem {
+  id: string;
+  to?: string;
+}
+
+// ExportPlan is POST /api/export's answer: burk export --json's document,
+// the plan as it was run, or as it would run when dry_run.
+export interface ExportPlan {
+  game: string;
+  dry_run: boolean;
+  steps: ExportStep[];
+}
+
+// ExportStep is one asset of an ExportPlan: its outcome, the file inside the
+// game's assets, the asset, and for a conflict the locator of the asset the
+// manifest gives the file to.
+export interface ExportStep {
+  outcome: "new" | "already there" | "conflict";
+  file: string;
+  id: string;
+  pack: string;
+  path: string;
+  owner?: string;
+}
+
 // KINDS are the index's kinds, in the order burk lists them: the kind chips.
 export const KINDS = ["image", "audio", "font", "model", "archive", "other"] as const;
 
@@ -169,6 +211,19 @@ export async function putLicence(key: string, l: Licence): Promise<PackInfo> {
 // returns the pack after it; a non-ok answer throws the server's error.
 export async function putPackTags(key: string, edit: PackTagEdit): Promise<PackInfo> {
   return putPack(`${packAPI(key)}/tags`, edit);
+}
+
+// games asks /api/games: the games folder's games; a non-ok answer throws
+// the server's error, which says when config.json names no games folder.
+export async function games(): Promise<Games> {
+  throw new Error("todo");
+}
+
+// exportPlan sends req as POST /api/export, as json, and returns the plan:
+// as it would run when req.dry_run, as it ran otherwise. a non-ok answer
+// throws the server's error: a refused folder, a conflict, an unknown game.
+export async function exportPlan(req: ExportRequest): Promise<ExportPlan> {
+  throw new Error("todo");
 }
 
 // packAPI is the api url of the pack with key: its key one path segment,

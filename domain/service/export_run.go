@@ -14,12 +14,24 @@ import (
 
 // ExportRequest is one burk export: the game, the ids of the assets to
 // export (none restores the game's manifest), the folder inside assets they
-// go to ("" is each kind's), and whether to only plan it.
+// go to ("" is each kind's), each asset's own folder by its id, which takes
+// the place of To for it (the export tray's), and whether to only plan it.
 type ExportRequest struct {
-	Game   string
-	IDs    []string
-	To     string
-	DryRun bool
+	Game    string
+	IDs     []string
+	To      string
+	Folders map[string]string
+	DryRun  bool
+}
+
+// ErrNoGames is what Games and Export answer when no games folder was
+// given: config.json names none.
+var ErrNoGames = errors.New(`no games folder: add "games": "~/games" to config.json`)
+
+// Games returns the games export can write into: the folders of the games
+// folder, by name, sorted.
+func (x *Index) Games() ([]string, error) {
+	return nil, errors.New("todo")
 }
 
 // WithGames makes x export into games.

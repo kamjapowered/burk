@@ -45,6 +45,11 @@ func (g Games) Open(name string) (port.Game, error) {
 	return Game(filepath.Join(dir, "assets")), nil
 }
 
+// List returns the folders in g by name, sorted, dot folders left out.
+func (g Games) List() ([]string, error) {
+	return nil, errors.New("todo")
+}
+
 // Game is a game's assets folder, absolute.
 type Game string
 

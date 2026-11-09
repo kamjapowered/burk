@@ -53,6 +53,8 @@ type memGame struct {
 
 func (g *memGame) Open(string) (port.Game, error) { return g, nil }
 
+func (g *memGame) List() ([]string, error) { return []string{"demo"}, nil }
+
 func (g *memGame) Lock() (func() error, error) { return func() error { return nil }, nil }
 
 func (g *memGame) Manifest() (model.Manifest, bool, error) {

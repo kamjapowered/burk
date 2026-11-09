@@ -46,6 +46,8 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	mux.HandleFunc("GET /api/packs/{key}", s.pack)
 	mux.HandleFunc("PUT /api/packs/{key}/licence", s.putLicence)
 	mux.HandleFunc("PUT /api/packs/{key}/tags", s.putPackTags)
+	mux.HandleFunc("GET /api/games", s.games)
+	mux.HandleFunc("POST /api/export", s.export)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no api %s %s", r.Method, r.URL.Path))
 	})
@@ -133,7 +135,7 @@ func (s *server) file(name, contentType string) http.HandlerFunc {
 
 // shape is a json shape of api.go.
 type shape interface {
-	Asset | SearchResult | []Pack | PackInfo | ErrorBody
+	Asset | SearchResult | []Pack | PackInfo | Games | ExportPlan | ErrorBody
 }
 
 // writeJSON answers v as json with status.

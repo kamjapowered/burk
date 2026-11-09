@@ -1,10 +1,11 @@
 // harness.ts: what each browser check's file shares (decisions/0009): burk
 // is built, gen writes a synthetic root, burk serve runs on it with its
-// config and cache in a temp home, and a drive script steers the chromium
+// config and cache in a temp home, the config's games folder a temp folder
+// holding the games demo and other, and a drive script steers the chromium
 // headless shell through playwright-core, run with bun run (drive.ts says
 // why). screenshots go to a temp folder for the reviewer, never compared.
 import { expect } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -15,6 +16,8 @@ export interface Served {
   url: string;
   chrome: string; // the headless shell's binary
   shots: string; // where the drives' screenshots go
+  games: string; // the config's games folder: demo and other, empty
+  cli: (args: string[]) => string; // runs burk with serve's home, its stdout
   stop: () => Promise<void>;
 }
 
@@ -72,11 +75,21 @@ export async function serve(): Promise<Served> {
   run(["go", "build", "-o", bin, "."]);
   run(["go", "run", "./e2e/gen", root]);
   const home = join(tmp, "home");
+  const games = join(tmp, "games");
+  for (const game of ["demo", "other"]) mkdirSync(join(games, game), { recursive: true });
+  mkdirSync(join(home, ".config", "burk"), { recursive: true });
+  writeFileSync(join(home, ".config", "burk", "config.json"), JSON.stringify({ roots: [root], games }));
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache") };
   const server = Bun.spawn([bin, "serve", "--root", root, "--addr", "127.0.0.1:0"], {
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache") },
+    env,
     stdout: "pipe",
     stderr: "inherit",
   });
+  const cli = (args: string[]): string => {
+    const r = Bun.spawnSync([bin, ...args], { cwd: tmp, env, stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(`burk ${args.join(" ")}: exit ${r.exitCode}\n${r.stdout}\n${r.stderr}`);
+    return r.stdout.toString();
+  };
   const stop = async () => {
     server.kill();
     await server.exited;
@@ -84,7 +97,7 @@ export async function serve(): Promise<Served> {
     console.log(`e2e screenshots: ${shots}`);
   };
   try {
-    return { url: await serverURL(server.stdout as ReadableStream<Uint8Array>), chrome, shots, stop };
+    return { url: await serverURL(server.stdout as ReadableStream<Uint8Array>), chrome, shots, games, cli, stop };
   } catch (e) {
     await stop();
     throw e;

@@ -13,6 +13,10 @@ type Games interface {
 	// game that does not exist is an error naming it: burk never creates a
 	// game.
 	Open(name string) (Game, error)
+	// List returns the games in the folder: the names of its folders,
+	// sorted, a folder whose name starts with a dot left out. a games
+	// folder that does not exist is an error naming it.
+	List() ([]string, error)
 }
 
 // Game is a game's assets folder: its manifest and the files in it.

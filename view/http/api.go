@@ -94,3 +94,46 @@ type PackTagEdit struct {
 	Words  []string `json:"words"`
 	Remove bool     `json:"remove,omitempty"`
 }
+
+// Games is GET /api/games's answer: the games folder, absolute, and the
+// games in it by name, sorted: the export tray's game picker.
+type Games struct {
+	Folder string   `json:"folder"`
+	Games  []string `json:"games"`
+}
+
+// ExportRequest is POST /api/export's request: burk export <game> <id>...,
+// --dry-run when dry_run. game is a name in the games folder, never a path.
+// each item is an asset and its folder inside the game's assets, which
+// --to would give; left out, its kind's.
+type ExportRequest struct {
+	Game   string       `json:"game"`
+	Items  []ExportItem `json:"items"`
+	DryRun bool         `json:"dry_run,omitempty"`
+}
+
+// ExportItem is one asset of an ExportRequest: its id, and its folder.
+type ExportItem struct {
+	ID string `json:"id"`
+	To string `json:"to,omitempty"`
+}
+
+// ExportPlan is POST /api/export's answer: burk export --json's document,
+// the plan, as it was run, or as it would run when dry_run.
+type ExportPlan struct {
+	Game   string       `json:"game"`
+	DryRun bool         `json:"dry_run"`
+	Steps  []ExportStep `json:"steps"`
+}
+
+// ExportStep is one asset of an ExportPlan: new, already there or
+// conflict, the file inside the game's assets, the asset, and for a
+// conflict the locator of the asset the manifest gives the file to.
+type ExportStep struct {
+	Outcome string `json:"outcome"`
+	File    string `json:"file"`
+	ID      string `json:"id"`
+	Pack    string `json:"pack"`
+	Path    string `json:"path"`
+	Owner   string `json:"owner,omitempty"`
+}
