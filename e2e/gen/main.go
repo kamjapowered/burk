@@ -45,10 +45,13 @@ func main() {
 //	             Audio/footstep_grass.wav (0.25 s), Vector/door.svg,
 //	             Fonts/blocky.ttf, Nested/extra.zip: blip.wav (0.05 s)
 //	sounds/      rain.wav (1 s): a folder pack
+//	grid.zip     Cells/cell_00000.png … the grid's 10,000: 8,000 png (8×8),
+//	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
 // "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
-// zip's blip.wav.
+// zip's blip.wav; "cell" grid.zip's 10,000, "wav" its 1,500 and 3 more.
 func write(t testing.TB, dir string) {
+	writeGrid(t, filepath.Join(dir, "grid.zip"))
 	nested := testkit.ZipBytes(t, testkit.File{Path: "blip.wav", Data: testkit.WAV(8000, 1, 16, 400)})
 	testkit.WriteZip(t, filepath.Join(dir, "kenney.zip"),
 		testkit.File{Path: "Sprites/door_open.png", Data: testkit.PNG(t, 16, 16)},
@@ -62,4 +65,30 @@ func write(t testing.TB, dir string) {
 	)
 	testkit.WriteFiles(t, filepath.Join(dir, "sounds"),
 		testkit.File{Path: "rain.wav", Data: testkit.WAV(8000, 1, 16, 8000)})
+}
+
+// the grid's assets, by kind: gridImages png, then gridSounds wav, then
+// gridFonts ttf.
+const (
+	gridImages = 8000
+	gridSounds = 1500
+	gridFonts  = 500
+)
+
+// writeGrid writes the zip of the grid's 10,000 assets at path. every file
+// of a kind holds the same bytes.
+func writeGrid(t testing.TB, path string) {
+	png, wav, ttf := testkit.PNG(t, 8, 8), testkit.WAV(8000, 1, 16, 400), []byte("\x00\x01\x00\x00not a real font")
+	files := make([]testkit.File, 0, gridImages+gridSounds+gridFonts)
+	for i := range gridImages + gridSounds + gridFonts {
+		ext, data := "png", png
+		switch {
+		case i >= gridImages+gridSounds:
+			ext, data = "ttf", ttf
+		case i >= gridImages:
+			ext, data = "wav", wav
+		}
+		files = append(files, testkit.File{Path: fmt.Sprintf("Cells/cell_%05d.%s", i, ext), Data: data})
+	}
+	testkit.WriteZip(t, path, files...)
 }

@@ -19,11 +19,20 @@ type Asset struct {
 	Tags       []string `json:"tags,omitempty"` // from /api/assets/{id}
 }
 
-// SearchResult is /api/search's answer: the hits of one page, and how many
-// assets matched in all.
+// SearchResult is /api/search's answer: the hits of one page, how many
+// assets matched in all, and the cursor that asks for the next page as
+// after=; left out on the last page.
 type SearchResult struct {
 	Total int     `json:"total"`
 	Hits  []Asset `json:"hits"`
+	Next  string  `json:"next,omitempty"`
+}
+
+// Pack is a pack, in /api/packs: its key, what --pack and pack= take, and
+// its name.
+type Pack struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.

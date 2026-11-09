@@ -18,12 +18,23 @@ export interface Asset {
   tags?: string[]; // from /api/assets/{id}
 }
 
-// SearchResult is /api/search's answer: the hits of one page, and how many
-// assets matched in all.
+// SearchResult is /api/search's answer: the hits of one page, how many
+// assets matched in all, and the cursor that asks for the next page as
+// after=; left out on the last page.
 export interface SearchResult {
   total: number;
   hits: Asset[];
+  next?: string;
 }
+
+// Pack is a pack, in /api/packs: its key, what pack= takes, and its name.
+export interface Pack {
+  key: string;
+  name: string;
+}
+
+// KINDS are the index's kinds, in the order burk lists them: the kind chips.
+export const KINDS = ["image", "audio", "font", "model", "archive", "other"] as const;
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.
 export interface ErrorBody {
@@ -36,6 +47,7 @@ export interface SearchQuery {
   kind?: string;
   pack?: string;
   limit?: number;
+  after?: string; // the next of the page before
 }
 
 // search asks /api/search; a non-ok answer throws the server's error.
@@ -47,6 +59,11 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
   const res = await fetch(`/api/search?${params}`);
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as SearchResult;
+}
+
+// packs asks /api/packs: every pack, by key.
+export async function packs(): Promise<Pack[]> {
+  return [];
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its

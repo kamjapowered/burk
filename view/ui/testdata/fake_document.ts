@@ -1,12 +1,31 @@
 // fake_document.ts: bun has no dom, and burk takes no packages. tests stand
 // this small fake behind the global `document`: it has only what h() uses
 // (createElement, createTextNode, setAttribute, addEventListener,
-// appendChild, append, textContent) and replaceChildren. every html string
-// sink throws, so a string can only ever become text.
-type Listener = (e: { type: string }) => void;
+// appendChild, append, textContent), replaceChildren, and what the grid
+// may use: removeAttribute, remove, removeChild, a plain `style` object, a
+// `scrollTop` and a `value`. every html string sink throws, so a string can
+// only ever become text. fire() dispatches an event the way a browser
+// bubbles it.
+// FakeEvent is what a listener gets: the event's type, the element it
+// happened on, the element whose listener runs, and the two calls a
+// handler may make.
+export interface FakeEvent {
+  type: string;
+  key?: string;
+  target: FakeElement;
+  currentTarget: FakeElement;
+  defaultPrevented: boolean;
+  preventDefault(): void;
+  stopPropagation(): void;
+}
+
+type Listener = (e: FakeEvent) => void;
 
 export class FakeNode {
   parentNode: FakeElement | null = null;
+  remove(): void {
+    this.parentNode?.removeChild(this);
+  }
 }
 
 export class FakeText extends FakeNode {
@@ -21,11 +40,24 @@ export class FakeElement extends FakeNode {
   readonly attributes = new Map<string, string>();
   readonly childNodes: FakeNode[] = [];
   readonly listeners = new Map<string, Listener[]>();
+  readonly style: Record<string, string> = {};
+  scrollTop = 0;
+  value = "";
   constructor(readonly tagName: string) {
     super();
   }
   setAttribute(name: string, value: string): void {
     this.attributes.set(name, String(value));
+  }
+  removeAttribute(name: string): void {
+    this.attributes.delete(name);
+  }
+  removeChild(node: FakeNode): FakeNode {
+    const i = this.childNodes.indexOf(node);
+    if (i < 0) throw new Error("removeChild of a node that is not a child");
+    this.childNodes.splice(i, 1);
+    node.parentNode = null;
+    return node;
   }
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null;
@@ -43,6 +75,7 @@ export class FakeElement extends FakeNode {
     for (const n of nodes) this.appendChild(typeof n === "string" ? new FakeText(n) : n);
   }
   replaceChildren(...nodes: (FakeNode | string)[]): void {
+    for (const n of this.childNodes) n.parentNode = null;
     this.childNodes.length = 0;
     this.append(...nodes);
   }
@@ -87,4 +120,28 @@ export function elements(el: FakeElement): FakeElement[] {
 // classes returns el's class attribute split into words.
 export function classes(el: FakeElement): string[] {
   return (el.getAttribute("class") ?? "").split(/\s+/).filter((c) => c !== "");
+}
+
+// fire dispatches an event of type on el, then on each element above it, as
+// a browser bubbles it, until a listener stops it. it returns the event.
+export function fire(el: FakeElement, type: string, extra: { key?: string } = {}): FakeEvent {
+  let stopped = false;
+  const e: FakeEvent = {
+    type,
+    ...extra,
+    target: el,
+    currentTarget: el,
+    defaultPrevented: false,
+    preventDefault() {
+      e.defaultPrevented = true;
+    },
+    stopPropagation() {
+      stopped = true;
+    },
+  };
+  for (let at: FakeElement | null = el; at !== null && !stopped; at = at.parentNode) {
+    e.currentTarget = at;
+    for (const fn of at.listeners.get(type) ?? []) fn(e);
+  }
+  return e;
 }

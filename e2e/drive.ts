@@ -6,15 +6,16 @@
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/drive.ts <url> [<words>...]
 //
-// after each search it waits for /api/search's answer and for the page to
-// list its hits: one li[data-id] each, and a .count naming the total.
+// after each search it waits for /api/search's answer and for the grid to
+// show its hits: one .tile[data-id] each (the searches are small enough to
+// fit the view), and a .count naming the total.
 import { chromium } from "playwright-core@1.56.1";
 import { join } from "node:path";
 
 export interface Step {
   words: string;
   total: number; // what /api/search answered
-  items: string[]; // the text of each li[data-id], in order
+  items: string[]; // the text of each .tile[data-id], in order
   count: string; // the text of .count
 }
 
@@ -48,7 +49,7 @@ try {
     const body = (await (await answered).json()) as { total: number; hits: unknown[] };
     await page.waitForFunction(
       ([n, total]) =>
-        document.querySelectorAll("li[data-id]").length === n &&
+        document.querySelectorAll(".tile[data-id]").length === n &&
         (document.querySelector(".count")?.textContent ?? "").includes(String(total)),
       [body.hits.length, body.total] as const,
       { timeout: 5_000 },
@@ -56,7 +57,7 @@ try {
     report.steps.push({
       words,
       total: body.total,
-      items: await page.locator("li[data-id]").allTextContents(),
+      items: await page.locator(".tile[data-id]").allTextContents(),
       count: (await page.locator(".count").textContent()) ?? "",
     });
     if (shots !== "") await page.screenshot({ path: join(shots, `search-${i}-${words}.png`) });

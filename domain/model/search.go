@@ -1,5 +1,7 @@
 package model
 
+import "errors"
+
 // Query is a search: assets whose name, folders or pack name hold every
 // term, of one kind and in one pack when those are set, at most Limit of them.
 type Query struct {
@@ -8,6 +10,7 @@ type Query struct {
 	Pack  string // a pack's key, with the zips nested in it; "" is every pack
 	Tag   string // only assets the owner gave this word; "" is every asset
 	Limit int
+	After string // the Next of the page before: this page starts after it; "" is the first page
 }
 
 // Term is one word of a query. a prefix term matches the words it starts.
@@ -22,9 +25,14 @@ type Hit struct {
 	PackName string
 }
 
-// Page is what a search returns: its hits, and how many assets matched in
-// all.
+// Page is what a search returns: its hits, how many assets matched in all,
+// and where the page after it starts.
 type Page struct {
 	Hits  []Hit
 	Total int
+	Next  string // the cursor of the page after this one, opaque; "" when this is the last
 }
+
+// ErrBadCursor is a search's error when its After is no cursor a page gave:
+// the asker's mistake, not the index's.
+var ErrBadCursor = errors.New("bad cursor")

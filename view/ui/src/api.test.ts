@@ -1,7 +1,7 @@
 // the fetch helpers, against a fake fetch installed as the global `fetch`:
 // it records each request and answers what the test set.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { search, type SearchResult } from "./api";
+import { packs, search, type Pack, type SearchResult } from "./api";
 
 interface Call {
   url: URL;
@@ -90,5 +90,45 @@ describe("search", () => {
     await search({ q: "two" });
     expect(calls).toHaveLength(1);
     expect(second).toHaveLength(1);
+  });
+});
+
+describe("search's pages", () => {
+  test("asks the page after a cursor with after=", async () => {
+    await search({ q: "door", limit: 200, after: "c/2+=?&x" });
+    expect(calls[0].url.searchParams.get("after")).toBe("c/2+=?&x");
+    expect(calls[0].url.searchParams.get("limit")).toBe("200");
+  });
+
+  test("returns the server's next with the page", async () => {
+    answer = json({ ...page, next: "cursor-2" });
+    expect((await search({ q: "door" })).next).toBe("cursor-2");
+  });
+});
+
+describe("packs", () => {
+  const listed: Pack[] = [
+    { key: "assets/kenney.zip", name: "kenney" },
+    { key: "assets/kenney.zip!/Nested/extra.zip", name: "extra" },
+  ];
+
+  test("asks GET /api/packs and returns its list", async () => {
+    answer = json(listed);
+    expect(await packs()).toEqual(listed);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("GET");
+    expect(calls[0].url.pathname).toBe("/api/packs");
+  });
+
+  test("a non-ok answer throws the server's error", async () => {
+    answer = json({ error: "the index is gone" }, 500);
+    let thrown: unknown = null;
+    try {
+      await packs();
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message.includes("the index is gone")).toBe(true);
   });
 });
