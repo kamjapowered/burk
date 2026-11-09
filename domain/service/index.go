@@ -36,6 +36,9 @@ type Indexed struct {
 	Changed []string
 	Removed []string
 	First   bool // the index was empty: every pack is new
+	// Unprobed counts the files this run read whose metadata the probe
+	// could not read: they keep their rows, without metadata.
+	Unprobed int
 }
 
 // Wrote says whether the run changed the index.

@@ -15,6 +15,7 @@ type Asset struct {
 	Size     int64  // bytes, uncompressed
 	CRC32    uint32 // from the zip's table of contents
 	HasCRC32 bool   // false while a loose file's crc32 is unknown
+	Meta            // what the probe read; zero when it could not
 }
 
 // idEncoding is crockford's base32: digits and letters minus i, l, o and u,

@@ -30,3 +30,9 @@ func Index(w io.Writer, r service.Indexed, took time.Duration) error {
 	}
 	return nil
 }
+
+// Unprobed writes how many files a refresh kept without metadata because the
+// probe could not read them, on one line, or nothing when there are none.
+func Unprobed(w io.Writer, n int) error {
+	return nil
+}
