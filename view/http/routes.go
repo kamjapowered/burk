@@ -16,17 +16,26 @@ import (
 )
 
 // searchLimit is how many hits /api/search answers when limit is not given,
-// as burk search prints.
-const searchLimit = 50
+// as burk search prints. maxSearchLimit is the most one page answers: a
+// larger limit is clamped to it, the grid's largest fetch (MAX_PAGE in
+// grid.ts). the cli has no cap.
+const (
+	searchLimit    = 50
+	maxSearchLimit = 2000
+)
 
 // rawCSP keeps a pack's file opened in a tab from running as burk: an svg or
 // an html page is a document, and a sandbox gives it an opaque origin with
 // no script.
 const rawCSP = "sandbox; default-src 'none'"
 
-// rawTypes are the content types /raw serves, by extension. anything else,
-// html included, is application/octet-stream: never run on burk's origin.
+// rawTypes are the content types /raw serves, by extension. a pdf and a
+// file with none (LICENSE, COPYING) are licences the pack page links, which
+// the browser shows. anything else, html included, is
+// application/octet-stream: never run on burk's origin.
 var rawTypes = map[string]string{
+	"":       "text/plain; charset=utf-8",
+	".pdf":   "application/pdf",
 	".png":   "image/png",
 	".jpg":   "image/jpeg",
 	".jpeg":  "image/jpeg",
@@ -55,8 +64,9 @@ func (s *server) refresh() error {
 	return err
 }
 
-// search is GET /api/search?q=&kind=&pack=&limit=&after=: burk search, as
-// json; after= is the next of the page before.
+// search is GET /api/search?q=&kind=&pack=&tag=&limit=&after=: burk
+// search, as json; after= is the next of the page before. a pack or a tag
+// alone, with no word, is a search.
 func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	v := r.URL.Query()
 	limit := searchLimit
@@ -66,9 +76,9 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, fmt.Errorf("limit %q: want a whole number", l))
 			return
 		}
-		limit = n
+		limit = min(n, maxSearchLimit)
 	}
-	q, err := service.NewQuery([]string{v.Get("q")}, v.Get("kind"), "", limit)
+	q, err := service.NewQuery([]string{v.Get("q")}, v.Get("kind"), v.Get("tag"), limit)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
@@ -80,7 +90,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := s.x.Search(q, v.Get("pack"))
 	switch {
-	case errors.Is(err, service.ErrNoPack), errors.Is(err, model.ErrBadCursor):
+	case errors.Is(err, service.ErrNoPack), errors.Is(err, service.ErrNoWord), errors.Is(err, model.ErrBadCursor):
 		writeError(w, http.StatusBadRequest, err)
 		return
 	case errors.Is(err, model.ErrStaleCursor):

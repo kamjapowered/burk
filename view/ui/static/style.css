@@ -200,7 +200,8 @@ main > .message {
   display: none;
 }
 
-.asset {
+.asset,
+.pack {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -242,7 +243,8 @@ main > .message {
   overflow-wrap: anywhere;
 }
 
-.asset aside {
+.asset aside,
+.pack aside {
   flex: none;
   width: 320px;
   display: flex;
@@ -267,8 +269,56 @@ main > .message {
   overflow-wrap: anywhere;
 }
 
-.pack-link {
+.pack-link,
+.pack a {
   color: var(--accent);
+}
+
+.pack .grid {
+  flex: 1;
+  min-width: 0;
+}
+
+.pack .grid-rows {
+  margin: 0;
+}
+
+.pack h2 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+  text-transform: lowercase;
+}
+
+.licence,
+.nested {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.licence p {
+  margin: 0;
+}
+
+.licence-none,
+.licence-unconfirmed,
+.licence-unknown {
+  color: var(--muted);
+}
+
+.candidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.tag .tag-search {
+  color: var(--ink);
+  text-decoration: none;
 }
 
 .tag-list {
@@ -285,7 +335,9 @@ main > .message {
 }
 
 .asset button,
-.asset input {
+.asset input,
+.pack button,
+.pack input {
   padding: 4px 8px;
   background: var(--bg);
   color: var(--ink);
@@ -309,12 +361,16 @@ main > .message {
 }
 
 .asset .tag-input,
-.asset .sample-input {
+.asset .sample-input,
+.pack .tag-input,
+.pack .licence-label-input {
   box-sizing: border-box;
   width: 100%;
 }
 
 .asset button:focus-visible,
-.asset input:focus {
+.asset input:focus,
+.pack button:focus-visible,
+.pack input:focus {
   outline: 1px solid var(--accent);
 }

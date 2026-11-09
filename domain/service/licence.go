@@ -1,12 +1,24 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
 	"burk/domain/model"
 	"burk/domain/pack"
 )
+
+// ErrNoFile is what Confirm's error matches when the file it is given is
+// not one of the pack's: the asker's mistake. the message is the one under
+// it, unchanged.
+var ErrNoFile = errors.New("no such file in the pack")
+
+// noFile is err, matching ErrNoFile too.
+type noFile struct{ err error }
+
+func (e noFile) Error() string   { return e.err.Error() }
+func (e noFile) Unwrap() []error { return []error{e.err, ErrNoFile} }
 
 // Confirm records l as the licence of the pack whose key or name is
 // nameOrKey, replacing what was confirmed for it before, and returns the
@@ -26,7 +38,7 @@ func (x *Index) Confirm(nameOrKey string, l model.Licence) (model.Pack, error) {
 			return model.Pack{}, err
 		}
 		if _, found := slices.BinarySearch(paths, l.File); !found {
-			return model.Pack{}, fmt.Errorf("pack %s holds no file %q: run burk info %s to see its candidates", p.Key, l.File, p.Key)
+			return model.Pack{}, noFile{fmt.Errorf("pack %s holds no file %q: run burk info %s to see its candidates", p.Key, l.File, p.Key)}
 		}
 	}
 	return p, x.licences.Update(func(licences map[string]model.Licence) error {

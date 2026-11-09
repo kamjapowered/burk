@@ -1,13 +1,15 @@
 // main.ts: boots the app and routes it: / is the search (the bar over the
-// grid, the search in the url), /a/<id> an asset (detail.ts). back from an
+// grid, the search in the url), /a/<id> an asset (detail.ts), /p/<key> a
+// pack (pack.ts), its grid the search of the pack alone. back from an
 // asset, the grid is the one left, scrolled where it was. everything lives inside
 // boot: bun bundles top-level names as globals, where one such as status
 // would be window.status.
-import { asset, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
-import { countText, queryOfURL, renderChips, renderPackFilter, urlOfQuery } from "./bar";
+import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
+import { countText, queryOfURL, renderChips, renderPackFilter, renderTagChip, searchable, urlOfQuery } from "./bar";
 import { renderAssetPage } from "./detail";
 import { h } from "./dom";
 import { createGrid, PAGE, type Viewport } from "./grid";
+import { keyOfPackPath, renderPackPage } from "./pack";
 import { addToSelection, selectedIDs, selectionText } from "./tray";
 
 function boot(): void {
@@ -22,23 +24,34 @@ function boot(): void {
     },
   });
   const chips = h("div", {});
+  const tagChip = h("div", {});
   const packFilter = h("div", {});
   const message = h("p", { class: "message" });
   const screen = h("main", {});
   const selection = h("p", { class: "selection-count" });
   let listed: Pack[] = [];
+  const listing = packs();
   // shown counts the screens shown: an answer for an older one is dropped.
   let shown = 0;
-  // gridSearch is the location.search the grid holds the hits of, "" when
-  // it holds none; gridScroll is where it was scrolled when an asset was
-  // opened from it.
-  let gridSearch = "";
+  // gridPage is the page (pathname and search) the grid holds the hits of,
+  // "" when it holds none; gridScroll is where it was scrolled when an
+  // asset was opened from it.
+  let gridPage = "";
   let gridScroll = 0;
 
   // go shows the search q and puts it in the url, a new history entry.
   function go(q: SearchQuery): void {
-    history.pushState(null, "", urlOfQuery(q));
+    follow(urlOfQuery(q));
+  }
+
+  // follow shows the app's page at path, a new history entry.
+  function follow(path: string): void {
+    history.pushState(null, "", path);
     route(true);
+  }
+
+  function here(): string {
+    return location.pathname + location.search;
   }
 
   function openAsset(a: Asset): void {
@@ -70,49 +83,70 @@ function boot(): void {
 
   function renderBar(q: SearchQuery): void {
     chips.replaceChildren(renderChips(q.kind, (kind) => go({ ...q, kind })));
+    tagChip.replaceChildren(renderTagChip(q.tag, () => go({ ...q, tag: undefined })));
     packFilter.replaceChildren(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
   }
 
-  // runSearch shows the first page of q in the grid; the grid asks for the
-  // pages after it as it scrolls.
-  async function runSearch(q: SearchQuery): Promise<void> {
-    const mine = ++shown;
-    message.replaceChildren();
-    if (q.q.trim() === "") {
+  // fillGrid shows the first page of q in the grid, for the screen mine;
+  // the grid asks for the pages after it as it scrolls.
+  async function fillGrid(q: SearchQuery, mine: number): Promise<void> {
+    if (!searchable(q)) {
       grid.show({ total: 0, hits: [] }, () => Promise.reject(new Error("no search")));
-      gridSearch = "";
+      gridPage = "";
       count.replaceChildren();
       return;
     }
-    try {
-      const first = await search({ ...q, limit: PAGE });
-      if (mine !== shown) return;
-      grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
-      gridSearch = location.search;
-      grid.element.scrollTop = 0;
-      count.replaceChildren(countText(first.total));
-      await grid.update(viewOf());
-    } catch (e) {
-      if (mine === shown) say(e);
-    }
+    const first = await search({ ...q, limit: PAGE });
+    if (mine !== shown) return;
+    grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
+    gridPage = here();
+    grid.element.scrollTop = 0;
+    count.replaceChildren(countText(first.total));
+    await grid.update(viewOf());
+  }
+
+  // keptGrid says whether the grid holds this page's hits and may be shown
+  // as it was left: fresh is false (back from an asset).
+  function keptGrid(fresh: boolean): boolean {
+    if (fresh || gridPage === "" || gridPage !== here()) return false;
+    grid.element.scrollTop = gridScroll;
+    redraw();
+    return true;
   }
 
   // showSearch shows the search in the url: the grid as it was left when
-  // it holds that search and fresh is false (back from an asset), else the
-  // search run again.
+  // it holds that search and fresh is false, else the search run again.
   function showSearch(fresh: boolean): void {
+    const mine = ++shown;
+    message.replaceChildren();
     const q = queryOfURL(location.search);
     words.value = q.q;
     renderBar(q);
     screen.replaceChildren(message, grid.element);
-    if (!fresh && gridSearch !== "" && gridSearch === location.search) {
-      shown++;
-      message.replaceChildren();
-      grid.element.scrollTop = gridScroll;
-      redraw();
-      return;
+    if (keptGrid(fresh)) return;
+    fillGrid(q, mine).catch((e: unknown) => {
+      if (mine === shown) say(e);
+    });
+  }
+
+  // showPack shows the pack with key: its facts, licence, tags and nested
+  // packs, and its assets in the grid, kept as it was left as showSearch
+  // keeps it.
+  async function showPack(key: string, fresh: boolean): Promise<void> {
+    const mine = ++shown;
+    message.replaceChildren();
+    words.value = "";
+    renderBar({ q: "" });
+    screen.replaceChildren(message);
+    try {
+      const [info, all] = await Promise.all([packInfo(key), listing]);
+      if (mine !== shown) return;
+      screen.replaceChildren(message, renderPackPage(info, all, { grid: grid.element, follow }));
+      if (keptGrid(fresh)) return;
+      await fillGrid({ q: "", pack: key }, mine);
+    } catch (e) {
+      if (mine === shown) say(e);
     }
-    void runSearch(q);
   }
 
   async function showAsset(id: string): Promise<void> {
@@ -132,11 +166,14 @@ function boot(): void {
   // when the grid holds it.
   function route(fresh: boolean): void {
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
+    const pack = keyOfPackPath(location.pathname);
     if (asset !== null) void showAsset(decodeURIComponent(asset[1]));
+    else if (pack !== null) void showPack(pack, fresh);
     else showSearch(fresh);
   }
 
-  // back leaves an asset: to the search it was opened from, or else to /.
+  // back leaves an asset: to the search or pack it was opened from, or else
+  // to /.
   function back(): void {
     if (history.state !== null) history.back();
     else go({ q: "" });
@@ -168,14 +205,15 @@ function boot(): void {
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
 
-  document.body.replaceChildren(h("header", {}, words, chips, packFilter, count, selection), screen);
+  document.body.replaceChildren(h("header", {}, words, chips, tagChip, packFilter, count, selection), screen);
   countSelection(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/") words.focus();
-  packs()
+  listing
     .then((p) => {
       listed = p;
-      if (!location.pathname.startsWith("/a/")) renderBar(queryOfURL(location.search));
+      if (location.pathname === "/") renderBar(queryOfURL(location.search));
+      else if (keyOfPackPath(location.pathname) !== null) renderBar({ q: "" });
     })
     .catch(say);
 }

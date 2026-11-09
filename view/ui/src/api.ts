@@ -113,6 +113,7 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
   const params = new URLSearchParams({ q: query.q });
   if (query.kind !== undefined) params.set("kind", query.kind);
   if (query.pack !== undefined) params.set("pack", query.pack);
+  if (query.tag !== undefined) params.set("tag", query.tag);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.after !== undefined) params.set("after", query.after);
   const res = await fetch(`/api/search?${params}`);
@@ -152,25 +153,39 @@ export async function putTags(edit: TagEdit): Promise<Asset> {
 // pack's facts, its licence or candidates, and its tags; a non-ok answer
 // throws the server's error.
 export async function packInfo(key: string): Promise<PackInfo> {
-  void key;
-  throw new Error("todo");
+  const res = await fetch(packAPI(key));
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as PackInfo;
 }
 
 // putLicence sends l as PUT /api/packs/<key>/licence, as json, and returns
 // the pack after it; a non-ok answer throws the server's error, which names
 // a file the pack does not hold.
 export async function putLicence(key: string, l: Licence): Promise<PackInfo> {
-  void key;
-  void l;
-  throw new Error("todo");
+  return putPack(`${packAPI(key)}/licence`, l);
 }
 
 // putPackTags sends edit as PUT /api/packs/<key>/tags, as json, and
 // returns the pack after it; a non-ok answer throws the server's error.
 export async function putPackTags(key: string, edit: PackTagEdit): Promise<PackInfo> {
-  void key;
-  void edit;
-  throw new Error("todo");
+  return putPack(`${packAPI(key)}/tags`, edit);
+}
+
+// packAPI is the api url of the pack with key: its key one path segment,
+// escaped, so its / and any url syntax in it stay the key.
+function packAPI(key: string): string {
+  return `/api/packs/${encodeURIComponent(key)}`;
+}
+
+// putPack sends body to url as PUT, as json, and returns the pack answered.
+async function putPack(url: string, body: Licence | PackTagEdit): Promise<PackInfo> {
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as PackInfo;
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its

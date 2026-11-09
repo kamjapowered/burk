@@ -133,7 +133,7 @@ func (s *server) file(name, contentType string) http.HandlerFunc {
 
 // shape is a json shape of api.go.
 type shape interface {
-	Asset | SearchResult | []Pack | ErrorBody
+	Asset | SearchResult | []Pack | PackInfo | ErrorBody
 }
 
 // writeJSON answers v as json with status.

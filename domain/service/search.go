@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -12,12 +13,10 @@ import (
 // NewQuery returns the query of burk search's arguments: terms split into
 // words wherever the index splits them, a trailing * making a word's last
 // part a prefix, nothing else read as fts syntax. kind "" is every kind,
-// tag "" every asset. a tag alone, with no term, is a query.
+// tag "" every asset. a tag alone, with no term, is a query, and so is a
+// pack alone: Search refuses a query with no term, no tag and no pack.
 func NewQuery(terms []string, kind, tag string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}
-	if len(q.Terms) == 0 && tag == "" {
-		return q, errors.New("search needs a word to look for: burk search door*, or burk search --tag ui")
-	}
 	if tag != "" {
 		t, err := model.TagWord(tag)
 		if err != nil {
@@ -71,10 +70,18 @@ func parseKind(name string) (model.Kind, error) {
 // the asker's mistake, not the index's.
 var ErrNoPack = errors.New("no pack")
 
+// ErrNoWord is Search's error when it is given no term, no tag and no
+// pack: nothing to look for.
+var ErrNoWord = errors.New("search needs a word to look for: burk search door*, burk search --tag ui, or burk search --pack <key>")
+
 // Search returns the assets matching q in the pack whose name or key is
 // pack and in every zip nested in it, at any depth, or in every pack when
-// pack is "". a zip inside a folder is not nested: its key has no !/.
+// pack is "". a zip inside a folder is not nested: its key has no !/. a
+// pack with no term and no tag is every asset of it, sorted by path.
 func (x *Index) Search(q model.Query, pack string) (model.Page, error) {
+	if len(q.Terms) == 0 && q.Tag == "" && pack == "" {
+		return model.Page{}, ErrNoWord
+	}
 	if pack != "" {
 		p, ok, err := x.findPack(pack)
 		if err != nil {
@@ -117,18 +124,48 @@ func (x *Index) Info(arg string) (Found, error) {
 	if !ok {
 		return Found{}, fmt.Errorf("no asset or pack %q: find an asset's id with burk search, a pack with burk packs", arg)
 	}
-	kinds, err := x.index.KindCounts(p.Key)
+	info, err := x.packInfo(p, tags)
 	if err != nil {
 		return Found{}, err
+	}
+	return Found{Pack: &info}, nil
+}
+
+// PackInfo returns the pack whose key is key, as Info does, false when the
+// index holds no pack with that key. a name is not a key: the browser asks
+// by key only.
+func (x *Index) PackInfo(key string) (model.PackInfo, bool, error) {
+	packs, err := x.index.Packs()
+	if err != nil {
+		return model.PackInfo{}, false, err
+	}
+	i := slices.IndexFunc(packs, func(p model.Pack) bool { return p.Key == key })
+	if i < 0 {
+		return model.PackInfo{}, false, nil
+	}
+	tags, err := x.readTags()
+	if err != nil {
+		return model.PackInfo{}, false, err
+	}
+	info, err := x.packInfo(packs[i], tags)
+	return info, err == nil, err
+}
+
+// packInfo is p with its assets counted by kind, its own tags of tags, and
+// its licence: the confirmed one, or else the candidates.
+func (x *Index) packInfo(p model.Pack, tags map[string][]string) (model.PackInfo, error) {
+	kinds, err := x.index.KindCounts(p.Key)
+	if err != nil {
+		return model.PackInfo{}, err
 	}
 	info := model.PackInfo{Pack: p, Kinds: kinds, Tags: sortedWords(tags[p.Key], nil)}
 	for _, n := range kinds {
 		info.Assets += n
 	}
 	if err := x.addLicence(&info); err != nil {
-		return Found{}, err
+		return model.PackInfo{}, err
 	}
-	return Found{Pack: &info}, nil
+	return info, nil
 }
 
 // findPack returns the pack whose key or name is exactly nameOrKey, false

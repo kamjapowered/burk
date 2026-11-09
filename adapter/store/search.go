@@ -37,11 +37,11 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		}
 		after = &c
 	}
-	where, args := searchWhere(q)
+	from, rank, where, args := searchWhere(q)
 	// with no filter, the count reads the fts index alone, without assets.
 	count := `SELECT count(*) FROM assets_fts WHERE assets_fts MATCH ?`
-	if len(args) > 1 {
-		count = `SELECT count(*) FROM assets_fts JOIN assets a ON a.seq = assets_fts.rowid WHERE ` + where
+	if len(args) > 1 || from != ftsFrom {
+		count = `SELECT count(*) FROM ` + from + ` WHERE ` + where
 	}
 	if err := s.db.QueryRow(count, args...).Scan(&page.Total); err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
@@ -55,8 +55,7 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		args = append(args, after.Rank, after.Path, after.ID)
 	}
 	// one hit more than the page holds says whether a page follows it.
-	rows, err := s.db.Query(`SELECT * FROM (SELECT `+assetColumns+`, p.name, assets_fts.rank AS r FROM assets_fts
-		JOIN assets a ON a.seq = assets_fts.rowid
+	rows, err := s.db.Query(`SELECT * FROM (SELECT `+assetColumns+`, p.name, `+rank+` AS r FROM `+from+`
 		JOIN packs p ON p.key = a.pack
 		WHERE `+where+`) `+keyset+` ORDER BY r, path, id LIMIT ?`, append(args, q.Limit+1)...)
 	if err != nil {
@@ -137,22 +136,37 @@ func decodeCursor(after string) (cursor, error) {
 	return c, nil
 }
 
-// searchWhere is the WHERE clause of q and its arguments.
-func searchWhere(q model.Query) (string, []any) {
-	where := []string{`assets_fts MATCH ?`}
-	args := []any{matchExpr(q)}
+// ftsFrom is what a search with words or a tag reads: the fts index, and
+// the assets it ranks.
+const ftsFrom = `assets_fts JOIN assets a ON a.seq = assets_fts.rowid`
+
+// searchWhere is what q reads (FROM), the rank of each hit, its WHERE
+// clause and its arguments. a query with no term and no tag matches
+// nothing in the fts index: it reads the assets alone, every hit ranked 0,
+// so they come by path.
+func searchWhere(q model.Query) (from, rank, where string, args []any) {
+	var conds []string
+	from, rank = `assets a`, `0.0`
+	if expr := matchExpr(q); expr != "" {
+		from, rank = ftsFrom, `assets_fts.rank`
+		conds = append(conds, `assets_fts MATCH ?`)
+		args = append(args, expr)
+	}
 	if q.Kind != "" {
-		where = append(where, `a.kind = ?`)
+		conds = append(conds, `a.kind = ?`)
 		args = append(args, string(q.Kind))
 	}
 	if q.Pack != "" {
 		// the pack, or a pack nested in it: a key in [key!/, key!0), as '0'
 		// follows '/'. a range of bytes, not LIKE, so no _ or % in the key
 		// is a wildcard, and assets_by_pack can serve it.
-		where = append(where, `(a.pack = ? OR (a.pack >= ? AND a.pack < ?))`)
+		conds = append(conds, `(a.pack = ? OR (a.pack >= ? AND a.pack < ?))`)
 		args = append(args, q.Pack, q.Pack+"!/", q.Pack+"!0")
 	}
-	return strings.Join(where, " AND "), args
+	if len(conds) == 0 {
+		conds = append(conds, `1`)
+	}
+	return from, rank, strings.Join(conds, " AND "), args
 }
 
 // matchExpr is the fts5 expression of q: each term's word quoted, so nothing
