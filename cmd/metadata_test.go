@@ -105,6 +105,47 @@ func TestMetadata(t *testing.T) {
 			t.Errorf("burk index printed %q on stdout, want only its counts: the count goes to stderr", got)
 		}
 	})
+	t.Run("an_svg_with_neither_width_height_nor_a_viewbox_keeps_its_row_with_no_size_and_is_not_counted_as_unreadable", func(t *testing.T) {
+		home := isolate(t)
+		root := filepath.Join(home, "assets")
+		testkit.WriteFiles(t, root,
+			testkit.File{Path: "nosize.svg", Data: testkit.SVG(`id="logo"`)},
+			testkit.File{Path: "logo.svg", Data: testkit.SVG(`viewBox="0 0 48 24"`)},
+		)
+		out, stderr, err := runBoth(t, "index", "--root", root)
+		if err != nil {
+			t.Fatalf("burk index: %v\n%s", err, out)
+		}
+		if got := assetAt(t, home, "assets", "nosize.svg").Meta; got != (model.Meta{}) {
+			t.Errorf("nosize.svg has %+v, want no size", got)
+		}
+		if stderr != "" {
+			t.Errorf("burk index said %q on stderr, want nothing: an svg without a size is not unreadable", stderr)
+		}
+	})
+	t.Run("a_malformed_svg_still_is_counted_as_unreadable", func(t *testing.T) {
+		home := isolate(t)
+		root := filepath.Join(home, "assets")
+		testkit.WriteFiles(t, root,
+			testkit.File{Path: "nosize.svg", Data: testkit.SVG(`id="logo"`)},
+			testkit.File{Path: "text.svg", Data: []byte("this is not svg")},
+			testkit.File{Path: "page.svg", Data: []byte(`<?xml version="1.0"?><html><body/></html>`)},
+		)
+		out, stderr, err := runBoth(t, "index", "--root", root)
+		if err != nil {
+			t.Fatalf("burk index: %v\n%s", err, out)
+		}
+		// text.svg is not xml and page.svg has no svg root: nosize.svg is
+		// readable, so it is not among them.
+		if want := "kept 2 files without metadata: the probe could not read them"; !strings.Contains(stderr, want) {
+			t.Errorf("burk index said %q on stderr, want %q", stderr, want)
+		}
+		for _, p := range []string{"text.svg", "page.svg"} {
+			if got := assetAt(t, home, "assets", p).Meta; got != (model.Meta{}) {
+				t.Errorf("%s has %+v, want its row kept without metadata", p, got)
+			}
+		}
+	})
 	t.Run("an_unchanged_refresh_reads_nothing_so_counts_nothing", func(t *testing.T) {
 		home := isolate(t)
 		root := writeMediaRoot(t, home)

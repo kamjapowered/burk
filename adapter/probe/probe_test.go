@@ -183,7 +183,7 @@ func TestFileProbeCannotRead(t *testing.T) {
 		{"a_jpg_that_is_text", "foo.jpg", []byte("not a jpeg at all")},
 		{"a_gif_cut_in_its_header", "cut.gif", []byte("GIF89a\x10")},
 		{"an_svg_that_is_not_xml", "foo.svg", []byte("this is not svg")},
-		{"an_svg_without_a_size_or_viewbox", "nosize.svg", testkit.SVG(`id="logo"`)},
+		{"an_svg_whose_root_is_not_svg", "page.svg", []byte(`<?xml version="1.0"?><html><body/></html>`)},
 		{"a_wav_that_is_text", "foo.wav", []byte("RIFF wav text")},
 		{"a_wav_without_a_data_chunk", "nodata.wav", wav[:36]},
 		{"a_flac_without_its_magic", "foo.flac", []byte("flac data here, no magic")},
@@ -197,6 +197,32 @@ func TestFileProbeCannotRead(t *testing.T) {
 			got, err := probeBytes(c.file, c.data)
 			if err == nil || err.Error() == "todo" {
 				t.Errorf("Probe(%s) = %+v, %v; want an error saying why it cannot read it", c.file, got, err)
+			}
+		})
+	}
+}
+
+// TestSvgWithoutASize: an svg with neither width and height nor a viewBox is
+// a normal svg whose size is not known, not a file the probe cannot read: no
+// error and no metadata, so the index keeps its row without a size and does
+// not count it. a malformed svg still is an error (TestFileProbeCannotRead).
+func TestSvgWithoutASize(t *testing.T) {
+	cases := []struct {
+		name string
+		file string
+		data []byte
+	}{
+		{"an_svg_with_neither_width_height_nor_a_viewbox_is_read_with_no_size", "nosize.svg", testkit.SVG(`id="logo"`)},
+		{"an_svg_with_no_attributes_is_read_with_no_size", "bare.svg", []byte(`<svg><rect width="10" height="10"/></svg>`)},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := probeBytes(c.file, c.data)
+			if err != nil {
+				t.Fatalf("Probe(%s): %v; want no error: an svg without a size is readable", c.file, err)
+			}
+			if got != (model.Meta{}) {
+				t.Errorf("Probe(%s) = %+v, want no metadata", c.file, got)
 			}
 		})
 	}
