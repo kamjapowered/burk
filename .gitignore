@@ -1,0 +1,7 @@
+# internal, never published
+CLAUDE.md
+.claude/
+docs/
+
+# build output
+/burk
