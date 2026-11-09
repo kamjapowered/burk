@@ -40,5 +40,23 @@ export interface SearchQuery {
 
 // search asks /api/search; a non-ok answer throws the server's error.
 export async function search(query: SearchQuery): Promise<SearchResult> {
-  throw new Error("todo");
+  const params = new URLSearchParams({ q: query.q });
+  if (query.kind !== undefined) params.set("kind", query.kind);
+  if (query.pack !== undefined) params.set("pack", query.pack);
+  if (query.limit !== undefined) params.set("limit", String(query.limit));
+  const res = await fetch(`/api/search?${params}`);
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as SearchResult;
+}
+
+// errorOf is a non-ok answer's message: the server's ErrorBody, or else its
+// status.
+async function errorOf(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as ErrorBody;
+    if (typeof body.error === "string" && body.error !== "") return body.error;
+  } catch {
+    // not json: say the status
+  }
+  return `${res.status} ${res.statusText}`;
 }

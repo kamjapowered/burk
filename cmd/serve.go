@@ -2,8 +2,19 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
+	"net"
+	"os"
+	"os/signal"
+	"time"
 
 	"github.com/spf13/cobra"
+
+	"burk/domain/model"
+	"burk/domain/service"
+	httpview "burk/view/http"
+	"burk/view/text"
+	"burk/view/ui"
 )
 
 // newServe builds burk serve: the browser's interface on a loopback address,
@@ -12,12 +23,64 @@ func newServe() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "serve",
 		Short: "browse the packs in the browser, on this machine only",
-		Args:  cobra.NoArgs,
+		Long: "serve refreshes the index, then answers the browser at the url it prints, " +
+			"refreshing again before each search. it listens on 127.0.0.1 only; ctrl-c stops it.",
+		Args: cobra.NoArgs,
 	}
-	c.Flags().String("addr", "", "listen on this loopback address")
-	c.Flags().String("root", "", "scan this folder instead of the configured roots")
+	addr := c.Flags().String("addr", "127.0.0.1:8095", "listen on this loopback address, 127.0.0.1:<port>")
+	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, _ []string) error {
-		return errors.New("todo")
+		if err := loopbackAddr(*addr); err != nil {
+			return err
+		}
+		paths, err := rootPaths(*root)
+		if err != nil {
+			return err
+		}
+		roots, err := model.NewRoots(paths)
+		if err != nil {
+			return err
+		}
+		l, err := net.Listen("tcp", *addr)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w: give another port with --addr 127.0.0.1:<port>", *addr, err)
+		}
+		defer l.Close()
+		return withIndex(func(x *service.Index) error {
+			start := time.Now()
+			done, err := x.Run(roots, false)
+			if err != nil {
+				return err
+			}
+			if done.Wrote() {
+				if err := text.Index(c.ErrOrStderr(), done, time.Since(start)); err != nil {
+					return err
+				}
+			}
+			fmt.Fprintf(c.OutOrStdout(), "http://%s\n", l.Addr())
+			stop := make(chan os.Signal, 1)
+			signal.Notify(stop, os.Interrupt)
+			defer signal.Stop(stop)
+			go func() {
+				<-stop
+				l.Close()
+			}()
+			err = httpview.Serve(l, httpview.NewHandler(x.WithCache(newRawCache()), roots, ui.Files()))
+			if errors.Is(err, net.ErrClosed) {
+				return nil
+			}
+			return err
+		})
 	}
 	return c
+}
+
+// loopbackAddr refuses an addr that is not 127.0.0.1:<port>: [::1] too,
+// since the browser's guard knows only localhost and 127.0.0.1.
+func loopbackAddr(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || host != "127.0.0.1" {
+		return fmt.Errorf("--addr %s: burk serves on loopback only, give 127.0.0.1:<port> (decisions/0007)", addr)
+	}
+	return nil
 }

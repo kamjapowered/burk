@@ -1,3 +1,87 @@
 :root {
   color-scheme: dark light;
+  --bg: #16171a;
+  --surface: #202226;
+  --line: #34373d;
+  --ink: #e6e6e6;
+  --muted: #8b8f97;
+  --accent: #6aa9ff;
+  --tile: #2a2c31;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f4f5;
+    --surface: #ffffff;
+    --line: #d6d7da;
+    --ink: #1b1c1f;
+    --muted: #6b6f77;
+    --accent: #1f6feb;
+    --tile: #e8e9eb;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+header input[type="search"] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+header input[type="search"]:focus {
+  outline: 1px solid var(--accent);
+}
+
+main {
+  padding: 8px 12px;
+}
+
+.count,
+.message {
+  color: var(--muted);
+  margin: 4px 0 8px;
+}
+
+.results ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.results li {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.results .path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.results .kind,
+.results .pack {
+  color: var(--muted);
 }

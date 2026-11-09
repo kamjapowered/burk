@@ -38,6 +38,9 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
 | `burk export … --dry-run` | prints the plan, writes nothing; a conflict still exits 1 |
 | `burk export … --json` | `{"game", "dry_run", "steps": [{"outcome", "file", "id", "pack", "path", "owner"}]}`, `owner` only for a conflict that has one. `game` is the name, or for a path the absolute game folder |
+| `burk serve` | refreshes, then serves the browser app at `127.0.0.1:8095` and prints `http://127.0.0.1:<port>` as its first line; ctrl-c stops it. the page searches on enter and lists the hits. it refreshes again before each `/api/search` and `/api/assets/{id}`. it answers only a `Host` of `localhost` or `127.0.0.1`, any other with 403, and a request other than GET only as `application/json` (`decisions/0007`) |
+| `burk serve --addr 127.0.0.1:<port>` | another port; `:0` picks a free one. any other host, `[::1]` and `0.0.0.0` included, is refused |
+| `burk serve --root <path>` | as for `burk packs` |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
 | `burk index --full` | empties the index first and reads every pack again |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
@@ -111,6 +114,18 @@ ogg vorbis and opus, mp3), as columns `width`, `height`, `duration_ms`. a file
 the probe cannot read keeps its row with those null. an asset's id is the first 10 lower-case crockford base32 characters of the sha-256
 of its locator (`<pack key>!/<path inside>`).
 
+## serve
+
+the routes: `GET /api/search?q=&kind=&pack=&limit=` (as `burk search --json`, plus
+`crc32`; limit 50 by default; a bad query or an unknown pack is a 400),
+`GET /api/assets/{id}` (as `burk info --json` of an asset), `GET /raw/{id}` (the
+file's bytes with range requests, so audio seeks: a file within the 256 MB lru is
+read whole once and kept, requests for it at once sharing one read; a larger loose
+file or stored zip entry is read in place, only the bytes asked for; a larger
+deflated entry is streamed whole with `Accept-Ranges: none`; html and unknown types as `application/octet-stream`,
+every one under a `sandbox` content security policy), `/app.js`, `/style.css`, and
+`index.html` for any other path. every error is `{"error": "…"}` as json.
+
 ## just recipes
 
 | recipe | does |
@@ -122,7 +137,8 @@ of its locator (`<pack key>!/<path inside>`).
 | `just js` | `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`; run it after touching `view/ui/src`, and commit the bundle |
 | `just js-check` | fails when the committed `app.js` differs from a fresh bundle, and says to run `just js` |
 | `just js-test` | `bun test` over `view/ui` |
-| `just check` | lint, ts, js-check, js-test, then test: the gate |
+| `just e2e` | the browser checks (`decisions/0009`): `bun test ./e2e` builds burk, writes synthetic packs, runs `burk serve` on them in a temp home and drives the chromium headless shell through `playwright-core@1.56.1`. `BURK_CHROME` is the browser, by default the newest `~/.cache/ms-playwright/chromium_headless_shell-*`; without one it says to run `bunx playwright-core@1.56.1 install chromium-headless-shell`. screenshots land in a temp folder it names |
+| `just check` | lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
 | `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone) |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

@@ -47,8 +47,27 @@ js-check:
 js-test:
     bun test ./view/ui
 
+# the browser checks (decisions/0009): burk serve on synthetic packs, driven
+# through playwright-core in the chromium headless shell at BURK_CHROME,
+# by default the newest one playwright installed
+e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -z "${BURK_CHROME:-}" ]; then
+        cache="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
+        BURK_CHROME=$(ls -d "$cache"/chromium_headless_shell-* 2>/dev/null | sort -V | tail -n 1 || true)
+    fi
+    bin="$BURK_CHROME"
+    if [ -d "$bin" ]; then bin="$bin/chrome-headless-shell-linux64/chrome-headless-shell"; fi
+    if [ -z "$bin" ] || [ ! -x "$bin" ]; then
+        echo "no chromium headless shell at BURK_CHROME=\"${BURK_CHROME:-}\" nor in ~/.cache/ms-playwright"
+        echo "install it with: bunx playwright-core@1.56.1 install chromium-headless-shell"
+        exit 1
+    fi
+    BURK_CHROME="$BURK_CHROME" bun test ./e2e
+
 # the gate: a milestone is done only when this is green
-check: lint ts js-check js-test test
+check: lint ts js-check js-test test e2e
 
 # install burk into ~/go/bin
 install:

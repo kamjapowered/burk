@@ -4,23 +4,131 @@
 package http
 
 import (
-	"errors"
+	"encoding/json"
+	"fmt"
 	"io/fs"
+	"mime"
 	"net"
 	"net/http"
+	"sync"
+	"time"
 
 	"burk/domain/model"
 	"burk/domain/service"
 )
 
+// pageCSP is the app page's policy: its own script and style only, nothing
+// inline, nothing from elsewhere, never framed.
+const pageCSP = "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// server holds what the routes answer from.
+type server struct {
+	x      *service.Index
+	roots  []model.Root
+	static fs.FS
+	// refreshing lets one refresh run at a time: two requests at once would
+	// read the same packs twice.
+	refreshing sync.Mutex
+}
+
 // NewHandler returns burk serve's handler: the api over x, /raw out of the
 // packs under roots, and the app's files from static (index.html, app.js,
 // style.css), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
-	return http.NotFoundHandler()
+	s := &server{x: x, roots: roots, static: static}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/search", s.search)
+	mux.HandleFunc("GET /api/assets/{id}", s.asset)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no api %s %s", r.Method, r.URL.Path))
+	})
+	mux.HandleFunc("GET /raw/{id}", s.raw)
+	mux.HandleFunc("/raw/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writeError(w, http.StatusMethodNotAllowed, fmt.Errorf("%s /raw: only GET", r.Method))
+			return
+		}
+		writeError(w, http.StatusNotFound, fmt.Errorf("/raw needs an asset's id: /raw/<id>"))
+	})
+	mux.HandleFunc("GET /app.js", s.file("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /style.css", s.file("style.css", "text/css; charset=utf-8"))
+	mux.HandleFunc("/", s.page)
+	return guard(mux)
 }
 
 // Serve serves h on l until it fails.
 func Serve(l net.Listener, h http.Handler) error {
-	return errors.New("todo")
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	return srv.Serve(l)
+}
+
+// guard answers only the browser on this machine (decisions/0007): a Host
+// other than localhost or 127.0.0.1 is a dns-rebinding page, refused; a
+// request that may write must be json, which a cross-site form cannot send.
+// nothing is sniffed.
+func guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if !loopbackHost(r.Host) {
+			writeError(w, http.StatusForbidden, fmt.Errorf("host %q refused: burk answers only localhost and 127.0.0.1", r.Host))
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if err != nil || mt != "application/json" {
+				writeError(w, http.StatusUnsupportedMediaType, fmt.Errorf("%s %s: send application/json", r.Method, r.URL.Path))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// loopbackHost says whether host, a Host header with or without its port,
+// names this machine as burk binds it.
+func loopbackHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return host == "localhost" || host == "127.0.0.1"
+}
+
+// page serves index.html for every path the app routes.
+func (s *server) page(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeError(w, http.StatusMethodNotAllowed, fmt.Errorf("%s %s: the app's pages are GET only", r.Method, r.URL.Path))
+		return
+	}
+	w.Header().Set("Content-Security-Policy", pageCSP)
+	s.file("index.html", "text/html; charset=utf-8")(w, r)
+}
+
+// file serves the app's file called name as contentType.
+func (s *server) file(name, contentType string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		b, err := fs.ReadFile(s.static, name)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Errorf("the app's %s: %w", name, err))
+			return
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Write(b)
+	}
+}
+
+// shape is a json shape of api.go.
+type shape interface {
+	Asset | SearchResult | ErrorBody
+}
+
+// writeJSON answers v as json with status.
+func writeJSON[T shape](w http.ResponseWriter, status int, v T) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+// writeError answers err as an ErrorBody with status.
+func writeError(w http.ResponseWriter, status int, err error) {
+	writeJSON(w, status, ErrorBody{Error: err.Error()})
 }

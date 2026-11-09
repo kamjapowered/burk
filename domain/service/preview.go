@@ -1,7 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"hash/crc32"
+	"io"
 
 	"burk/domain/model"
 	"burk/domain/port"
@@ -13,20 +17,118 @@ func (x *Index) WithCache(cache port.Cache) *Index {
 	return x
 }
 
-// Raw is an asset and its bytes, as its pack holds them.
+// Raw is an asset and its bytes, as its pack holds them: Content when they
+// seek, else Stream, read once from the start. Close releases the pack.
 type Raw struct {
-	Asset model.Asset
-	Data  []byte
+	Asset   model.Asset
+	Content io.ReadSeeker
+	Stream  io.Reader
+	close   func() error
+}
+
+// Close releases what Raw opened to read the asset.
+func (r Raw) Close() error {
+	if r.close == nil {
+		return nil
+	}
+	return r.close()
 }
 
 // Raw returns the asset with id and its bytes, read out of its pack under
 // roots, nested zips included; false when the index holds no asset with id.
+// an asset within the cache's budget is read whole once, since a deflated
+// entry cannot be read from the middle, and kept under its locator, size and
+// crc32, so a changed file is never served from it. a larger one is never
+// read whole: a loose file or a stored entry seeks in place, a deflated
+// entry is a Stream. the caller closes the Raw.
 func (x *Index) Raw(roots []model.Root, id string) (Raw, bool, error) {
-	return Raw{}, false, errors.New("todo")
+	a, ok, err := x.index.Asset(id)
+	if err != nil || !ok {
+		return Raw{}, false, err
+	}
+	if x.cache != nil && x.cache.Fits(a.Size) {
+		key := fmt.Sprintf("%s\x00%d\x00%08x", a.Locator, a.Size, a.CRC32)
+		data, err := x.cache.Get(key, func() ([]byte, error) { return x.readAsset(roots, a) })
+		if err != nil {
+			return Raw{}, false, fmt.Errorf("read %s: %w", a.Locator, err)
+		}
+		return Raw{Asset: a, Content: bytes.NewReader(data)}, true, nil
+	}
+	r, err := x.openAsset(roots, a)
+	if err != nil {
+		return Raw{}, false, fmt.Errorf("read %s: %w", a.Locator, err)
+	}
+	return r, true, nil
+}
+
+// openAsset opens a in its pack without reading it, refusing a file whose
+// size is not the index's.
+func (x *Index) openAsset(roots []model.Root, a model.Asset) (Raw, error) {
+	src, err := x.packSource(roots)
+	if err != nil {
+		return Raw{}, err
+	}
+	fsys, name, err := src.file(a)
+	if err != nil {
+		return Raw{}, errors.Join(err, src.close())
+	}
+	f, err := fsys.Open(name)
+	if err != nil {
+		return Raw{}, errors.Join(err, src.close())
+	}
+	r := Raw{Asset: a, close: func() error { return errors.Join(f.Close(), src.close()) }}
+	info, err := f.Stat()
+	if err == nil && info.Size() != a.Size {
+		err = fmt.Errorf("%d bytes, the index says %d: the pack changed, run burk index", info.Size(), a.Size)
+	}
+	if err != nil {
+		return Raw{}, errors.Join(err, r.Close())
+	}
+	if rs, ok := f.(io.ReadSeeker); ok {
+		r.Content = rs
+	} else {
+		r.Stream = f
+	}
+	return r, nil
+}
+
+// readAsset reads a whole out of its pack into a buffer of the index's size,
+// refusing what does not match that size and crc32.
+func (x *Index) readAsset(roots []model.Root, a model.Asset) ([]byte, error) {
+	r, err := x.openAsset(roots, a)
+	if err != nil {
+		return nil, err
+	}
+	src := r.Stream
+	if r.Content != nil {
+		src = r.Content
+	}
+	data := make([]byte, a.Size)
+	_, err = io.ReadFull(src, data)
+	if err == nil {
+		if n, _ := src.Read(make([]byte, 1)); n > 0 {
+			err = errors.New("more bytes than the index says")
+		}
+	}
+	if err == nil && a.HasCRC32 && crc32.ChecksumIEEE(data) != a.CRC32 {
+		err = fmt.Errorf("crc32 %08x, the index says %08x", crc32.ChecksumIEEE(data), a.CRC32)
+	}
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("%w: the pack changed, run burk index", err), r.Close())
+	}
+	return data, r.Close()
 }
 
 // AssetInfo returns the asset with id and the owner's tags that apply to it;
 // false when the index holds no asset with id.
 func (x *Index) AssetInfo(id string) (model.AssetInfo, bool, error) {
-	return model.AssetInfo{}, false, errors.New("todo")
+	a, ok, err := x.index.Asset(id)
+	if err != nil || !ok {
+		return model.AssetInfo{}, false, err
+	}
+	tags, err := x.readTags()
+	if err != nil {
+		return model.AssetInfo{}, false, err
+	}
+	return model.AssetInfo{Asset: a, Tags: assetTags(tags, a)}, true, nil
 }

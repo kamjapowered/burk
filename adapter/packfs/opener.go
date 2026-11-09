@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	"burk/domain/port"
 )
@@ -50,7 +51,7 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 			f.Close()
 			return nil, fmt.Errorf("open zip %s: %w", name, err)
 		}
-		return newZipFS(r, f), nil
+		return newZipFS(r, ra, f), nil
 	}
 	data, err := io.ReadAll(f)
 	if cerr := f.Close(); err == nil {
@@ -63,30 +64,44 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open zip %s: %w", name, err)
 	}
-	return newZipFS(r, nil), nil
+	return newZipFS(r, bytes.NewReader(data), nil), nil
 }
 
 // Open opens the file called name. a decoded cp437 name is opened through
 // its raw entry. otherwise name is looked up as the table of contents spells
 // it when the fs.FS lookup fails: a raw name that is not utf-8 is not a valid
 // fs.FS path, but it is still a file.
+// a stored entry opens as a storedFile, which seeks.
 func (z zipFS) Open(name string) (fs.File, error) {
 	if zf, ok := z.decoded[name]; ok {
-		return openEntry(zf)
+		return z.openEntry(zf)
 	}
 	f, err := z.Reader.Open(name)
 	if err == nil {
+		if zf := z.stored.lookup(z.File, name); zf != nil {
+			f.Close()
+			return z.openEntry(zf)
+		}
 		return f, nil
 	}
 	for _, zf := range z.File {
 		if zf.Name == name {
-			return openEntry(zf)
+			return z.openEntry(zf)
 		}
 	}
 	return nil, err
 }
 
-func openEntry(zf *zip.File) (fs.File, error) {
+// openEntry opens zf: a stored entry as a storedFile over the zip's bytes,
+// a deflated one through its decompressor.
+func (z zipFS) openEntry(zf *zip.File) (fs.File, error) {
+	if zf.Method == zip.Store {
+		off, err := zf.DataOffset()
+		if err != nil {
+			return nil, err
+		}
+		return storedFile{SectionReader: io.NewSectionReader(z.ra, off, int64(zf.UncompressedSize64)), f: zf}, nil
+	}
 	rc, err := zf.Open()
 	if err != nil {
 		return nil, err
@@ -102,6 +117,39 @@ type entryFile struct {
 
 func (e entryFile) Stat() (fs.FileInfo, error) { return e.f.FileInfo(), nil }
 
+// storedFile is a stored entry: its bytes are the zip's, read in place, so
+// it seeks and reads at an offset without reading what comes before. its
+// crc32 is not checked: export and /raw check what they read themselves.
+type storedFile struct {
+	*io.SectionReader
+	f *zip.File
+}
+
+func (e storedFile) Stat() (fs.FileInfo, error) { return e.f.FileInfo(), nil }
+
+func (storedFile) Close() error { return nil }
+
+// storedNames finds a stored entry by name, the map built on first use: a
+// zip only listed never pays for it.
+type storedNames struct {
+	once   sync.Once
+	byName map[string]*zip.File
+}
+
+// lookup returns the stored file entry called name among files, nil when
+// there is none.
+func (s *storedNames) lookup(files []*zip.File, name string) *zip.File {
+	s.once.Do(func() {
+		s.byName = map[string]*zip.File{}
+		for _, f := range files {
+			if f.Method == zip.Store && !strings.HasSuffix(f.Name, "/") {
+				s.byName[f.Name] = f
+			}
+		}
+	})
+	return s.byName[name]
+}
+
 // newReader reads a zip's table of contents. an entry named like ../x is
 // only ever listed and read through fs.FS, which cleans it, so the insecure
 // path warning is not an error here.
@@ -113,19 +161,22 @@ func newReader(r io.ReaderAt, size int64) (*zip.Reader, error) {
 	return z, err
 }
 
-// zipFS is an opened zip. file is the zip's file on disk, nil for a zip read
-// into memory. decoded maps the cp437 names it lists to their raw entries.
+// zipFS is an opened zip. ra is its bytes; file is the zip's file on disk,
+// nil for a zip read into memory. decoded maps the cp437 names it lists to
+// their raw entries.
 type zipFS struct {
 	*zip.Reader
+	ra      io.ReaderAt
 	file    fs.File
 	decoded map[string]*zip.File
+	stored  *storedNames
 }
 
 // utf8Flag is the zip general purpose bit saying a name is utf-8.
 const utf8Flag = 0x800
 
-func newZipFS(r *zip.Reader, file fs.File) zipFS {
-	z := zipFS{Reader: r, file: file}
+func newZipFS(r *zip.Reader, ra io.ReaderAt, file fs.File) zipFS {
+	z := zipFS{Reader: r, ra: ra, file: file, stored: &storedNames{}}
 	for _, f := range r.File {
 		name := entryName(f)
 		if name == f.Name {

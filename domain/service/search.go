@@ -67,6 +67,10 @@ func parseKind(name string) (model.Kind, error) {
 	return "", fmt.Errorf("unknown kind %q: want one of %s", name, strings.Join(names, ", "))
 }
 
+// ErrNoPack is Search's error when no pack has the name or key asked for:
+// the asker's mistake, not the index's.
+var ErrNoPack = errors.New("no pack")
+
 // Search returns the assets matching q in the pack whose name or key is
 // pack and in every zip nested in it, at any depth, or in every pack when
 // pack is "". a zip inside a folder is not nested: its key has no !/.
@@ -77,7 +81,7 @@ func (x *Index) Search(q model.Query, pack string) (model.Page, error) {
 			return model.Page{}, fmt.Errorf("--pack: %w", err)
 		}
 		if !ok {
-			return model.Page{}, fmt.Errorf("--pack: no pack %q: run burk packs to list them", pack)
+			return model.Page{}, fmt.Errorf("--pack: %w %q: run burk packs to list them", ErrNoPack, pack)
 		}
 		q.Pack = p.Key
 	}
@@ -95,16 +99,16 @@ type Found struct {
 // confirmed one, or else the candidates. an asset's tags are its own and
 // those of the packs around it; a pack's, its own.
 func (x *Index) Info(arg string) (Found, error) {
-	a, ok, err := x.index.Asset(arg)
-	if err != nil {
-		return Found{}, err
-	}
-	tags, err := x.readTags()
+	a, ok, err := x.AssetInfo(arg)
 	if err != nil {
 		return Found{}, err
 	}
 	if ok {
-		return Found{Asset: &model.AssetInfo{Asset: a, Tags: assetTags(tags, a)}}, nil
+		return Found{Asset: &a}, nil
+	}
+	tags, err := x.readTags()
+	if err != nil {
+		return Found{}, err
 	}
 	p, ok, err := x.findPack(arg)
 	if err != nil {

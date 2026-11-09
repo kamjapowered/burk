@@ -1,0 +1,164 @@
+package http
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"burk/domain/model"
+	"burk/domain/service"
+)
+
+// searchLimit is how many hits /api/search answers when limit is not given,
+// as burk search prints.
+const searchLimit = 50
+
+// rawCSP keeps a pack's file opened in a tab from running as burk: an svg or
+// an html page is a document, and a sandbox gives it an opaque origin with
+// no script.
+const rawCSP = "sandbox; default-src 'none'"
+
+// rawTypes are the content types /raw serves, by extension. anything else,
+// html included, is application/octet-stream: never run on burk's origin.
+var rawTypes = map[string]string{
+	".png":   "image/png",
+	".jpg":   "image/jpeg",
+	".jpeg":  "image/jpeg",
+	".gif":   "image/gif",
+	".webp":  "image/webp",
+	".bmp":   "image/bmp",
+	".svg":   "image/svg+xml",
+	".ogg":   "audio/ogg",
+	".wav":   "audio/wav",
+	".mp3":   "audio/mpeg",
+	".flac":  "audio/flac",
+	".ttf":   "font/ttf",
+	".otf":   "font/otf",
+	".woff":  "font/woff",
+	".woff2": "font/woff2",
+	".txt":   "text/plain; charset=utf-8",
+	".md":    "text/plain; charset=utf-8",
+}
+
+// refresh brings the index in step with the packs, as every command does
+// first (decisions/0004).
+func (s *server) refresh() error {
+	s.refreshing.Lock()
+	defer s.refreshing.Unlock()
+	_, err := s.x.Run(s.roots, false)
+	return err
+}
+
+// search is GET /api/search?q=&kind=&pack=&limit=: burk search, as json.
+func (s *server) search(w http.ResponseWriter, r *http.Request) {
+	v := r.URL.Query()
+	limit := searchLimit
+	if l := v.Get("limit"); l != "" {
+		n, err := strconv.Atoi(l)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("limit %q: want a whole number", l))
+			return
+		}
+		limit = n
+	}
+	q, err := service.NewQuery([]string{v.Get("q")}, v.Get("kind"), "", limit)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if err := s.refresh(); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	page, err := s.x.Search(q, v.Get("pack"))
+	switch {
+	case errors.Is(err, service.ErrNoPack):
+		writeError(w, http.StatusBadRequest, err)
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out := SearchResult{Total: page.Total, Hits: make([]Asset, 0, len(page.Hits))}
+	for _, h := range page.Hits {
+		a := assetOf(h.Asset)
+		a.PackName = h.PackName
+		out.Hits = append(out.Hits, a)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// asset is GET /api/assets/{id}: burk info of an asset, as json.
+func (s *server) asset(w http.ResponseWriter, r *http.Request) {
+	if err := s.refresh(); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	id := r.PathValue("id")
+	info, ok, err := s.x.AssetInfo(id)
+	switch {
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	case !ok:
+		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
+		return
+	}
+	a := assetOf(info.Asset)
+	a.Tags = info.Tags
+	writeJSON(w, http.StatusOK, a)
+}
+
+// raw is GET /raw/{id}: the asset's bytes, with range requests.
+func (s *server) raw(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	raw, ok, err := s.x.Raw(s.roots, id)
+	switch {
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	case !ok:
+		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
+		return
+	}
+	defer raw.Close()
+	ct, known := rawTypes[strings.ToLower(path.Ext(raw.Asset.Path))]
+	if !known {
+		ct = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Content-Security-Policy", rawCSP)
+	if raw.Content != nil {
+		http.ServeContent(w, r, path.Base(raw.Asset.Path), time.Time{}, raw.Content)
+		return
+	}
+	// a deflated entry over the cache's budget cannot seek: whole, once.
+	w.Header().Set("Accept-Ranges", "none")
+	w.Header().Set("Content-Length", strconv.FormatInt(raw.Asset.Size, 10))
+	if r.Method != http.MethodHead {
+		io.Copy(w, raw.Stream)
+	}
+}
+
+// assetOf is a's json shape, what is unknown left out.
+func assetOf(a model.Asset) Asset {
+	out := Asset{
+		ID:         a.ID,
+		Kind:       string(a.Kind),
+		Pack:       a.Pack,
+		Path:       a.Path,
+		Size:       a.Size,
+		Width:      a.Width,
+		Height:     a.Height,
+		DurationMS: a.Duration.Milliseconds(),
+	}
+	if a.HasCRC32 {
+		out.CRC32 = fmt.Sprintf("%08x", a.CRC32)
+	}
+	return out
+}

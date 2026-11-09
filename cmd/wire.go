@@ -30,6 +30,14 @@ func newIndexService(st *store.Store) *service.Index {
 	return service.NewIndex(packfs.Opener{}, st).WithProber(probe.Prober{})
 }
 
+// rawCacheBytes caps the decompressed entries burk serve keeps for /raw.
+const rawCacheBytes = 256 << 20
+
+// newRawCache returns the cache /raw reads entries through.
+func newRawCache() *packfs.LRU {
+	return packfs.NewLRU(rawCacheBytes)
+}
+
 // newLicences returns the owner's licence confirmations: licences.json in
 // the config folder.
 func newLicences() (conf.LicenceFile, error) {

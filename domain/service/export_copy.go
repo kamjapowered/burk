@@ -21,16 +21,9 @@ func (x *Index) copyNew(roots []model.Root, game port.Game, steps []Step) (map[s
 	if !slices.ContainsFunc(steps, func(s Step) bool { return s.Outcome == OutcomeNew }) {
 		return written, nil
 	}
-	packs, err := x.index.Packs()
+	src, err := x.packSource(roots)
 	if err != nil {
 		return nil, err
-	}
-	src := &packSource{open: x.open, roots: map[string]model.Root{}, packs: map[string]model.Pack{}, opened: map[string]fs.FS{}}
-	for _, r := range roots {
-		src.roots[r.Name] = r
-	}
-	for _, p := range packs {
-		src.packs[p.Key] = p
 	}
 	defer src.close()
 	for _, s := range steps {
@@ -79,6 +72,23 @@ type packSource struct {
 	packs  map[string]model.Pack
 	opened map[string]fs.FS // by root name or zip pack key
 	closer []io.Closer
+}
+
+// packSource returns a packSource over the packs the index holds, under
+// roots.
+func (x *Index) packSource(roots []model.Root) (*packSource, error) {
+	packs, err := x.index.Packs()
+	if err != nil {
+		return nil, err
+	}
+	src := &packSource{open: x.open, roots: map[string]model.Root{}, packs: map[string]model.Pack{}, opened: map[string]fs.FS{}}
+	for _, r := range roots {
+		src.roots[r.Name] = r
+	}
+	for _, p := range packs {
+		src.packs[p.Key] = p
+	}
+	return src, nil
 }
 
 // file returns the opened root or zip holding a, and a's name in it.
