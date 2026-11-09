@@ -35,7 +35,7 @@ func (Opener) OpenRoot(path string) (port.FS, error) {
 // through its file, its table of contents only; a zip inside a zip cannot be
 // read from the middle, so it is read whole into memory.
 func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
-	f, err := openFile(fsys, name)
+	f, err := fsys.Open(name)
 	if err != nil {
 		return nil, fmt.Errorf("open zip %s: %w", name, err)
 	}
@@ -66,24 +66,24 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 	return zipFS{Reader: r}, nil
 }
 
-// openFile opens name in fsys. inside a zip, name is looked up as the table
-// of contents spells it: a name that is not utf-8 (an old zip's cp437) is not
-// a valid fs.FS path, but it is still a file.
-func openFile(fsys fs.FS, name string) (fs.File, error) {
-	z, ok := fsys.(zipFS)
-	if !ok {
-		return fsys.Open(name)
+// Open opens the file called name. name is looked up as the table of
+// contents spells it when the fs.FS lookup fails: a name that is not utf-8
+// (an old zip's cp437) is not a valid fs.FS path, but it is still a file.
+func (z zipFS) Open(name string) (fs.File, error) {
+	f, err := z.Reader.Open(name)
+	if err == nil {
+		return f, nil
 	}
-	for _, f := range z.File {
-		if f.Name == name {
-			rc, err := f.Open()
+	for _, zf := range z.File {
+		if zf.Name == name {
+			rc, err := zf.Open()
 			if err != nil {
 				return nil, err
 			}
-			return entryFile{ReadCloser: rc, f: f}, nil
+			return entryFile{ReadCloser: rc, f: zf}, nil
 		}
 	}
-	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	return nil, err
 }
 
 // entryFile is a zip entry opened by its table of contents name.

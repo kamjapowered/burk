@@ -19,7 +19,7 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk packs` | refreshes the index, then lists every pack under the roots, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key. when the refresh read or removed anything it says so on stderr, as `burk index` would |
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
-| `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
+| `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
 | `burk index --full` | empties the index first and reads every pack again |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
 
@@ -42,8 +42,11 @@ every command refreshes it first: a zip whose size or mtime changed is read
 again, with the zips nested in it; a folder or the loose pack is read again when
 a file in it was added, removed or changed. loose files get their crc32 when
 first indexed and again when their size or mtime changes; loose archives get
-none. a command waits for another one's refresh instead of failing. an
-asset's id is the first 10 lower-case crockford base32 characters of the sha-256
+none. a command waits for another one's refresh instead of failing. each image
+read gets its width and height (png, jpg, gif from the header; svg from
+`width`/`height` in px, else its `viewBox`), each sound its length (wav, flac,
+ogg vorbis and opus, mp3), as columns `width`, `height`, `duration_ms`. a file
+the probe cannot read keeps its row with those null. an asset's id is the first 10 lower-case crockford base32 characters of the sha-256
 of its locator (`<pack key>!/<path inside>`).
 
 ## just recipes

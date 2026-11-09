@@ -50,4 +50,5 @@ type StoredFile struct {
 	Stamp
 	CRC32    uint32
 	HasCRC32 bool
+	Meta     model.Meta // what the probe read; zero when it could not
 }

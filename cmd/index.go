@@ -33,7 +33,10 @@ func newIndex() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return text.Index(c.OutOrStdout(), done, time.Since(start))
+		if err := text.Index(c.OutOrStdout(), done, time.Since(start)); err != nil {
+			return err
+		}
+		return text.Unprobed(c.ErrOrStderr(), done.Unprobed)
 	}
 	return c
 }

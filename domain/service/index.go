@@ -20,11 +20,20 @@ import (
 type Index struct {
 	open  port.Opener
 	index port.Index
+	probe port.Prober // nil reads no metadata
 }
 
-// NewIndex returns the index use case over open and index.
+// NewIndex returns the index use case over open and index. it reads no
+// metadata until WithProber gives it a probe.
 func NewIndex(open port.Opener, index port.Index) *Index {
 	return &Index{open: open, index: index}
+}
+
+// WithProber makes x read each image's size and each sound's length of the
+// packs it reads, with probe.
+func (x *Index) WithProber(probe port.Prober) *Index {
+	x.probe = probe
+	return x
 }
 
 // Indexed is what a run did: the packs and assets the index holds after it,
@@ -62,7 +71,7 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	if err != nil {
 		return Indexed{}, err
 	}
-	r := &refresh{open: x.open, index: x.index, stored: stored, live: map[string]bool{}}
+	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, live: map[string]bool{}}
 	r.done.First = len(stored.Packs) == 0
 	err = eachRoot(x.open, roots, func(root model.Root, fsys port.FS) error {
 		found, err := pack.Scan(root, fsys)
@@ -99,6 +108,7 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 type refresh struct {
 	open   port.Opener
 	index  port.Index
+	probe  port.Prober
 	stored port.Stored
 	live   map[string]bool
 	done   Indexed
@@ -149,26 +159,34 @@ func same(old port.StoredFile, file pack.File) bool {
 	return !old.ModTime.IsZero() && old.Size == file.Size && old.ModTime.Equal(file.ModTime)
 }
 
-// files writes the folder or loose pack f, reading the crc32 of each file
-// that is new or changed. an archive is never opened, so it has none.
+// files writes the folder or loose pack f, reading the crc32 and the
+// metadata of each file that is new or changed. an archive is never opened,
+// so it has no crc32.
 func (r *refresh) files(fsys fs.FS, f pack.Found) error {
 	assets := make([]model.Asset, len(f.Files))
 	mtimes := make([]time.Time, len(f.Files))
 	old := r.stored.Files[f.Key]
 	for i, file := range f.Files {
 		a := model.NewAsset(f.Key, file.Path, file.Size)
-		if o := old[file.Path]; same(o, file) && o.HasCRC32 {
+		o := old[file.Path]
+		kept := same(o, file)
+		name := file.Path
+		if f.Path != "" {
+			name = path.Join(f.Path, file.Path)
+		}
+		if kept && o.HasCRC32 {
 			a.CRC32, a.HasCRC32 = o.CRC32, true
 		} else if a.Kind != model.KindArchive {
-			name := file.Path
-			if f.Path != "" {
-				name = path.Join(f.Path, file.Path)
-			}
 			sum, err := checksum(fsys, name)
 			if err != nil {
 				return fmt.Errorf("index %s: %w", f.Key, err)
 			}
 			a.CRC32, a.HasCRC32 = sum, true
+		}
+		if kept {
+			a.Meta = o.Meta
+		} else if !probeOne(r.probe, fsys, name, &a) {
+			r.done.Unprobed++
 		}
 		assets[i], mtimes[i] = a, file.ModTime
 	}
@@ -226,6 +244,7 @@ func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) er
 			return err
 		}
 	}
+	r.done.Unprobed += probeAll(r.probe, z, assets)
 	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
 }
 

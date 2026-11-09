@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"burk/adapter/packfs"
+	"burk/adapter/probe"
 	"burk/adapter/store"
 	"burk/domain/model"
 	"burk/domain/service"
@@ -28,7 +29,8 @@ func openIndex() (*store.Store, error) {
 	return store.Open(path)
 }
 
-// newIndexService returns the index use case over packfs and the store.
+// newIndexService returns the index use case over packfs and the store,
+// probing metadata.
 func newIndexService(st *store.Store) *service.Index {
-	return service.NewIndex(packfs.Opener{}, st)
+	return service.NewIndex(packfs.Opener{}, st).WithProber(probe.Prober{})
 }

@@ -92,7 +92,7 @@ func clearPack(tx *sql.Tx, key string) error {
 // insertAssets writes the rows of p's assets and their search terms, with
 // mtimes[i] as assets[i]'s mtime when mtimes is given.
 func insertAssets(tx *sql.Tx, p model.Pack, assets []model.Asset, mtimes []time.Time) error {
-	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime, width, height, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
@@ -110,7 +110,8 @@ func insertAssets(tx *sql.Tx, p model.Pack, assets []model.Asset, mtimes []time.
 		if mtimes != nil {
 			mtime = unixNano(mtimes[i])
 		}
-		res, err := row.Exec(a.ID, a.Locator, a.Pack, a.Path, string(a.Kind), a.Size, crc, mtime)
+		res, err := row.Exec(a.ID, a.Locator, a.Pack, a.Path, string(a.Kind), a.Size, crc, mtime,
+			nullZero(int64(a.Width)), nullZero(int64(a.Height)), nullZero(a.Duration.Milliseconds()))
 		if err != nil {
 			var held string
 			if tx.QueryRow(`SELECT locator FROM assets WHERE locator = ?`, a.Locator).Scan(&held) == nil {
@@ -139,6 +140,14 @@ func folders(p string) string {
 		return ""
 	}
 	return strings.ReplaceAll(dir, "/", " ")
+}
+
+// nullZero is n, or null for 0: an unknown width, height or duration.
+func nullZero(n int64) any {
+	if n == 0 {
+		return nil
+	}
+	return n
 }
 
 // unixNano is t in unix nanoseconds, or null for the zero time.

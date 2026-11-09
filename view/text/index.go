@@ -34,5 +34,13 @@ func Index(w io.Writer, r service.Indexed, took time.Duration) error {
 // Unprobed writes how many files a refresh kept without metadata because the
 // probe could not read them, on one line, or nothing when there are none.
 func Unprobed(w io.Writer, n int) error {
-	return nil
+	switch n {
+	case 0:
+		return nil
+	case 1:
+		_, err := fmt.Fprintln(w, "kept 1 file without metadata: the probe could not read it")
+		return err
+	}
+	_, err := fmt.Fprintf(w, "kept %d files without metadata: the probe could not read them\n", n)
+	return err
 }

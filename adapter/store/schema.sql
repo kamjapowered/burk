@@ -22,7 +22,11 @@ CREATE TABLE assets (
     kind    TEXT NOT NULL,
     size    INTEGER NOT NULL,
     crc32   INTEGER, -- null for an archive on disk: it is never opened
-    mtime   INTEGER  -- a file of a folder or the loose pack, unix ns
+    mtime   INTEGER, -- a file of a folder or the loose pack, unix ns
+    -- what the probe read; null when it did not or could not
+    width       INTEGER, -- an image's, in pixels
+    height      INTEGER,
+    duration_ms INTEGER  -- a sound's length
 );
 
 CREATE INDEX assets_by_pack ON assets (pack, path);
