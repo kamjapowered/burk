@@ -33,6 +33,11 @@ type Page struct {
 	Next  string // the cursor of the page after this one, opaque; "" when this is the last
 }
 
+// ErrStaleCursor is a search's error when its After came from a page of the
+// index before it changed: the order has moved under it, so the search
+// starts again from its first page.
+var ErrStaleCursor = errors.New("stale cursor")
+
 // ErrBadCursor is a search's error when its After is no cursor a page gave:
 // the asker's mistake, not the index's.
 var ErrBadCursor = errors.New("bad cursor")

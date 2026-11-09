@@ -23,21 +23,27 @@
 
 body {
   margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--bg);
   color: var(--ink);
   font: 14px/1.4 system-ui, sans-serif;
 }
 
 header {
-  position: sticky;
-  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 8px 12px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 header input[type="search"] {
-  width: 100%;
+  flex: 1 1 240px;
   box-sizing: border-box;
   padding: 6px 8px;
   background: var(--bg);
@@ -47,41 +53,127 @@ header input[type="search"] {
   font: inherit;
 }
 
-header input[type="search"]:focus {
+header input[type="search"]:focus,
+.pack-filter:focus,
+.chip:focus-visible {
   outline: 1px solid var(--accent);
 }
 
+.chips {
+  display: flex;
+  gap: 4px;
+}
+
+.chip {
+  padding: 4px 10px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+.pack-filter {
+  max-width: 240px;
+  padding: 4px 6px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
 main {
-  padding: 8px 12px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .count,
 .message {
   color: var(--muted);
-  margin: 4px 0 8px;
-}
-
-.results ul {
-  list-style: none;
   margin: 0;
-  padding: 0;
 }
 
-.results li {
-  display: flex;
-  gap: 12px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
+.message:empty {
+  display: none;
 }
 
-.results .path {
+main > .message,
+.asset {
+  padding: 8px 12px;
+}
+
+.grid {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.grid-rows {
+  position: relative;
+  margin: 0 12px;
+}
+
+.tile {
+  position: absolute;
+  width: 128px;
+  height: 160px;
+  cursor: pointer;
+}
+
+.tile .face {
+  width: 128px;
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 18px;
+  /* a checkerboard, so transparency reads */
+  background-color: var(--tile);
+  background-image: linear-gradient(45deg, var(--surface) 25%, transparent 25%, transparent 75%, var(--surface) 75%),
+    linear-gradient(45deg, var(--surface) 25%, transparent 25%, transparent 75%, var(--surface) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.tile[data-kind="font"] .face {
+  font-size: 40px;
+}
+
+.tile .face img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.tile.selected .face {
+  border-color: var(--accent);
+}
+
+.tile .name {
+  height: 32px;
+  line-height: 32px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
 }
 
-.results .kind,
-.results .pack {
-  color: var(--muted);
+.tile.selected .name {
+  color: var(--ink);
 }

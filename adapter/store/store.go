@@ -18,7 +18,7 @@ import (
 
 // Version is the schema's version, kept in PRAGMA user_version. a db with
 // another version is rebuilt (decisions/0002).
-const Version = 6
+const Version = 7
 
 //go:embed schema.sql
 var schema string
@@ -135,7 +135,20 @@ func (s *Store) build(force bool) (err error) {
 	if _, err := tx.Exec(schema + fmt.Sprintf("\nPRAGMA user_version = %d;", Version)); err != nil {
 		return fmt.Errorf("create the schema: %w", err)
 	}
+	// a rebuild starts where no cursor of the db before it can match.
+	if _, err := tx.Exec(`INSERT INTO generation (n) VALUES (?)`, time.Now().UnixNano()); err != nil {
+		return fmt.Errorf("create the schema: %w", err)
+	}
 	return tx.Commit()
+}
+
+// bumpGeneration moves the index to its next generation, in tx: every
+// cursor of the one before goes stale.
+func bumpGeneration(tx *sql.Tx) error {
+	if _, err := tx.Exec(`UPDATE generation SET n = n + 1`); err != nil {
+		return fmt.Errorf("bump the index's generation: %w", err)
+	}
+	return nil
 }
 
 // dropAll drops every table and view. virtual tables go first: dropping one

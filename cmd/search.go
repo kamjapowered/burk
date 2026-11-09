@@ -21,6 +21,7 @@ func newSearch() *cobra.Command {
 	pack := c.Flags().String("pack", "", "only assets of this pack, by name or key")
 	tag := c.Flags().String("tag", "", "only assets you tagged with this word; alone, every one of them")
 	limit := c.Flags().Int("limit", 50, "print at most this many hits")
+	after := c.Flags().String("after", "", "start after this cursor: the next of the --json page before")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
@@ -28,6 +29,7 @@ func newSearch() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		q.After = *after
 		var page model.Page
 		err = refreshThen(c, *root, func(x *service.Index) (err error) {
 			page, err = x.Search(q, *pack)

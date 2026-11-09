@@ -94,6 +94,9 @@ func (s *Store) Retag(t port.PackTags) (err error) {
 	if _, err := tx.Exec(`UPDATE packs SET tags_fingerprint = ? WHERE key = ?`, t.Fingerprint, t.Key); err != nil {
 		return fmt.Errorf("tag %s: %w", t.Key, err)
 	}
+	if err := bumpGeneration(tx); err != nil {
+		return fmt.Errorf("tag %s: %w", t.Key, err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("tag %s: commit: %w", t.Key, err)
 	}

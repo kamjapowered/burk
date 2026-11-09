@@ -43,6 +43,9 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	if err := insertAssets(tx, p, st); err != nil {
 		return err
 	}
+	if err := bumpGeneration(tx); err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("index %s: commit: %w", p.Key, err)
 	}
@@ -68,6 +71,9 @@ func (s *Store) RemovePacks(keys []string) (err error) {
 		if err := clearPack(tx, k); err != nil {
 			return err
 		}
+	}
+	if err := bumpGeneration(tx); err != nil {
+		return fmt.Errorf("remove packs: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("remove packs: commit: %w", err)

@@ -54,7 +54,8 @@ func (s *server) refresh() error {
 	return err
 }
 
-// search is GET /api/search?q=&kind=&pack=&limit=: burk search, as json.
+// search is GET /api/search?q=&kind=&pack=&limit=&after=: burk search, as
+// json; after= is the next of the page before.
 func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	v := r.URL.Query()
 	limit := searchLimit
@@ -71,24 +72,47 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	q.After = v.Get("after")
 	if err := s.refresh(); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	page, err := s.x.Search(q, v.Get("pack"))
 	switch {
-	case errors.Is(err, service.ErrNoPack):
+	case errors.Is(err, service.ErrNoPack), errors.Is(err, model.ErrBadCursor):
 		writeError(w, http.StatusBadRequest, err)
+		return
+	case errors.Is(err, model.ErrStaleCursor):
+		writeError(w, http.StatusConflict, err)
 		return
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := SearchResult{Total: page.Total, Hits: make([]Asset, 0, len(page.Hits))}
+	out := SearchResult{Total: page.Total, Hits: make([]Asset, 0, len(page.Hits)), Next: page.Next}
 	for _, h := range page.Hits {
 		a := assetOf(h.Asset)
 		a.PackName = h.PackName
 		out.Hits = append(out.Hits, a)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// packs is GET /api/packs: every pack, nested zips included, by key, for
+// the pack filter.
+func (s *server) packs(w http.ResponseWriter, r *http.Request) {
+	if err := s.refresh(); err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	packs, err := s.x.Packs()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	out := make([]Pack, 0, len(packs))
+	for _, p := range packs {
+		out = append(out, Pack{Key: p.Key, Name: p.Name})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

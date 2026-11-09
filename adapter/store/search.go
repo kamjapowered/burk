@@ -2,6 +2,8 @@ package store
 
 import (
 	"database/sql"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,10 +14,29 @@ import (
 // assetColumns are the columns scanAsset reads, of assets as a.
 const assetColumns = `a.id, a.locator, a.pack, a.path, a.kind, a.size, a.crc32, a.width, a.height, a.duration_ms`
 
-// Search returns the assets matching q, sorted by fts rank then path, at most
-// q.Limit, and how many matched in all.
+// Search returns the assets matching q, sorted by fts rank, then path, then
+// id, at most q.Limit of them, starting after q.After, and how many matched
+// in all. pages are keyset on that order: Next holds the last hit's rank,
+// path and id, and the index's generation, and is "" when no hit follows.
+// a cursor of another generation is model.ErrStaleCursor: a write since
+// moved every rank, so paging on would skip or repeat hits.
 func (s *Store) Search(q model.Query) (model.Page, error) {
 	var page model.Page
+	gen, err := s.generation()
+	if err != nil {
+		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
+	}
+	var after *cursor
+	if q.After != "" {
+		c, err := decodeCursor(q.After)
+		if err != nil {
+			return page, err
+		}
+		if c.Gen != gen {
+			return page, staleCursor(q.After)
+		}
+		after = &c
+	}
 	where, args := searchWhere(q)
 	// with no filter, the count reads the fts index alone, without assets.
 	count := `SELECT count(*) FROM assets_fts WHERE assets_fts MATCH ?`
@@ -28,25 +49,92 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 	if page.Total == 0 {
 		return page, nil
 	}
-	rows, err := s.db.Query(`SELECT `+assetColumns+`, p.name FROM assets_fts
+	keyset := ""
+	if after != nil {
+		keyset = `WHERE (r, path, id) > (?, ?, ?)`
+		args = append(args, after.Rank, after.Path, after.ID)
+	}
+	// one hit more than the page holds says whether a page follows it.
+	rows, err := s.db.Query(`SELECT * FROM (SELECT `+assetColumns+`, p.name, assets_fts.rank AS r FROM assets_fts
 		JOIN assets a ON a.seq = assets_fts.rowid
 		JOIN packs p ON p.key = a.pack
-		WHERE `+where+` ORDER BY assets_fts.rank, a.path, a.id LIMIT ?`, append(args, q.Limit)...)
+		WHERE `+where+`) `+keyset+` ORDER BY r, path, id LIMIT ?`, append(args, q.Limit+1)...)
 	if err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	defer rows.Close()
+	var last cursor
 	for rows.Next() {
 		var h model.Hit
-		if err := scanAsset(rows, &h.Asset, &h.PackName); err != nil {
+		var rank float64
+		if err := scanAsset(rows, &h.Asset, &h.PackName, &rank); err != nil {
 			return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 		}
+		if len(page.Hits) == q.Limit {
+			page.Next = last.encode()
+			break
+		}
 		page.Hits = append(page.Hits, h)
+		last = cursor{Gen: gen, Rank: rank, Path: h.Path, ID: h.ID}
 	}
 	if err := rows.Err(); err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
+	// a write between the generation's read and the page's: the page may
+	// mix the two, so a cursor fails as stale; a first page stands, its
+	// next already stale.
+	now, err := s.generation()
+	if err != nil {
+		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
+	}
+	if after != nil && now != gen {
+		return model.Page{}, staleCursor(q.After)
+	}
 	return page, nil
+}
+
+// generation is the index's generation now.
+func (s *Store) generation() (int64, error) {
+	var n int64
+	if err := s.db.QueryRow(`SELECT n FROM generation`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("read the index's generation: %w", err)
+	}
+	return n, nil
+}
+
+// staleCursor is the error of an After from an older generation.
+func staleCursor(after string) error {
+	return fmt.Errorf("after %q: %w: the index changed since that page: search again from the first page", after, model.ErrStaleCursor)
+}
+
+// cursor is where a page ends: its last hit's rank, path and id, the
+// search's order, in the index's generation then. it travels as base64 of
+// its json, opaque to the asker.
+type cursor struct {
+	Gen  int64   `json:"g"`
+	Rank float64 `json:"r"`
+	Path string  `json:"p"`
+	ID   string  `json:"i"`
+}
+
+// encode is c as the Next of a page.
+func (c cursor) encode() string {
+	b, _ := json.Marshal(c) // numbers and strings always marshal
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// decodeCursor reads an After back into its cursor: model.ErrBadCursor
+// when it is no Next a page gave.
+func decodeCursor(after string) (cursor, error) {
+	var c cursor
+	b, err := base64.RawURLEncoding.DecodeString(after)
+	if err == nil {
+		err = json.Unmarshal(b, &c)
+	}
+	if err != nil || c.ID == "" {
+		return c, fmt.Errorf("after %q: %w: pass the next of the page before", after, model.ErrBadCursor)
+	}
+	return c, nil
 }
 
 // searchWhere is the WHERE clause of q and its arguments.

@@ -34,6 +34,11 @@ CREATE TABLE assets (
 
 CREATE INDEX assets_by_pack ON assets (pack, path);
 
+-- the index's generation: one row, bumped by every write that changes
+-- assets or their search terms, and started at the build's time in unix ns,
+-- so a page's cursor knows whether the order it came from still holds.
+CREATE TABLE generation (n INTEGER NOT NULL);
+
 -- name search: the file's name, its folders, its pack's name, and the
 -- owner's tags (decisions/0011). the default unicode61 tokenizer splits
 -- words at _ and -.

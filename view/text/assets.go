@@ -61,12 +61,14 @@ func toAssetJSON(a model.Asset, withCRC32 bool) assetJSON {
 	return j
 }
 
-// SearchJSON writes the page as one json document.
+// SearchJSON writes the page as one json document: next, the cursor that
+// --after takes for the page after it, is left out on the last page.
 func SearchJSON(w io.Writer, p model.Page) error {
 	doc := struct {
 		Total int         `json:"total"`
 		Hits  []assetJSON `json:"hits"`
-	}{Total: p.Total, Hits: make([]assetJSON, 0, len(p.Hits))}
+		Next  string      `json:"next,omitempty"`
+	}{Total: p.Total, Hits: make([]assetJSON, 0, len(p.Hits)), Next: p.Next}
 	for _, h := range p.Hits {
 		j := toAssetJSON(h.Asset, false)
 		j.PackName = h.PackName

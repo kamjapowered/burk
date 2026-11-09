@@ -50,20 +50,30 @@ export interface SearchQuery {
   after?: string; // the next of the page before
 }
 
-// search asks /api/search; a non-ok answer throws the server's error.
+// StaleCursor is search's error when the index changed since the page whose
+// next it asked after (a 409): the order moved, so the search starts again
+// from its first page.
+export class StaleCursor extends Error {}
+
+// search asks /api/search; a non-ok answer throws the server's error, a
+// StaleCursor for a 409.
 export async function search(query: SearchQuery): Promise<SearchResult> {
   const params = new URLSearchParams({ q: query.q });
   if (query.kind !== undefined) params.set("kind", query.kind);
   if (query.pack !== undefined) params.set("pack", query.pack);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
+  if (query.after !== undefined) params.set("after", query.after);
   const res = await fetch(`/api/search?${params}`);
+  if (res.status === 409) throw new StaleCursor(await errorOf(res));
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as SearchResult;
 }
 
 // packs asks /api/packs: every pack, by key.
 export async function packs(): Promise<Pack[]> {
-  return [];
+  const res = await fetch("/api/packs");
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as Pack[];
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its
