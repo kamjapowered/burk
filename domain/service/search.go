@@ -60,7 +60,8 @@ func parseKind(name string) (model.Kind, error) {
 }
 
 // Search returns the assets matching q in the pack whose name or key is
-// pack, or in every pack when pack is "".
+// pack and in every zip nested in it, at any depth, or in every pack when
+// pack is "". a zip inside a folder is not nested: its key has no !/.
 func (x *Index) Search(q model.Query, pack string) (model.Page, error) {
 	if pack != "" {
 		p, ok, err := x.findPack(pack)
@@ -114,8 +115,8 @@ func (x *Index) Info(arg string) (Found, error) {
 }
 
 // findPack returns the pack whose key or name is exactly nameOrKey, false
-// when none is. a name several packs share is an error listing their keys. a
-// zip nested in a pack is its own pack, never part of its parent.
+// when none is. a name several packs share is an error listing their keys,
+// even when one of them is nested in another.
 func (x *Index) findPack(nameOrKey string) (model.Pack, bool, error) {
 	packs, err := x.index.Packs()
 	if err != nil {

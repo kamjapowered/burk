@@ -5,7 +5,7 @@ package model
 type Query struct {
 	Terms []Term
 	Kind  Kind   // "" is every kind
-	Pack  string // a pack's key; "" is every pack
+	Pack  string // a pack's key, with the zips nested in it; "" is every pack
 	Limit int
 }
 

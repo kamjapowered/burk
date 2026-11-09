@@ -58,8 +58,11 @@ func searchWhere(q model.Query) (string, []any) {
 		args = append(args, string(q.Kind))
 	}
 	if q.Pack != "" {
-		where = append(where, `a.pack = ?`)
-		args = append(args, q.Pack)
+		// the pack, or a pack nested in it: a key in [key!/, key!0), as '0'
+		// follows '/'. a range of bytes, not LIKE, so no _ or % in the key
+		// is a wildcard, and assets_by_pack can serve it.
+		where = append(where, `(a.pack = ? OR (a.pack >= ? AND a.pack < ?))`)
+		args = append(args, q.Pack, q.Pack+"!/", q.Pack+"!0")
 	}
 	return strings.Join(where, " AND "), args
 }

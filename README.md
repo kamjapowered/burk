@@ -22,7 +22,7 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
 | `burk search <terms>` | refreshes the index, then finds the assets whose file name, folders or pack name hold every word of terms, sorted by fts rank, then path. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix: quote it, as zsh globs a bare `*` (`burk search 'door*'`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
 | `burk search … --type <kind>` | only `image`, `audio`, `font`, `model`, `archive` or `other` |
-| `burk search … --pack <pack>` | only the pack with that key or name, exactly. a nested zip is its own pack, not part of its parent's. a name several packs share is an error listing their keys |
+| `burk search … --pack <pack>` | only the pack with that key or name, exactly, and every zip nested in it at any depth; a nested zip's own key or name narrows to it and its own nested zips. a zip inside a folder is its own pack, not part of the folder's. a name several packs share is an error listing their keys |
 | `burk search … --limit <n>` | at most n hits, 50 by default |
 | `burk search … --json` | `{"total", "hits": [{"id", "kind", "pack", "pack_name", "path", "size", "width", "height", "duration_ms"}]}`, unknowns left out |
 | `burk info <id>` | refreshes, then prints an asset one fact per line: `id`, `kind`, `pack`, `path`, `size`, then `crc32`, `dimensions` or `duration` when known. `--json`: `{"asset": {…}}` |
