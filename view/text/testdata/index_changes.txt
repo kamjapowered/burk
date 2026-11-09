@@ -1,0 +1,6 @@
+indexed 5 packs, 7 assets in 12ms
+new  assets/new.zip
+new  assets/new.zip!/inner.zip
+changed  assets/kenney.zip
+changed  assets/kevin-macleod
+removed  assets/gone.zip

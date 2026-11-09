@@ -22,10 +22,14 @@ func NewIndex(open port.Opener, index port.Index) *Index {
 	return &Index{open: open, index: index}
 }
 
-// Indexed counts what a run wrote.
+// Indexed is what a run did: the packs and assets the index holds after it,
+// and the keys of the packs it added, indexed again and removed, each sorted.
 type Indexed struct {
-	Packs  int
-	Assets int
+	Packs   int
+	Assets  int
+	New     []string
+	Changed []string
+	Removed []string
 }
 
 // Run indexes every pack under roots. a zip inside a zip is a pack of its
