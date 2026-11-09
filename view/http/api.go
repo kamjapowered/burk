@@ -58,3 +58,39 @@ type TagEdit struct {
 	Words  []string `json:"words"`
 	Remove bool     `json:"remove,omitempty"`
 }
+
+// PackInfo is /api/packs/{key}'s answer, and that of a pack's edits: burk
+// info <pack> --json's pack, field by field, and ids: the id of the asset
+// at each file its licence and candidates name, so the page opens it
+// through /raw/<id>. its licence is null until confirmed; the candidates
+// are there only while it is not.
+type PackInfo struct {
+	Key        string            `json:"key"`
+	Name       string            `json:"name"`
+	Kind       string            `json:"kind"`
+	Size       int64             `json:"size"`
+	Assets     int               `json:"assets"`
+	Kinds      map[string]int    `json:"kinds"`
+	Tags       []string          `json:"tags"`
+	Licence    *Licence          `json:"licence"`
+	Candidates *[]string         `json:"candidates,omitempty"`
+	IDs        map[string]string `json:"ids"`
+}
+
+// Licence is a pack's confirmed licence: the file inside the pack, or none
+// true, and the label when there is one. it is also PUT
+// /api/packs/{key}/licence's request: burk licence <pack> --file <file>, or
+// --none, with --label.
+type Licence struct {
+	File  string `json:"file,omitempty"`
+	None  bool   `json:"none,omitempty"`
+	Label string `json:"label,omitempty"`
+}
+
+// PackTagEdit is PUT /api/packs/{key}/tags's request: burk tag <pack>
+// <word>... on the pack with key, --remove when remove. its answer is the
+// PackInfo after the edit.
+type PackTagEdit struct {
+	Words  []string `json:"words"`
+	Remove bool     `json:"remove,omitempty"`
+}

@@ -55,6 +55,15 @@ export function renderChips(selected: string | undefined, pick: (kind: string | 
   );
 }
 
+// renderTagChip is the tag filter's chip: when tag is set, a
+// button.chip.tag-chip carrying data-tag, aria-pressed="true", its text the
+// word; a click on it clears the tag. with no tag, an empty element.
+export function renderTagChip(tag: string | undefined, clear: () => void): HTMLElement {
+  void tag;
+  void clear;
+  return h("span", { class: "tag-filter" });
+}
+
 // renderPackFilter is the pack filter: a select.pack-filter whose first
 // option, value "", is every pack, then an option per pack, its value the
 // key and its text the name, the selected one marked selected. a change

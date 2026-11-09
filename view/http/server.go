@@ -43,6 +43,9 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	mux.HandleFunc("GET /api/assets/{id}", s.asset)
 	mux.HandleFunc("GET /api/packs", s.packs)
 	mux.HandleFunc("PUT /api/tags", s.putTags)
+	mux.HandleFunc("GET /api/packs/{key}", s.pack)
+	mux.HandleFunc("PUT /api/packs/{key}/licence", s.putLicence)
+	mux.HandleFunc("PUT /api/packs/{key}/tags", s.putPackTags)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no api %s %s", r.Method, r.URL.Path))
 	})

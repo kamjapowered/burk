@@ -48,13 +48,19 @@ func main() {
 //	             font, family Blocky), Nested/extra.zip: blip.wav (0.05 s),
 //	             Textures/stone_big.png (512×384), Textures/stone_wide.jpg
 //	             (600×400): larger than a thumbnail
+//	             Sprites/roof.png (16×16), License.txt, Docs/readme.md: its
+//	             licence candidates, in that order
 //	sounds/      rain.wav (1 s): a folder pack
+//	town pack.zip  Licence.md, Docs/credits.txt: its candidates, in that
+//	             order; Tiles/cobble.png, Tiles/roof.png (16×16), and
+//	             Extras (15\x81).zip, its name in cp437 (Extras (15ü).zip):
+//	             Tiles/well.png (16×16), CREDITS.txt
 //	grid.zip     Cells/cell_00000.png … the grid's 10,000: 8,000 png (8×8),
 //	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
 // "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
 // zip's blip.wav; "stone" the two textures; "cell" grid.zip's 10,000,
-// "wav" its 1,500 and 4 more.
+// "wav" its 1,500 and 4 more; "roof" kenney's and the town pack's.
 func write(t testing.TB, dir string) {
 	writeGrid(t, filepath.Join(dir, "grid.zip"))
 	nested := testkit.ZipBytes(t, testkit.File{Path: "blip.wav", Data: testkit.WAV(8000, 1, 16, 400)})
@@ -70,9 +76,22 @@ func write(t testing.TB, dir string) {
 		testkit.File{Path: "Nested/extra.zip", Data: nested},
 		testkit.File{Path: "Textures/stone_big.png", Data: testkit.PNG(t, 512, 384)},
 		testkit.File{Path: "Textures/stone_wide.jpg", Data: testkit.JPEG(t, 600, 400)},
+		testkit.File{Path: "Sprites/roof.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "License.txt", Data: []byte("CC0, kenney.nl")},
+		testkit.File{Path: "Docs/readme.md", Data: []byte("# kenney")},
 	)
 	testkit.WriteFiles(t, filepath.Join(dir, "sounds"),
 		testkit.File{Path: "rain.wav", Data: testkit.WAV(8000, 1, 16, 8000)})
+	extras := testkit.ZipBytes(t,
+		testkit.File{Path: "Tiles/well.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "CREDITS.txt", Data: []byte("tiles by someone")})
+	testkit.WriteZip(t, filepath.Join(dir, "town pack.zip"),
+		testkit.File{Path: "Licence.md", Data: []byte("# licence\n\npersonal and commercial use")},
+		testkit.File{Path: "Docs/credits.txt", Data: []byte("town by someone")},
+		testkit.File{Path: "Tiles/cobble.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Tiles/roof.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Extras (15\x81).zip", Data: extras, NonUTF8: true},
+	)
 }
 
 // the grid's assets, by kind: gridImages png, then gridSounds wav, then

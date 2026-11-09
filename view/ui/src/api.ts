@@ -51,6 +51,39 @@ export interface TagEdit {
   remove?: boolean;
 }
 
+// PackInfo is /api/packs/<key>'s answer, and that of a pack's edits: burk
+// info <pack> --json's pack, and ids: the id of the asset at each file its
+// licence and candidates name, for /raw/<id>. its licence is null until
+// confirmed; the candidates are there only while it is not.
+export interface PackInfo {
+  key: string;
+  name: string;
+  kind: string;
+  size: number;
+  assets: number;
+  kinds: Record<string, number>;
+  tags: string[];
+  licence: Licence | null;
+  candidates?: string[];
+  ids: Record<string, string>;
+}
+
+// Licence is a pack's confirmed licence: the file inside the pack, or none
+// true, and the label when there is one. it is also PUT
+// /api/packs/<key>/licence's request.
+export interface Licence {
+  file?: string;
+  none?: boolean;
+  label?: string;
+}
+
+// PackTagEdit is PUT /api/packs/<key>/tags's request: burk tag <pack>
+// <word>..., --remove when remove. its answer is the PackInfo after it.
+export interface PackTagEdit {
+  words: string[];
+  remove?: boolean;
+}
+
 // KINDS are the index's kinds, in the order burk lists them: the kind chips.
 export const KINDS = ["image", "audio", "font", "model", "archive", "other"] as const;
 
@@ -64,6 +97,7 @@ export interface SearchQuery {
   q: string;
   kind?: string;
   pack?: string;
+  tag?: string; // only assets the owner gave this word
   limit?: number;
   after?: string; // the next of the page before
 }
@@ -112,6 +146,31 @@ export async function putTags(edit: TagEdit): Promise<Asset> {
   });
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as Asset;
+}
+
+// packInfo asks /api/packs/<key>, the key one escaped path segment: the
+// pack's facts, its licence or candidates, and its tags; a non-ok answer
+// throws the server's error.
+export async function packInfo(key: string): Promise<PackInfo> {
+  void key;
+  throw new Error("todo");
+}
+
+// putLicence sends l as PUT /api/packs/<key>/licence, as json, and returns
+// the pack after it; a non-ok answer throws the server's error, which names
+// a file the pack does not hold.
+export async function putLicence(key: string, l: Licence): Promise<PackInfo> {
+  void key;
+  void l;
+  throw new Error("todo");
+}
+
+// putPackTags sends edit as PUT /api/packs/<key>/tags, as json, and
+// returns the pack after it; a non-ok answer throws the server's error.
+export async function putPackTags(key: string, edit: PackTagEdit): Promise<PackInfo> {
+  void key;
+  void edit;
+  throw new Error("todo");
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its
