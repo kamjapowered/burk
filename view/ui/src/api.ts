@@ -216,14 +216,22 @@ export async function putPackTags(key: string, edit: PackTagEdit): Promise<PackI
 // games asks /api/games: the games folder's games; a non-ok answer throws
 // the server's error, which says when config.json names no games folder.
 export async function games(): Promise<Games> {
-  throw new Error("todo");
+  const res = await fetch("/api/games");
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as Games;
 }
 
 // exportPlan sends req as POST /api/export, as json, and returns the plan:
 // as it would run when req.dry_run, as it ran otherwise. a non-ok answer
 // throws the server's error: a refused folder, a conflict, an unknown game.
 export async function exportPlan(req: ExportRequest): Promise<ExportPlan> {
-  throw new Error("todo");
+  const res = await fetch("/api/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
+  return (await res.json()) as ExportPlan;
 }
 
 // packAPI is the api url of the pack with key: its key one path segment,

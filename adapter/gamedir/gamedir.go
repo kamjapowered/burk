@@ -23,7 +23,10 @@ import (
 // Games is the games folder, absolute.
 type Games string
 
-var _ port.Games = Games("")
+var (
+	_ port.Games       = Games("")
+	_ port.GamesFolder = Games("")
+)
 
 // Open returns the game called name, a folder in g, or the folder name
 // itself when it is absolute. its assets folder need not exist yet.
@@ -34,7 +37,7 @@ func (g Games) Open(name string) (port.Game, error) {
 	}
 	info, err := os.Stat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("no game %q: %s does not exist, and burk never creates a game: make the folder first", name, dir)
+		return nil, fmt.Errorf("no game %q: %s: %w, and burk never creates a game: make the folder first", name, dir, fs.ErrNotExist)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("game %s: %w", name, err)
@@ -45,9 +48,30 @@ func (g Games) Open(name string) (port.Game, error) {
 	return Game(filepath.Join(dir, "assets")), nil
 }
 
-// List returns the folders in g by name, sorted, dot folders left out.
+// List returns the folders in g by name, sorted, dot folders left out. a
+// symlink to a folder is one, since Open follows it.
 func (g Games) List() ([]string, error) {
-	return nil, errors.New("todo")
+	entries, err := os.ReadDir(string(g))
+	if err != nil {
+		return nil, fmt.Errorf("list the games in %s: %w: is games in config.json right?", g, err)
+	}
+	var games []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(string(g), e.Name()))
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		games = append(games, e.Name())
+	}
+	return games, nil
+}
+
+// Folder is g, which the export tray's picker shows.
+func (g Games) Folder() string {
+	return string(g)
 }
 
 // Game is a game's assets folder, absolute.
@@ -121,7 +145,7 @@ func sumOf(f *os.File) (model.FileSum, bool, error) {
 // a byte is written.
 func (g Game) Write(file string, r io.Reader, check func(model.FileSum) error) error {
 	if err := model.CheckFile(file); err != nil {
-		return err
+		return refused{err}
 	}
 	dst := g.path(file)
 	resolved, err := g.makeFolder(filepath.Dir(dst))
@@ -131,7 +155,7 @@ func (g Game) Write(file string, r io.Reader, check func(model.FileSum) error) e
 	// a symlink inside assets back to it (sub -> .) passes makeFolder; the
 	// resolved file must pass CheckFile too.
 	if err := model.CheckFile(path.Join(resolved, filepath.Base(dst))); err != nil {
-		return fmt.Errorf("%s resolves to %w", file, err)
+		return refused{fmt.Errorf("%s resolves to %w", file, err)}
 	}
 	return writeAtomic(dst, func(w io.Writer) error {
 		h := crc32.NewIEEE()
@@ -142,6 +166,12 @@ func (g Game) Write(file string, r io.Reader, check func(model.FileSum) error) e
 		return check(model.FileSum{Size: n, CRC32: h.Sum32()})
 	})
 }
+
+// refused is err under port.ErrRefused, its message err's alone.
+type refused struct{ err error }
+
+func (e refused) Error() string   { return e.err.Error() }
+func (e refused) Unwrap() []error { return []error{port.ErrRefused, e.err} }
 
 // makeFolder creates dir, a folder inside the assets folder, checking that
 // what already exists of it, then dir itself, resolves inside the assets
@@ -162,7 +192,7 @@ func (g Game) makeFolder(dir string) (string, error) {
 			return fmt.Errorf("resolve %s: %w", d, err)
 		}
 		if real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
-			return fmt.Errorf("refused: %s resolves to %s, outside the game's assets folder %s", d, real, root)
+			return refused{fmt.Errorf("refused: %s resolves to %s, outside the game's assets folder %s", d, real, root)}
 		}
 		rel, err = filepath.Rel(root, real)
 		return err

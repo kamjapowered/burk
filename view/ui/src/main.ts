@@ -1,16 +1,18 @@
 // main.ts: boots the app and routes it: / is the search (the bar over the
 // grid, the search in the url), /a/<id> an asset (detail.ts), /p/<key> a
-// pack (pack.ts), its grid the search of the pack alone. back from an
+// pack (pack.ts), its grid the search of the pack alone, /export the export
+// tray (tray.ts). x adds the selected tile, or the asset shown, to the
+// tray; the header's count links to it. back from an
 // asset, the grid is the one left, scrolled where it was. everything lives inside
 // boot: bun bundles top-level names as globals, where one such as status
 // would be window.status.
-import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
+import { asset, games, packInfo, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
 import { countText, queryOfURL, renderChips, renderPackFilter, renderTagChip, searchable, urlOfQuery } from "./bar";
 import { renderAssetPage } from "./detail";
 import { h } from "./dom";
 import { createGrid, PAGE, type Viewport } from "./grid";
 import { keyOfPackPath, renderPackPage } from "./pack";
-import { addToSelection, selectedIDs, selectionText } from "./tray";
+import { addToSelection, renderTrayPage, selectedIDs, selectionText, type TrayItem } from "./tray";
 
 function boot(): void {
   const count = h("p", { class: "count" });
@@ -28,7 +30,14 @@ function boot(): void {
   const packFilter = h("div", {});
   const message = h("p", { class: "message" });
   const screen = h("main", {});
-  const selection = h("p", { class: "selection-count" });
+  const selection = h("a", {
+    class: "selection-count",
+    href: "/export",
+    onclick: (e: Event) => {
+      e.preventDefault();
+      follow("/export");
+    },
+  });
   let listed: Pack[] = [];
   const listing = packs();
   // shown counts the screens shown: an answer for an older one is dropped.
@@ -62,6 +71,11 @@ function boot(): void {
 
   function countSelection(ids: string[]): void {
     selection.replaceChildren(ids.length === 0 ? "" : selectionText(ids.length));
+  }
+
+  // select adds id to the export's selection and counts it in the header.
+  function select(id: string): void {
+    countSelection(addToSelection(sessionStorage, id));
   }
 
   function viewOf(): Viewport {
@@ -156,10 +170,29 @@ function boot(): void {
     try {
       const a = await asset(id);
       if (mine !== shown) return;
-      screen.replaceChildren(renderAssetPage(a, { addToExport: (id) => countSelection(addToSelection(sessionStorage, id)) }));
+      screen.replaceChildren(renderAssetPage(a, { addToExport: select }));
     } catch (e) {
       if (mine === shown) say(e);
     }
+  }
+
+  // showTray shows the export tray: each selected asset, as the index
+  // holds it, and the games folder's games.
+  async function showTray(): Promise<void> {
+    const mine = ++shown;
+    message.replaceChildren();
+    words.value = "";
+    renderBar({ q: "" });
+    count.replaceChildren();
+    screen.replaceChildren(message);
+    const ids = selectedIDs(sessionStorage);
+    const items = Promise.all(
+      ids.map((id): Promise<TrayItem> => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))),
+    );
+    const list = games().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+    const [held, picked] = await Promise.all([items, list]);
+    if (mine !== shown) return;
+    screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: countSelection, follow }));
   }
 
   // route shows the screen of the url; fresh runs its search again even
@@ -169,6 +202,7 @@ function boot(): void {
     const pack = keyOfPackPath(location.pathname);
     if (asset !== null) void showAsset(decodeURIComponent(asset[1]));
     else if (pack !== null) void showPack(pack, fresh);
+    else if (location.pathname === "/export") void showTray();
     else showSearch(fresh);
   }
 
@@ -186,17 +220,27 @@ function boot(): void {
 
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-    const onAsset = location.pathname.startsWith("/a/");
-    if (onAsset) {
+    const onAsset = location.pathname.match(/^\/a\/([^/]+)$/);
+    if (onAsset !== null) {
       if (e.key === "Escape") {
         e.preventDefault();
         back();
+      } else if (e.key === "x" && document.querySelector("section.asset") !== null) {
+        e.preventDefault();
+        select(decodeURIComponent(onAsset[1]));
       }
       return;
     }
     if (e.key === "/") {
       e.preventDefault();
       words.focus();
+      return;
+    }
+    if (location.pathname === "/export") return;
+    if (e.key === "x") {
+      const a = grid.selectedAsset;
+      if (a !== null) select(a.id);
+      e.preventDefault();
       return;
     }
     if (grid.key(e.key)) e.preventDefault();

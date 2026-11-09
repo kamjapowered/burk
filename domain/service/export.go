@@ -68,6 +68,13 @@ func target(a model.Asset, to string) string {
 // there when a file identical to the index's crc32 is there, and a conflict when the target is another asset's, in the
 // manifest or earlier in the selection, or holds a different file.
 func Plan(selection []model.Asset, to string, m model.Manifest, disk map[string]model.FileSum) []Step {
+	return PlanFolders(selection, to, nil, m, disk)
+}
+
+// PlanFolders is Plan, each asset of selection whose id folders holds
+// going to that folder instead of to. an asset the manifest holds stays at
+// its file, whatever its folder says, as with to. nil folders is Plan.
+func PlanFolders(selection []model.Asset, to string, folders map[string]string, m model.Manifest, disk map[string]model.FileSum) []Step {
 	byLocator := map[string]model.ManifestFile{} // manifest: locator → entry
 	byFile := map[string]string{}                // manifest: file → locator
 	for _, f := range m.Files {
@@ -83,16 +90,18 @@ func Plan(selection []model.Asset, to string, m model.Manifest, disk map[string]
 			continue
 		}
 		seen[a.Locator] = true
-		steps = append(steps, planOne(a, to, byLocator, byFile, claimed, disk))
+		steps = append(steps, planOne(a, folderOf(a, to, folders), byLocator, byFile, claimed, disk))
 	}
 	return steps
 }
 
-// PlanFolders is Plan, each asset of selection whose id folders holds
-// going to that folder instead of to. an asset the manifest holds stays at
-// its file, whatever its folder says, as with to. nil folders is Plan.
-func PlanFolders(selection []model.Asset, to string, folders map[string]string, m model.Manifest, disk map[string]model.FileSum) []Step {
-	return nil
+// folderOf is the folder a goes to when the manifest does not hold it: its
+// own in folders, or else to.
+func folderOf(a model.Asset, to string, folders map[string]string) string {
+	if f := folders[a.ID]; f != "" {
+		return f
+	}
+	return to
 }
 
 // planOne is Plan's step for a, claiming its file unless it is a conflict.

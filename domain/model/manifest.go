@@ -37,9 +37,10 @@ var reservedFiles = []string{"burk.json", "burk.md", "LICENSE.md"}
 // could leave the game's assets folder or take the place of one of its
 // reserved files: it must be a valid fs path, no "." or ".." in it, and its
 // first element not burk.json, burk.md or LICENSE.md in any case, so none of
-// them is replaced by a file or by a folder.
+// them is replaced by a file or by a folder. a nul byte is refused: no
+// file system takes it.
 func CheckFile(file string) error {
-	if !fs.ValidPath(file) || file == "." {
+	if !fs.ValidPath(file) || file == "." || strings.ContainsRune(file, 0) {
 		return fmt.Errorf("%q is not a path inside the game's assets folder", file)
 	}
 	first, _, _ := strings.Cut(file, "/")

@@ -17,7 +17,7 @@ const tagEditBytes = 64 << 10
 // a pack's tags are the pack page's.
 func (s *server) putTags(w http.ResponseWriter, r *http.Request) {
 	var edit TagEdit
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, tagEditBytes)).Decode(&edit); err != nil {
+	if err := decodeOne(json.NewDecoder(http.MaxBytesReader(w, r.Body, tagEditBytes)), &edit); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("PUT /api/tags: the body is not a json TagEdit: %w", err))
 		return
 	}

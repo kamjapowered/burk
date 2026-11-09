@@ -31,7 +31,7 @@ func (s *server) putLicence(w http.ResponseWriter, r *http.Request) {
 	var l Licence
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, packEditBytes))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&l); err != nil {
+	if err := decodeOne(dec, &l); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("PUT licence of %s: the body is not a json Licence: %w", key, err))
 		return
 	}
@@ -63,7 +63,7 @@ func (s *server) putLicence(w http.ResponseWriter, r *http.Request) {
 func (s *server) putPackTags(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	var edit PackTagEdit
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, packEditBytes)).Decode(&edit); err != nil {
+	if err := decodeOne(json.NewDecoder(http.MaxBytesReader(w, r.Body, packEditBytes)), &edit); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Errorf("PUT tags of %s: the body is not a json PackTagEdit: %w", key, err))
 		return
 	}

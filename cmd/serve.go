@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"burk/adapter/gamedir"
 	"burk/domain/model"
 	"burk/domain/service"
 	httpview "burk/view/http"
@@ -71,7 +72,13 @@ func newServe() *cobra.Command {
 				<-stop
 				l.Close()
 			}()
-			err = httpview.Serve(l, httpview.NewHandler(x.WithCache(newRawCache()).WithThumbs(newThumbs(thumbs)), roots, ui.Files()))
+			x = x.WithCache(newRawCache()).WithThumbs(newThumbs(thumbs))
+			// with no games folder in config.json serve still serves; the
+			// export tray's api says to add one.
+			if games, err := gamesPath(); err == nil {
+				x = x.WithGames(gamedir.Games(games))
+			}
+			err = httpview.Serve(l, httpview.NewHandler(x, roots, ui.Files()))
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}

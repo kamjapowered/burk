@@ -1,10 +1,16 @@
 package port
 
 import (
+	"errors"
 	"io"
 
 	"burk/domain/model"
 )
+
+// ErrRefused is under the error of a Game's Write that refuses its file:
+// one model.CheckFile refuses, or whose folder resolves outside the assets
+// folder. nothing was written.
+var ErrRefused = errors.New("write refused")
 
 // Games is the games folder export writes into.
 type Games interface {
@@ -37,4 +43,11 @@ type Game interface {
 	Write(file string, r io.Reader, check func(model.FileSum) error) error
 	// WriteManifest writes burk.json and regenerates burk.md from it.
 	WriteManifest(m model.Manifest) error
+}
+
+// GamesFolder is a Games that can say where it is: the games folder's
+// absolute path, which the export tray's picker shows. Index.GamesFolder
+// asks for it; a Games that is not one is shown as no path.
+type GamesFolder interface {
+	Folder() string
 }

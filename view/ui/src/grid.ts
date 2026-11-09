@@ -148,6 +148,8 @@ export interface Grid {
   readonly element: HTMLElement;
   // selected is the index of the selected tile; -1 when none is.
   readonly selected: number;
+  // selectedAsset is the selected tile's asset; null when none is.
+  readonly selectedAsset: Asset | null;
   // show starts over with a search's first page: the old tiles, selection
   // and any page still being fetched for them are dropped. next fetches the
   // page after a cursor, or the first page for "": when it throws
@@ -309,6 +311,9 @@ export function createGrid(opts: GridOptions): Grid {
     element,
     get selected() {
       return selected;
+    },
+    get selectedAsset() {
+      return selected >= 0 && selected < hits.length ? hits[selected] : null;
     },
     show(first: SearchResult, next: (after: string, limit: number) => Promise<SearchResult>): void {
       search++;
