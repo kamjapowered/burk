@@ -19,6 +19,8 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk packs` | lists every pack under the roots, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key |
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
+| `burk index` | lists every file of every pack into the index and prints `indexed <n> packs, <n> assets in <time>`. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
+| `burk index --root <path>` | indexes that folder instead of the configured roots |
 
 ## config
 
@@ -31,6 +33,13 @@ with the same folder name are refused. under a root, every zip at any depth is a
 pack, every top-level folder is a pack of its other files, and the loose files at
 the top form a pack named after the root.
 
+## the index
+
+`~/.cache/burk/index.db` (or under `$XDG_CACHE_HOME`): sqlite with fts5, a cache.
+deleting it costs a re-index; a db from another schema version is rebuilt. an
+asset's id is the first 10 lower-case crockford base32 characters of the sha-256
+of its locator (`<pack key>!/<path inside>`).
+
 ## just recipes
 
 | recipe | does |
@@ -40,4 +49,5 @@ the top form a pack named after the root.
 | `just lint` | `gofmt -l` (fails on any file listed) and `go vet` |
 | `just check` | lint, then test: the gate |
 | `just install` | `go install .` |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only; fails over 3 s, under 95 packs or under 118,037 assets |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

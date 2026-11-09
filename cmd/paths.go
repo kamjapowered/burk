@@ -72,3 +72,13 @@ func expandHome(path, home string) string {
 	}
 	return path
 }
+
+// indexFile is where burk keeps its index: ~/.cache/burk, or under
+// $XDG_CACHE_HOME when it is set.
+func indexFile() (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("find the cache folder: %w", err)
+	}
+	return filepath.Join(dir, "burk", "index.db"), nil
+}

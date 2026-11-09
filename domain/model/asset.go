@@ -1,5 +1,10 @@
 package model
 
+import (
+	"crypto/sha256"
+	"encoding/base32"
+)
+
 // Asset is a file in a pack, one row of the index.
 type Asset struct {
 	ID       string // AssetID(Locator)
@@ -12,8 +17,20 @@ type Asset struct {
 	HasCRC32 bool   // false while a loose file's crc32 is unknown
 }
 
-// AssetID returns the id of the asset at locator: the first 10 base32
-// characters of the locator's sha-256 (decisions/0003).
+// idEncoding is crockford's base32: digits and letters minus i, l, o and u,
+// so an id read aloud or retyped cannot mix up 0 and o, or 1 and l.
+var idEncoding = base32.NewEncoding("0123456789abcdefghjkmnpqrstvwxyz").WithPadding(base32.NoPadding)
+
+// AssetID returns the id of the asset at locator: the first 10 lower-case
+// crockford base32 characters of the locator's sha-256 (decisions/0003).
 func AssetID(locator string) string {
-	return ""
+	sum := sha256.Sum256([]byte(locator))
+	return idEncoding.EncodeToString(sum[:7])[:10]
+}
+
+// NewAsset returns the asset at path inside pack, its locator and id derived
+// from the pack's key and its kind from its extension.
+func NewAsset(pack, path string, size int64) Asset {
+	loc := pack + "!/" + path
+	return Asset{ID: AssetID(loc), Locator: loc, Pack: pack, Path: path, Kind: KindOf(path), Size: size}
 }

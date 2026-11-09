@@ -31,10 +31,10 @@ func Find(root model.Root, fsys fs.FS) ([]model.Pack, error) {
 		if err != nil {
 			return err
 		}
-		if isZip(p) {
+		if IsZip(p) {
 			zips = append(zips, model.Pack{
 				Key:  root.Name + "/" + p,
-				Name: strings.TrimSuffix(path.Base(p), path.Ext(p)),
+				Name: ZipName(p),
 				Kind: model.PackZip,
 				Path: p,
 				Size: info.Size(),
@@ -66,7 +66,12 @@ func Find(root model.Root, fsys fs.FS) ([]model.Pack, error) {
 	return packs, nil
 }
 
-// isZip says whether the file at p is a zip, whatever the case of .zip.
-func isZip(p string) bool {
+// IsZip says whether the file at p is a zip, whatever the case of .zip.
+func IsZip(p string) bool {
 	return strings.EqualFold(path.Ext(p), ".zip")
+}
+
+// ZipName is the name of the zip pack at p: its basename without .zip.
+func ZipName(p string) string {
+	return strings.TrimSuffix(path.Base(p), path.Ext(p))
 }
