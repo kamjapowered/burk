@@ -5,17 +5,34 @@ package testkit
 import (
 	"archive/zip"
 	"bytes"
+	"hash/crc32"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // File is one file of a synthetic pack: a slash-separated path and its bytes.
-// a zip entry is deflated unless Stored is set.
+// a zip entry is deflated unless Stored is set. a Corrupt entry's table of
+// contents describes Data, but its compressed bytes are garbage: it can be
+// listed, never read. a path ending in / is a folder entry, with no data.
 type File struct {
-	Path   string
-	Data   []byte
-	Stored bool
+	Path    string
+	Data    []byte
+	Stored  bool
+	Corrupt bool
+}
+
+// Placeholder returns a file at path holding only the magic bytes of its
+// format (.rar, .7z, .unitypackage): enough to look like one, nothing inside.
+func Placeholder(p string) File {
+	magic := map[string]string{
+		".rar":          "Rar!\x1a\x07\x01\x00",
+		".7z":           "7z\xbc\xaf\x27\x1c",
+		".unitypackage": "\x1f\x8b\x08\x00",
+	}
+	return File{Path: p, Data: []byte(magic[strings.ToLower(path.Ext(p))] + "placeholder")}
 }
 
 // ZipBytes returns a zip holding files, in order, with no directory entries.
@@ -24,6 +41,10 @@ func ZipBytes(t testing.TB, files ...File) []byte {
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
 	for _, f := range files {
+		if f.Corrupt {
+			writeCorrupt(t, w, f)
+			continue
+		}
 		method := zip.Deflate
 		if f.Stored {
 			method = zip.Store
@@ -40,6 +61,26 @@ func ZipBytes(t testing.TB, files ...File) []byte {
 		t.Fatalf("testkit: close zip: %v", err)
 	}
 	return buf.Bytes()
+}
+
+// writeCorrupt writes f as a deflated entry whose header holds f.Data's size
+// and crc32 but whose compressed bytes are not deflate.
+func writeCorrupt(t testing.TB, w *zip.Writer, f File) {
+	t.Helper()
+	garbage := bytes.Repeat([]byte{0xff}, 16)
+	e, err := w.CreateRaw(&zip.FileHeader{
+		Name:               f.Path,
+		Method:             zip.Deflate,
+		CRC32:              crc32.ChecksumIEEE(f.Data),
+		CompressedSize64:   uint64(len(garbage)),
+		UncompressedSize64: uint64(len(f.Data)),
+	})
+	if err != nil {
+		t.Fatalf("testkit: zip entry %s: %v", f.Path, err)
+	}
+	if _, err := e.Write(garbage); err != nil {
+		t.Fatalf("testkit: zip entry %s: %v", f.Path, err)
+	}
 }
 
 // WriteZip writes a zip holding files at path, creating its folders, and
