@@ -50,7 +50,7 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 			f.Close()
 			return nil, fmt.Errorf("open zip %s: %w", name, err)
 		}
-		return zipFS{Reader: r, file: f}, nil
+		return newZipFS(r, f), nil
 	}
 	data, err := io.ReadAll(f)
 	if cerr := f.Close(); err == nil {
@@ -63,27 +63,35 @@ func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open zip %s: %w", name, err)
 	}
-	return zipFS{Reader: r}, nil
+	return newZipFS(r, nil), nil
 }
 
-// Open opens the file called name. name is looked up as the table of
-// contents spells it when the fs.FS lookup fails: a name that is not utf-8
-// (an old zip's cp437) is not a valid fs.FS path, but it is still a file.
+// Open opens the file called name. a decoded cp437 name is opened through
+// its raw entry. otherwise name is looked up as the table of contents spells
+// it when the fs.FS lookup fails: a raw name that is not utf-8 is not a valid
+// fs.FS path, but it is still a file.
 func (z zipFS) Open(name string) (fs.File, error) {
+	if zf, ok := z.decoded[name]; ok {
+		return openEntry(zf)
+	}
 	f, err := z.Reader.Open(name)
 	if err == nil {
 		return f, nil
 	}
 	for _, zf := range z.File {
 		if zf.Name == name {
-			rc, err := zf.Open()
-			if err != nil {
-				return nil, err
-			}
-			return entryFile{ReadCloser: rc, f: zf}, nil
+			return openEntry(zf)
 		}
 	}
 	return nil, err
+}
+
+func openEntry(zf *zip.File) (fs.File, error) {
+	rc, err := zf.Open()
+	if err != nil {
+		return nil, err
+	}
+	return entryFile{ReadCloser: rc, f: zf}, nil
 }
 
 // entryFile is a zip entry opened by its table of contents name.
@@ -106,10 +114,38 @@ func newReader(r io.ReaderAt, size int64) (*zip.Reader, error) {
 }
 
 // zipFS is an opened zip. file is the zip's file on disk, nil for a zip read
-// into memory.
+// into memory. decoded maps the cp437 names it lists to their raw entries.
 type zipFS struct {
 	*zip.Reader
-	file fs.File
+	file    fs.File
+	decoded map[string]*zip.File
+}
+
+// utf8Flag is the zip general purpose bit saying a name is utf-8.
+const utf8Flag = 0x800
+
+func newZipFS(r *zip.Reader, file fs.File) zipFS {
+	z := zipFS{Reader: r, file: file}
+	for _, f := range r.File {
+		name := entryName(f)
+		if name == f.Name {
+			continue
+		}
+		if z.decoded == nil {
+			z.decoded = map[string]*zip.File{}
+		}
+		z.decoded[name] = f
+	}
+	return z
+}
+
+// entryName is the name f is listed by: its raw name, decoded from cp437
+// when the utf-8 flag is clear and the name is not utf-8.
+func entryName(f *zip.File) string {
+	if f.Flags&utf8Flag != 0 {
+		return f.Name
+	}
+	return decodeCP437(f.Name)
 }
 
 // Entries lists the zip's files from its table of contents: folders, named
@@ -120,7 +156,7 @@ func (z zipFS) Entries() ([]port.Entry, error) {
 		if strings.HasSuffix(f.Name, "/") {
 			continue
 		}
-		out = append(out, port.Entry{Path: f.Name, Size: int64(f.UncompressedSize64), CRC32: f.CRC32})
+		out = append(out, port.Entry{Path: entryName(f), Size: int64(f.UncompressedSize64), CRC32: f.CRC32})
 	}
 	return out, nil
 }
