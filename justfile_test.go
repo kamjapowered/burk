@@ -32,6 +32,19 @@ func TestJustfile(t *testing.T) {
 			}
 		}
 	})
+	// the real collection's searches: at least the spike's counts, each
+	// within 5 ms (product/brief.md, spikes).
+	t.Run("real_runs_the_spike_searches_footstep_door_and_tree", func(t *testing.T) {
+		out, err := just(t, ".", "--show", "real")
+		if err != nil {
+			t.Fatalf("just --show real: %v\n%s", err, out)
+		}
+		for _, want := range []string{"search", "footstep*", "door*", "tree", "167", "1281", "1855"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("just real does not mention %q: it must search footstep*, door* and tree and want at least the spike's 167, 1281 and 1855 hits", want)
+			}
+		}
+	})
 	t.Run("exports_GOWORK_off", func(t *testing.T) {
 		out, err := just(t, ".", "--evaluate", "GOWORK")
 		if err != nil || strings.TrimSpace(out) != "off" {

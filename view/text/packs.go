@@ -4,6 +4,7 @@ package text
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
@@ -39,4 +40,15 @@ func PacksJSON(w io.Writer, packs []model.Pack) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
+}
+
+// PackInfo writes one line per fact of a pack: key, name, kind, size, and its
+// assets with their count by kind.
+func PackInfo(w io.Writer, p model.PackInfo) error {
+	return errors.New("todo")
+}
+
+// PackInfoJSON writes the pack as one json document.
+func PackInfoJSON(w io.Writer, p model.PackInfo) error {
+	return errors.New("todo")
 }

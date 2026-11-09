@@ -1,0 +1,12 @@
+{
+  "asset": {
+    "id": "k7q2m4xw9d",
+    "kind": "image",
+    "pack": "assets/kenney-game-assets-all-in-1-3-7-0.zip",
+    "path": "2D assets/Tiles/door_open.png",
+    "size": 1234,
+    "crc32": "0a1b2c3d",
+    "width": 64,
+    "height": 64
+  }
+}

@@ -48,3 +48,11 @@ type Pack struct {
 	Path string // slash-separated, inside the root; "" for the loose pack
 	Size int64  // bytes: the zip, or the files a folder or the loose pack holds
 }
+
+// PackInfo is what the index knows of a pack: the pack, its assets, and how
+// many of them are of each kind.
+type PackInfo struct {
+	Pack
+	Assets int
+	Kinds  map[Kind]int
+}
