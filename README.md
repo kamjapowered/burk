@@ -16,7 +16,7 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk` | prints help |
 | `burk --version`, `-v` | prints `burk <version>`: the version go stamped from git, or `dev` under `go run` |
 | `burk --help`, `-h` | prints help |
-| `burk packs` | refreshes the index, then lists every pack under the roots, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key. when the refresh read or removed anything it says so on stderr, as `burk index` would |
+| `burk packs` | refreshes the index, then lists every pack it holds, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key across the roots. a zip nested in a zip is a `zip` pack keyed `<zip>!/<path>.zip`. when the refresh read or removed anything it says so on stderr, as `burk index` would |
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |

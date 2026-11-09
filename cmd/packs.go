@@ -6,10 +6,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"burk/domain/model"
+	"burk/domain/service"
 	"burk/view/text"
 )
 
-// newPacks builds burk packs: every pack under the roots, after a refresh.
+// newPacks builds burk packs: every pack the index holds after a refresh,
+// nested zips included.
 func newPacks() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "packs",
@@ -28,7 +30,15 @@ func newPacks() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		done, err := refreshIndex(roots, false)
+		var done service.Indexed
+		var packs []model.Pack
+		err = withIndex(func(x *service.Index) error {
+			if done, err = x.Run(roots, false); err != nil {
+				return err
+			}
+			packs, err = x.Packs()
+			return err
+		})
 		if err != nil {
 			return err
 		}
@@ -36,10 +46,6 @@ func newPacks() *cobra.Command {
 			if err := text.Index(c.ErrOrStderr(), done, time.Since(start)); err != nil {
 				return err
 			}
-		}
-		packs, err := findPacks(roots)
-		if err != nil {
-			return err
 		}
 		if *asJSON {
 			return text.PacksJSON(c.OutOrStdout(), packs)

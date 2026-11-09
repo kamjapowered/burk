@@ -10,15 +10,25 @@ import (
 
 // refreshIndex opens the index and brings it in step with the packs under
 // roots (decisions/0004), emptying it first when full.
-func refreshIndex(roots []model.Root, full bool) (_ service.Indexed, err error) {
+func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err error) {
+	err = withIndex(func(x *service.Index) error {
+		done, err = x.Run(roots, full)
+		return err
+	})
+	return done, err
+}
+
+// withIndex opens the index, calls fn with the index use case over it, and
+// closes it.
+func withIndex(fn func(*service.Index) error) (err error) {
 	st, err := openIndex()
 	if err != nil {
-		return service.Indexed{}, err
+		return err
 	}
 	defer func() {
 		if cerr := st.Close(); cerr != nil {
 			err = errors.Join(err, fmt.Errorf("close the index: %w", cerr))
 		}
 	}()
-	return newIndexService(st).Run(roots, full)
+	return fn(newIndexService(st))
 }

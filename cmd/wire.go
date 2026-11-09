@@ -8,14 +8,8 @@ import (
 	"burk/adapter/packfs"
 	"burk/adapter/probe"
 	"burk/adapter/store"
-	"burk/domain/model"
 	"burk/domain/service"
 )
-
-// findPacks returns the packs under roots, opened with packfs.
-func findPacks(roots []model.Root) ([]model.Pack, error) {
-	return service.FindPacks(packfs.Opener{}, roots)
-}
 
 // openIndex opens the index in the cache folder, creating the folder.
 func openIndex() (*store.Store, error) {

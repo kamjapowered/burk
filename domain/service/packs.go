@@ -7,20 +7,13 @@ import (
 	"fmt"
 
 	"burk/domain/model"
-	"burk/domain/pack"
 	"burk/domain/port"
 )
 
-// FindPacks returns the packs under roots, root by root, each root's sorted
-// by key. zips inside zips are not opened: they are the index's to find.
-func FindPacks(open port.Opener, roots []model.Root) ([]model.Pack, error) {
-	var packs []model.Pack
-	err := eachRoot(open, roots, func(r model.Root, fsys port.FS) error {
-		found, err := pack.Find(r, fsys)
-		packs = append(packs, found...)
-		return err
-	})
-	return packs, err
+// Packs returns every pack the index holds, nested zips included, sorted by
+// key across the roots.
+func (x *Index) Packs() ([]model.Pack, error) {
+	return x.index.Packs()
 }
 
 // eachRoot opens each root and calls fn with it. a root must be a folder: a

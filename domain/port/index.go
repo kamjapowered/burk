@@ -19,6 +19,8 @@ type Index interface {
 	// Stamps returns every pack's key and stamp, and the files of the folders
 	// and loose packs.
 	Stamps() (Stored, error)
+	// Packs returns every pack the index holds, sorted by key.
+	Packs() ([]model.Pack, error)
 	// Counts returns how many packs and assets the index holds.
 	Counts() (packs, assets int, err error)
 	// Clear empties the index.
