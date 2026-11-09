@@ -1,0 +1,74 @@
+// Package testkit builds synthetic packs for tests: zips and folders written
+// by code, never a file from a real pack. Only tests import it.
+package testkit
+
+import (
+	"archive/zip"
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// File is one file of a synthetic pack: a slash-separated path and its bytes.
+// a zip entry is deflated unless Stored is set.
+type File struct {
+	Path   string
+	Data   []byte
+	Stored bool
+}
+
+// ZipBytes returns a zip holding files, in order, with no directory entries.
+func ZipBytes(t testing.TB, files ...File) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, f := range files {
+		method := zip.Deflate
+		if f.Stored {
+			method = zip.Store
+		}
+		e, err := w.CreateHeader(&zip.FileHeader{Name: f.Path, Method: method})
+		if err != nil {
+			t.Fatalf("testkit: zip entry %s: %v", f.Path, err)
+		}
+		if _, err := e.Write(f.Data); err != nil {
+			t.Fatalf("testkit: zip entry %s: %v", f.Path, err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("testkit: close zip: %v", err)
+	}
+	return buf.Bytes()
+}
+
+// WriteZip writes a zip holding files at path, creating its folders, and
+// returns its size in bytes.
+func WriteZip(t testing.TB, path string, files ...File) int64 {
+	t.Helper()
+	data := ZipBytes(t, files...)
+	write(t, path, data)
+	return int64(len(data))
+}
+
+// WriteFiles writes files under dir, creating their folders, and returns the
+// sum of their sizes.
+func WriteFiles(t testing.TB, dir string, files ...File) int64 {
+	t.Helper()
+	var size int64
+	for _, f := range files {
+		write(t, filepath.Join(dir, filepath.FromSlash(f.Path)), f.Data)
+		size += int64(len(f.Data))
+	}
+	return size
+}
+
+func write(t testing.TB, path string, data []byte) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("testkit: %v", err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("testkit: %v", err)
+	}
+}

@@ -1,0 +1,28 @@
+{
+  "packs": [
+    {
+      "key": "assets",
+      "name": "assets",
+      "kind": "loose",
+      "size": 31
+    },
+    {
+      "key": "assets/kenney-game-assets-all-in-1-3-7-0.zip",
+      "name": "kenney-game-assets-all-in-1-3-7-0",
+      "kind": "zip",
+      "size": 541203456
+    },
+    {
+      "key": "assets/kevin-macleod",
+      "name": "kevin-macleod",
+      "kind": "folder",
+      "size": 8812
+    },
+    {
+      "key": "assets/kevin-macleod/2D assets/Foo Bar.zip",
+      "name": "Foo Bar",
+      "kind": "zip",
+      "size": 1024
+    }
+  ]
+}

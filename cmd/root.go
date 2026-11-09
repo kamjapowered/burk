@@ -34,6 +34,7 @@ func newRoot(version string) *cobra.Command {
 		SilenceUsage:  true,
 	}
 	root.SetVersionTemplate("burk {{.Version}}\n")
+	root.AddCommand(newPacks())
 	root.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
 		return fmt.Errorf("%w: run %s --help", err, c.CommandPath())
 	})
