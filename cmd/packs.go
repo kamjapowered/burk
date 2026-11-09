@@ -17,12 +17,16 @@ func newPacks() *cobra.Command {
 		Args:  cobra.NoArgs,
 	}
 	asJSON := c.Flags().Bool("json", false, "print one json document")
-	c.Flags().Bool("unlicensed", false, "list only the packs whose licence is not confirmed")
+	unlicensed := c.Flags().Bool("unlicensed", false, "list only the packs whose licence is not confirmed")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		var packs []model.Pack
 		err := refreshThen(c, *root, func(x *service.Index) (err error) {
-			packs, err = x.Packs()
+			if *unlicensed {
+				packs, err = x.Unlicensed()
+			} else {
+				packs, err = x.Packs()
+			}
 			return err
 		})
 		if err != nil {

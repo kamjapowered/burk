@@ -53,6 +53,28 @@ func (s *Store) Assets(pack string) ([]model.Asset, error) {
 	return out, nil
 }
 
+// Paths returns the paths of the assets of the pack whose key is pack,
+// sorted.
+func (s *Store) Paths(pack string) ([]string, error) {
+	rows, err := s.db.Query(`SELECT path FROM assets WHERE pack = ? ORDER BY path`, pack)
+	if err != nil {
+		return nil, fmt.Errorf("list paths of %s: %w", pack, err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, fmt.Errorf("list paths of %s: %w", pack, err)
+		}
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list paths of %s: %w", pack, err)
+	}
+	return out, nil
+}
+
 // Stamps returns every pack's key and stamp, and the files of the folders
 // and loose packs.
 func (s *Store) Stamps() (port.Stored, error) {

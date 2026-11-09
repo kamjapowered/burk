@@ -26,6 +26,9 @@ type Index interface {
 	Search(q model.Query) (model.Page, error)
 	// Asset returns the asset with id; false when the index holds none.
 	Asset(id string) (model.Asset, bool, error)
+	// Paths returns the paths of the files the pack with key holds, sorted.
+	// a zip nested in it holds its own.
+	Paths(key string) ([]string, error)
 	// KindCounts returns how many assets of each kind the pack with key
 	// holds. a kind it holds none of is absent.
 	KindCounts(key string) (map[model.Kind]int, error)

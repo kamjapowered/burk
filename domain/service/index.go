@@ -21,6 +21,9 @@ type Index struct {
 	open  port.Opener
 	index port.Index
 	probe port.Prober // nil reads no metadata
+	// licences holds the owner's confirmations: Info, Confirm and
+	// Unlicensed read it, so they need WithLicences.
+	licences port.Licences
 }
 
 // NewIndex returns the index use case over open and index. it reads no
@@ -33,6 +36,13 @@ func NewIndex(open port.Opener, index port.Index) *Index {
 // packs it reads, with probe.
 func (x *Index) WithProber(probe port.Prober) *Index {
 	x.probe = probe
+	return x
+}
+
+// WithLicences makes x read and write the owner's licence confirmations in
+// licences.
+func (x *Index) WithLicences(licences port.Licences) *Index {
+	x.licences = licences
 	return x
 }
 

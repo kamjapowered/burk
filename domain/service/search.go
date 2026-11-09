@@ -82,7 +82,8 @@ type Found struct {
 }
 
 // Info returns the asset whose id is arg, or else the pack whose key or name
-// is arg, with its assets counted by kind.
+// is arg, with its assets counted by kind and its licence: the confirmed
+// one, or else the candidates.
 func (x *Index) Info(arg string) (Found, error) {
 	a, ok, err := x.index.Asset(arg)
 	if err != nil {
@@ -105,6 +106,9 @@ func (x *Index) Info(arg string) (Found, error) {
 	info := model.PackInfo{Pack: p, Kinds: kinds}
 	for _, n := range kinds {
 		info.Assets += n
+	}
+	if err := x.addLicence(&info); err != nil {
+		return Found{}, err
 	}
 	return Found{Pack: &info}, nil
 }

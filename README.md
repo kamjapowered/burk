@@ -18,6 +18,7 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk --help`, `-h` | prints help |
 | `burk packs` | refreshes the index, then lists every pack it holds, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, sorted by key across the roots. a zip nested in a zip is a `zip` pack keyed `<zip>!/<path>.zip`. when the refresh read or removed anything it says so on stderr, as `burk index` would |
 | `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size"}]}` |
+| `burk packs --unlicensed` | only the packs whose licence is not confirmed in `licences.json`; with `--json` too |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
 | `burk search <terms>` | refreshes the index, then finds the assets whose file name, folders or pack name hold every word of terms, sorted by fts rank, then path. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix (`door*`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
 | `burk search … --type <kind>` | only `image`, `audio`, `font`, `model`, `archive` or `other` |
@@ -25,8 +26,10 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk search … --limit <n>` | at most n hits, 50 by default |
 | `burk search … --json` | `{"total", "hits": [{"id", "kind", "pack", "pack_name", "path", "size", "width", "height", "duration_ms"}]}`, unknowns left out |
 | `burk info <id>` | refreshes, then prints an asset one fact per line: `id`, `kind`, `pack`, `path`, `size`, then `crc32`, `dimensions` or `duration` when known. `--json`: `{"asset": {…}}` |
-| `burk info <pack>` | a pack by key or name: `key`, `name`, `kind`, `size`, `assets  <n>: image <n>, audio <n>, …`. `--json`: `{"pack": {"key", "name", "kind", "size", "assets", "kinds"}}` |
-| `burk search`, `burk info` `--root <path>` | as for `burk packs` |
+| `burk info <pack>` | a pack by key or name: `key`, `name`, `kind`, `size`, `assets  <n>: image <n>, audio <n>, …`, then its licence: `licence  <file>` or `licence  none`, and `label  <label>` when it has one; or, unconfirmed, `licence  not confirmed` and one `candidate  <path>` per file that may be it, best first. `--json`: `{"pack": {"key", "name", "kind", "size", "assets", "kinds", "licence", "candidates"}}`, `licence` `{"file", "label"}` or `{"none": true, "label"}` or null; `candidates` only while it is null |
+| `burk licence <pack> --file <path> [--label <label>]` | refreshes, then confirms that file of the pack, any file, as its licence in `licences.json`, replacing what was confirmed before; prints `key`, `licence` and `label` lines. a path the pack does not hold is an error |
+| `burk licence <pack> --none [--label <label>]` | confirms the pack has no licence file; the label says what it is (`itch.io personal + commercial`) |
+| `burk search`, `burk info`, `burk licence` `--root <path>` | as for `burk packs` |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
 | `burk index --full` | empties the index first and reads every pack again |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
@@ -45,6 +48,20 @@ changed, as `packs` does.
 with the same folder name are refused. under a root, every zip at any depth is a
 pack, every top-level folder is a pack of its other files, and the loose files at
 the top form a pack named after the root.
+
+## licences
+
+`~/.config/burk/licences.json` (or under `$XDG_CONFIG_HOME`), written by
+`burk licence`, keyed by pack key: `{"<key>": {"file": "License.txt", "label": "CC0"}}`
+or `{"<key>": {"none": true}}`. it is not in the cache, so it survives a deleted
+index. a candidate is a file whose name, not its folders, holds `licence`,
+`license`, `copying`, `terms`, `credits` or `readme`, in any case, ending in
+`.txt`, `.md`, `.pdf`, `.html`, `.htm` or nothing (`LICENSE`); shallowest first,
+then in that order of words, then of extensions, then by path. ranked from the
+index, no zip is opened. `burk licence` holds an exclusive lock on
+`licences.json.lock` beside it while it reads and rewrites the file, so runs at
+once all land. a hand edit with an unknown field (`"lable"`) is an error naming
+the file and the key: fix or delete it.
 
 ## the index
 

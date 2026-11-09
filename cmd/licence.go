@@ -4,6 +4,10 @@ import (
 	"errors"
 
 	"github.com/spf13/cobra"
+
+	"burk/domain/model"
+	"burk/domain/service"
+	"burk/view/text"
 )
 
 // newLicence builds burk licence: the owner confirms a pack's licence file,
@@ -14,12 +18,27 @@ func newLicence() *cobra.Command {
 		Short: "confirm a pack's licence",
 		Args:  cobra.ExactArgs(1),
 	}
-	c.Flags().String("file", "", "the file inside the pack that holds its licence")
-	c.Flags().Bool("none", false, "the pack has no licence file")
-	c.Flags().String("label", "", "a label for the licence: CC0, itch.io personal + commercial")
-	c.Flags().String("root", "", "scan this folder instead of the configured roots")
+	file := c.Flags().String("file", "", "the file inside the pack that holds its licence")
+	none := c.Flags().Bool("none", false, "the pack has no licence file")
+	label := c.Flags().String("label", "", "a label for the licence: CC0, itch.io personal + commercial")
+	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		return errors.New("todo")
+		switch {
+		case *file != "" && *none:
+			return errors.New("--file and --none together: give one")
+		case *file == "" && !*none:
+			return errors.New("give --file <path> or --none: run burk info " + args[0] + " to see its candidates")
+		}
+		l := model.Licence{File: *file, Label: *label}
+		var p model.Pack
+		err := refreshThen(c, *root, func(x *service.Index) (err error) {
+			p, err = x.Confirm(args[0], l)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		return text.Licence(c.OutOrStdout(), p.Key, l)
 	}
 	return c
 }

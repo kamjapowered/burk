@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"burk/adapter/conf"
 	"burk/adapter/packfs"
 	"burk/adapter/probe"
 	"burk/adapter/store"
@@ -27,4 +28,14 @@ func openIndex() (*store.Store, error) {
 // probing metadata.
 func newIndexService(st *store.Store) *service.Index {
 	return service.NewIndex(packfs.Opener{}, st).WithProber(probe.Prober{})
+}
+
+// newLicences returns the owner's licence confirmations: licences.json in
+// the config folder.
+func newLicences() (conf.LicenceFile, error) {
+	path, err := licencesJSONPath()
+	if err != nil {
+		return "", err
+	}
+	return conf.LicenceFile(path), nil
 }

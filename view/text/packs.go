@@ -40,8 +40,9 @@ func PacksJSON(w io.Writer, packs []model.Pack) error {
 	return writeJSON(w, doc)
 }
 
-// PackInfo writes one line per fact of a pack: key, name, kind, size, and its
-// assets with their count by kind.
+// PackInfo writes one line per fact of a pack: key, name, kind, size, its
+// assets with their count by kind, and its licence: the confirmed one, or
+// else the candidates.
 func PackInfo(w io.Writer, p model.PackInfo) error {
 	assets := strconv.Itoa(p.Assets)
 	var kinds []string
@@ -53,22 +54,30 @@ func PackInfo(w io.Writer, p model.PackInfo) error {
 	if len(kinds) > 0 {
 		assets += ": " + strings.Join(kinds, ", ")
 	}
-	return writeFacts(w, [][2]string{
+	facts := [][2]string{
 		{"key", p.Key}, {"name", p.Name}, {"kind", string(p.Kind)},
 		{"size", strconv.FormatInt(p.Size, 10)}, {"assets", assets},
-	})
+	}
+	return writeFacts(w, append(facts, licenceFacts(p.Licence, p.Candidates)...))
 }
 
-// PackInfoJSON writes the pack as one json document.
+// PackInfoJSON writes the pack as one json document. its licence is null
+// until confirmed; the candidates are there only while it is not.
 func PackInfoJSON(w io.Writer, p model.PackInfo) error {
 	type packInfoJSON struct {
 		packJSON
-		Assets int            `json:"assets"`
-		Kinds  map[string]int `json:"kinds"`
+		Assets     int            `json:"assets"`
+		Kinds      map[string]int `json:"kinds"`
+		Licence    *licenceJSON   `json:"licence"`
+		Candidates *[]string      `json:"candidates,omitempty"`
 	}
 	j := packInfoJSON{
 		packJSON: packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size},
-		Assets:   p.Assets, Kinds: map[string]int{},
+		Assets:   p.Assets, Kinds: map[string]int{}, Licence: toLicenceJSON(p.Licence),
+	}
+	if p.Licence == nil {
+		candidates := append([]string{}, p.Candidates...)
+		j.Candidates = &candidates
 	}
 	for k, n := range p.Kinds {
 		j.Kinds[string(k)] = n
