@@ -329,10 +329,14 @@ describe("renderTile", () => {
     expect(name(fake(renderTile(glb, 0)))).toBe("tree.glb");
   });
 
-  test("an image shows itself, from /raw", () => {
-    const imgs = elements(fake(renderTile(door, 0))).filter((e) => e.tagName === "img");
-    expect(imgs).toHaveLength(1);
-    expect(imgs[0].getAttribute("src")).toBe(`/raw/${door.id}`);
+  test("an image shows its thumbnail, from /thumb, never /raw", () => {
+    const vector: Asset = { ...door, id: "v1v2v3v4v5", path: "Vector/door.svg", width: 4096, height: 4096 };
+    const sky: Asset = { ...door, id: "s1s2s3s4s5", path: "Textures/sky.png", width: 2048, height: 1024 };
+    for (const a of [door, vector, sky]) {
+      const imgs = elements(fake(renderTile(a, 0))).filter((e) => e.tagName === "img");
+      expect(imgs).toHaveLength(1);
+      expect(imgs[0].getAttribute("src")).toBe(`/thumb/${a.id}`);
+    }
   });
 
   test("an audio shows its duration and no image", () => {

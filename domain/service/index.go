@@ -30,6 +30,8 @@ type Index struct {
 	tags port.Tags
 	// cache keeps the entries Raw read, decompressed; nil reads each time.
 	cache port.Cache
+	// thumbs makes and keeps the thumbnails Thumb serves; set by WithThumbs.
+	thumbs port.Thumbs
 }
 
 // NewIndex returns the index use case over open and index. it reads no

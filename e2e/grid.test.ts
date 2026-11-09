@@ -2,7 +2,7 @@
 // (gen's grid.zip: 10,000 "cell" assets), driven by grid_drive.ts. run by
 // just e2e, which sets BURK_CHROME.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Chipped, Keyed, Packed, Report, Scrolled } from "./grid_drive";
+import type { Chipped, Face, Keyed, Packed, Report, Scrolled, Thumbed } from "./grid_drive";
 import { drive, serve, type Served } from "./harness";
 
 let served: Served | null = null;
@@ -71,4 +71,26 @@ test("the keyboard: a click selects, arrows move, / focuses search, enter opens,
   expect(r.backPath).toBe("/");
   expect(new URLSearchParams(r.backSearch).get("q")).toBe("cell");
   expect(r.backTiles > 0).toBe(true);
+}, 30_000);
+
+test("the grid's image tiles load from /thumb: large images scaled to 256, small ones as they are", () => {
+  const r = scenario<Thumbed>("thumbs");
+  const size = (faces: Face[], name: string) => {
+    const f = faces.find((x) => x.name === name);
+    return f === undefined ? "missing" : `${f.width}x${f.height}`;
+  };
+  for (const faces of [r.stone, r.door, r.cell]) {
+    expect(faces.length > 0).toBe(true);
+    for (const f of faces) {
+      expect(f.src.startsWith("/thumb/")).toBe(true);
+      expect(f.loaded).toBe(true);
+    }
+  }
+  expect(size(r.stone, "stone_big.png")).toBe("256x192");
+  expect(size(r.stone, "stone_wide.jpg")).toBe("256x171");
+  expect(size(r.door, "door_open.png")).toBe("16x16");
+  expect(size(r.door, "door.svg")).toBe("16x16");
+  expect(r.cell.every((f) => f.width === 8 && f.height === 8)).toBe(true);
+  expect(r.raw).toEqual([]);
+  expect(r.failed).toEqual([]);
 }, 30_000);

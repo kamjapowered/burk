@@ -13,6 +13,8 @@
 //	        a load of /?q=cell&kind=font
 //	pack    a search for wav, then the pack filter set to assets/sounds
 //	keys    /?q=cell: a click on the first tile, the arrows, /, enter, escape
+//	thumbs  /?q=stone, /?q=door and /?q=cell, each until every tile's image
+//	        has loaded, watching what the page fetches
 import { chromium, type Page } from "playwright-core@1.56.1";
 import { join } from "node:path";
 
@@ -64,10 +66,28 @@ export interface Keyed {
   backTiles: number; // the .tile elements then
 }
 
+// Face is an image tile's <img> once it has loaded.
+export interface Face {
+  name: string; // the tile's .name
+  src: string; // the img's src attribute
+  loaded: boolean; // complete, with a natural size
+  width: number; // its natural size: the thumbnail's
+  height: number;
+}
+
+// Thumbed is the thumbs scenario's report.
+export interface Thumbed {
+  stone: Face[];
+  door: Face[];
+  cell: Face[];
+  raw: string[]; // every /raw/ url the page fetched
+  failed: string[]; // every /thumb/ url answered other than 200
+}
+
 export interface Report {
   errors: string[];
   failure: string;
-  result: Scrolled | Chipped | Packed | Keyed | null;
+  result: Scrolled | Chipped | Packed | Keyed | Thumbed | null;
 }
 
 const [url, scenario] = process.argv.slice(2);
@@ -226,7 +246,46 @@ async function keys(page: Page): Promise<Keyed> {
   };
 }
 
-const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, pack, keys };
+// faces loads /?q=words and returns each image tile's face once every one
+// has loaded or failed.
+async function faces(page: Page, words: string): Promise<Face[]> {
+  await page.goto(url + "/?q=" + encodeURIComponent(words));
+  await page.waitForSelector(".tile[data-index]", { timeout: 5_000 });
+  await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".tile img")].every((i) => i.complete));
+  await shot(page, `thumbs-${words}`);
+  return page.locator(".tile").evaluateAll((tiles) =>
+    tiles.flatMap((tile) => {
+      const img = tile.querySelector("img");
+      if (img === null) return [];
+      return [
+        {
+          name: tile.querySelector(".name")?.textContent ?? "",
+          src: img.getAttribute("src") ?? "",
+          loaded: img.complete && img.naturalWidth > 0,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        },
+      ];
+    }),
+  );
+}
+
+async function thumbs(page: Page): Promise<Thumbed> {
+  const raw: string[] = [];
+  const failed: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/raw/")) raw.push(r.url());
+  });
+  page.on("response", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/thumb/") && r.status() !== 200) failed.push(`${r.status()} ${r.url()}`);
+  });
+  const stone = await faces(page, "stone");
+  const door = await faces(page, "door");
+  const cell = await faces(page, "cell");
+  return { stone, door, cell, raw, failed };
+}
+
+const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, pack, keys, thumbs };
 
 const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
 try {

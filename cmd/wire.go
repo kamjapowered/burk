@@ -9,6 +9,7 @@ import (
 	"burk/adapter/packfs"
 	"burk/adapter/probe"
 	"burk/adapter/store"
+	"burk/adapter/thumb"
 	"burk/domain/service"
 )
 
@@ -36,6 +37,11 @@ const rawCacheBytes = 256 << 20
 // newRawCache returns the cache /raw reads entries through.
 func newRawCache() *packfs.LRU {
 	return packfs.NewLRU(rawCacheBytes)
+}
+
+// newThumbs returns the thumb cache in dir.
+func newThumbs(dir string) *thumb.Cache {
+	return thumb.New(dir)
 }
 
 // newLicences returns the owner's licence confirmations: licences.json in

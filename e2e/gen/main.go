@@ -43,13 +43,16 @@ func main() {
 //	kenney.zip   Sprites/door_open.png (16×16), Sprites/doorway.png (16×32),
 //	             Sprites/Forest/tree.png (32×32), Audio/door_open.ogg (0.5 s),
 //	             Audio/footstep_grass.wav (0.25 s), Vector/door.svg,
-//	             Fonts/blocky.ttf, Nested/extra.zip: blip.wav (0.05 s)
+//	             Fonts/blocky.ttf, Nested/extra.zip: blip.wav (0.05 s),
+//	             Textures/stone_big.png (512×384), Textures/stone_wide.jpg
+//	             (600×400): larger than a thumbnail
 //	sounds/      rain.wav (1 s): a folder pack
 //	grid.zip     Cells/cell_00000.png … the grid's 10,000: 8,000 png (8×8),
 //	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
 // "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
-// zip's blip.wav; "cell" grid.zip's 10,000, "wav" its 1,500 and 3 more.
+// zip's blip.wav; "stone" the two textures; "cell" grid.zip's 10,000,
+// "wav" its 1,500 and 3 more.
 func write(t testing.TB, dir string) {
 	writeGrid(t, filepath.Join(dir, "grid.zip"))
 	nested := testkit.ZipBytes(t, testkit.File{Path: "blip.wav", Data: testkit.WAV(8000, 1, 16, 400)})
@@ -62,6 +65,8 @@ func write(t testing.TB, dir string) {
 		testkit.File{Path: "Vector/door.svg", Data: testkit.SVG(`width="16" height="16"`)},
 		testkit.File{Path: "Fonts/blocky.ttf", Data: []byte("\x00\x01\x00\x00not a real font")},
 		testkit.File{Path: "Nested/extra.zip", Data: nested},
+		testkit.File{Path: "Textures/stone_big.png", Data: testkit.PNG(t, 512, 384)},
+		testkit.File{Path: "Textures/stone_wide.jpg", Data: testkit.JPEG(t, 600, 400)},
 	)
 	testkit.WriteFiles(t, filepath.Join(dir, "sounds"),
 		testkit.File{Path: "rain.wav", Data: testkit.WAV(8000, 1, 16, 8000)})
