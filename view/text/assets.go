@@ -74,7 +74,7 @@ func SearchJSON(w io.Writer, p model.Page) error {
 
 // Asset writes one line per fact of an asset: id, kind, pack, path, size,
 // then crc32, size in pixels or length when known.
-func Asset(w io.Writer, a model.Asset) error {
+func Asset(w io.Writer, a model.AssetInfo) error {
 	facts := [][2]string{
 		{"id", a.ID}, {"kind", string(a.Kind)}, {"pack", a.Pack}, {"path", a.Path},
 		{"size", strconv.FormatInt(a.Size, 10)},
@@ -92,10 +92,10 @@ func Asset(w io.Writer, a model.Asset) error {
 }
 
 // AssetJSON writes the asset as one json document.
-func AssetJSON(w io.Writer, a model.Asset) error {
+func AssetJSON(w io.Writer, a model.AssetInfo) error {
 	return writeJSON(w, struct {
 		Asset assetJSON `json:"asset"`
-	}{toAssetJSON(a, true)})
+	}{toAssetJSON(a.Asset, true)})
 }
 
 // meta is an image's size in pixels, 64x64, or a sound's length in seconds,

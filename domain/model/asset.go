@@ -18,6 +18,14 @@ type Asset struct {
 	Meta            // what the probe read; zero when it could not
 }
 
+// AssetInfo is what burk info shows of an asset: the asset, and the owner's
+// tags that apply to it: its own, its pack's and those of the zips its pack
+// is nested in, sorted and de-duplicated.
+type AssetInfo struct {
+	Asset
+	Tags []string
+}
+
 // idEncoding is crockford's base32: digits and letters minus i, l, o and u,
 // so an id read aloud or retyped cannot mix up 0 and o, or 1 and l.
 var idEncoding = base32.NewEncoding("0123456789abcdefghjkmnpqrstvwxyz").WithPadding(base32.NoPadding)

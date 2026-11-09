@@ -6,6 +6,7 @@ type Query struct {
 	Terms []Term
 	Kind  Kind   // "" is every kind
 	Pack  string // a pack's key, with the zips nested in it; "" is every pack
+	Tag   string // only assets the owner gave this word; "" is every asset
 	Limit int
 }
 

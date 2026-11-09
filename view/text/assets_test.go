@@ -53,6 +53,17 @@ var samplePackInfo = model.PackInfo{
 	},
 }
 
+// sampleTaggedImage is sampleImage with tags: its own and its pack's.
+var sampleTaggedImage = model.AssetInfo{Asset: sampleImage, Tags: []string{"door", "medieval", "ui"}}
+
+// sampleTaggedPack is samplePackInfo tagged by the owner, its licence not
+// confirmed and without candidates.
+var sampleTaggedPack = func() model.PackInfo {
+	p := samplePackInfo
+	p.Tags = []string{"cozy", "medieval"}
+	return p
+}()
+
 // golden fails t when got differs from testdata/name. the golden files are
 // changed only by a tester.
 func golden(t *testing.T, name string, got []byte) {
@@ -79,17 +90,25 @@ func TestSearchAndInfo(t *testing.T) {
 		{"search_json_is_one_document_with_the_total_and_the_hits",
 			func(b *bytes.Buffer) error { return SearchJSON(b, samplePage) }, "search.json"},
 		{"info_of_an_image_prints_one_fact_per_line_crc32_and_size_in_pixels_included",
-			func(b *bytes.Buffer) error { return Asset(b, sampleImage) }, "info_image.txt"},
+			func(b *bytes.Buffer) error { return Asset(b, model.AssetInfo{Asset: sampleImage}) }, "info_image.txt"},
 		{"info_of_a_sound_prints_its_length_and_no_unknown_crc32",
-			func(b *bytes.Buffer) error { return Asset(b, sampleSound) }, "info_sound.txt"},
+			func(b *bytes.Buffer) error { return Asset(b, model.AssetInfo{Asset: sampleSound}) }, "info_sound.txt"},
 		{"info_json_of_an_image_is_one_asset_document",
-			func(b *bytes.Buffer) error { return AssetJSON(b, sampleImage) }, "info_image.json"},
+			func(b *bytes.Buffer) error { return AssetJSON(b, model.AssetInfo{Asset: sampleImage}) }, "info_image.json"},
 		{"info_json_of_a_sound_leaves_out_what_is_unknown",
-			func(b *bytes.Buffer) error { return AssetJSON(b, sampleSound) }, "info_sound.json"},
+			func(b *bytes.Buffer) error { return AssetJSON(b, model.AssetInfo{Asset: sampleSound}) }, "info_sound.json"},
 		{"info_of_a_pack_prints_key_name_kind_size_and_its_assets_by_kind",
 			func(b *bytes.Buffer) error { return PackInfo(b, samplePackInfo) }, "info_pack.txt"},
 		{"info_json_of_a_pack_is_one_pack_document_with_its_counts_by_kind",
 			func(b *bytes.Buffer) error { return PackInfoJSON(b, samplePackInfo) }, "info_pack.json"},
+		{"info_of_a_tagged_image_ends_with_its_tags_on_one_line",
+			func(b *bytes.Buffer) error { return Asset(b, sampleTaggedImage) }, "info_image_tags.txt"},
+		{"info_json_of_a_tagged_image_holds_its_tags",
+			func(b *bytes.Buffer) error { return AssetJSON(b, sampleTaggedImage) }, "info_image_tags.json"},
+		{"info_of_a_tagged_pack_prints_its_tags_after_its_assets",
+			func(b *bytes.Buffer) error { return PackInfo(b, sampleTaggedPack) }, "info_pack_tags.txt"},
+		{"info_json_of_a_tagged_pack_holds_its_tags_before_its_licence",
+			func(b *bytes.Buffer) error { return PackInfoJSON(b, sampleTaggedPack) }, "info_pack_tags.json"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

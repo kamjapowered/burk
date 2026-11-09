@@ -55,6 +55,7 @@ type PackInfo struct {
 	Pack
 	Assets     int
 	Kinds      map[Kind]int
+	Tags       []string // the owner's words for the pack itself, sorted
 	Licence    *Licence // the owner's confirmation; nil when there is none
 	Candidates []string // the files that may be its licence, best first
 }

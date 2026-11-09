@@ -38,7 +38,7 @@ func TestRealSearch(t *testing.T) {
 		if err != nil {
 			t.Fatalf("BURK_REAL_SEARCHES: %q is not term=hits", s)
 		}
-		q, err := service.NewQuery([]string{term}, "", 50)
+		q, err := service.NewQuery([]string{term}, "", "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}

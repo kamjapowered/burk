@@ -23,7 +23,7 @@ func newSearch() *cobra.Command {
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		q, err := service.NewQuery(args, *kind, *limit)
+		q, err := service.NewQuery(args, *kind, "", *limit)
 		if err != nil {
 			return err
 		}

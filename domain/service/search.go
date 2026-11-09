@@ -11,8 +11,9 @@ import (
 
 // NewQuery returns the query of burk search's arguments: terms split into
 // words wherever the index splits them, a trailing * making a word's last
-// part a prefix, nothing else read as fts syntax. kind "" is every kind.
-func NewQuery(terms []string, kind string, limit int) (model.Query, error) {
+// part a prefix, nothing else read as fts syntax. kind "" is every kind,
+// tag "" every asset.
+func NewQuery(terms []string, kind, tag string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}
 	if len(q.Terms) == 0 {
 		return q, errors.New("search needs a word to look for: burk search door*")
@@ -78,7 +79,7 @@ func (x *Index) Search(q model.Query, pack string) (model.Page, error) {
 
 // Found is what burk info found: an asset or a pack, the other nil.
 type Found struct {
-	Asset *model.Asset
+	Asset *model.AssetInfo
 	Pack  *model.PackInfo
 }
 
@@ -91,7 +92,7 @@ func (x *Index) Info(arg string) (Found, error) {
 		return Found{}, err
 	}
 	if ok {
-		return Found{Asset: &a}, nil
+		return Found{Asset: &model.AssetInfo{Asset: a}}, nil
 	}
 	p, ok, err := x.findPack(arg)
 	if err != nil {
