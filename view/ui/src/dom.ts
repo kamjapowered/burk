@@ -31,3 +31,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   return el;
 }
+
+// focusedKey says whether e belongs to what has the focus rather than to
+// the page: any key typed into a field, space and enter on a button or link.
+export function focusedKey(e: KeyboardEvent): boolean {
+  const t = e.target;
+  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return true;
+  return (e.key === " " || e.key === "Enter") && (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement);
+}

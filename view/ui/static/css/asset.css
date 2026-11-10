@@ -1,0 +1,121 @@
+/* the asset page (decisions/0013, 0016): the main panel (the file's name
+   and its scale, the error line, the viewer of each kind) beside the side
+   column (side.css), its pack, its tags, the keys. */
+
+section.asset {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-l);
+}
+
+section.asset > .panel.frame {
+  min-width: 0;
+}
+
+.asset .heading .scale {
+  flex: none;
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+/* the viewer: a framed box of --tile filling the panel under the heading */
+.viewer.frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-m);
+  overflow: hidden;
+  background-color: var(--tile);
+  color: var(--muted);
+}
+
+.viewer.image img {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* the player: play, the progress bar, the time */
+.progress.frame {
+  width: 320px;
+  height: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.progress .played {
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+}
+
+.viewer .time {
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+/* a font: the sample field, then its three lines */
+.viewer.font {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 20px;
+  padding: 30px 30px 0;
+  overflow-y: auto;
+}
+
+.viewer.font .field {
+  flex: none;
+}
+
+.font-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.font-sample {
+  color: var(--ink);
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+
+/* no preview: the file's glyph, the words, the extension */
+.viewer.none {
+  gap: var(--space-s);
+}
+
+.viewer.none .icon {
+  width: 48px;
+  height: 48px;
+}
+
+.no-preview {
+  font: var(--ui);
+}
+
+.viewer.none .ext {
+  font: var(--small);
+}
+
+/* the tags: a mark each, the asset's own with its remove, then the add field */
+.asset .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.asset .tag-list:empty {
+  display: none;
+}
+
+.tag-remove {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}

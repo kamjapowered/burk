@@ -3,14 +3,14 @@
 // an asset (detail.ts), /p/<key> a pack (pack.ts), its grid the search of
 // the pack alone, /export the export tray (tray.ts). the bar (header.ts) is
 // on all of them. x puts the selected slot, or the asset shown, in the bag;
-// space plays the selected audio. back from an asset, the grid is the one
-// left, scrolled where it was. everything lives inside boot: bun bundles
+// space plays the selected audio, or the asset shown. back from an asset,
+// the grid is the one left, scrolled where it was. everything lives inside boot: bun bundles
 // top-level names as globals, where one such as status would be
 // window.status.
 import { asset, games, packInfo, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
 import { queryOfURL, renderPackFilter, searchable, urlOfQuery } from "./bar";
-import { renderAssetPage } from "./detail";
-import { h } from "./dom";
+import { renderAssetPage, type AssetPage } from "./detail";
+import { focusedKey, h } from "./dom";
 import { createGrid, PAGE, type Viewport } from "./grid";
 import { createBar } from "./header";
 import { keyOfPackPath, renderPackPage } from "./pack";
@@ -26,6 +26,8 @@ function boot(): void {
   // page so it plays on while the selection moves.
   const player = h("audio", { class: "player", preload: "none" });
   let bag = new Set<string>();
+  // assetPage is the asset shown, null on any other screen.
+  let assetPage: AssetPage | null = null;
   const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
   const grid = createGrid({
     open: openAsset,
@@ -187,6 +189,7 @@ function boot(): void {
     }
   }
 
+  // showAsset shows the asset id and its pack, or the server's error.
   async function showAsset(id: string): Promise<void> {
     const mine = ++shown;
     message.replaceChildren();
@@ -195,8 +198,10 @@ function boot(): void {
     screen.replaceChildren(message);
     try {
       const a = await asset(id);
+      const p = await packInfo(a.pack).catch(() => null);
       if (mine !== shown) return;
-      screen.replaceChildren(renderAssetPage(a, { addToExport: select }));
+      assetPage = renderAssetPage(a, p, { put: select, follow });
+      screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine === shown) say(e);
     }
@@ -224,6 +229,8 @@ function boot(): void {
   // route shows the screen of the url; fresh runs its search again even
   // when the grid holds it.
   function route(fresh: boolean): void {
+    assetPage?.leave();
+    assetPage = null;
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
     const pack = keyOfPackPath(location.pathname);
     if (asset !== null) void showAsset(decodeURIComponent(asset[1]));
@@ -239,24 +246,12 @@ function boot(): void {
     else go({ q: "" });
   }
 
-  // typing says whether the key goes to a field rather than to the page.
-  function typing(target: EventTarget | null): boolean {
-    return target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement;
-  }
-
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
-    // space and enter on a focused button or link are its own.
-    if ((e.key === " " || e.key === "Enter") && (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement)) return;
-    const onAsset = location.pathname.match(/^\/a\/([^/]+)$/);
-    if (onAsset !== null) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        back();
-      } else if (e.key === "x" && document.querySelector("section.asset") !== null) {
-        e.preventDefault();
-        select(decodeURIComponent(onAsset[1]));
-      }
+    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e)) return;
+    if (location.pathname.startsWith("/a/")) {
+      if (e.key === "Escape") back();
+      else if (assetPage === null || !assetPage.key(e.key)) return;
+      e.preventDefault();
       return;
     }
     if (e.key === "/") {

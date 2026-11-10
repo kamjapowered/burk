@@ -1,4 +1,5 @@
-/* the search screen's side column: the selected asset, the bag, the keys. */
+/* the side column: on search the selected asset, the bag, the keys; on an
+   asset its pack, its tags, the keys. */
 
 aside.side {
   flex: none;
@@ -21,27 +22,27 @@ aside.side {
 }
 
 /* the side's panels */
-.chosen .facts {
+.side .facts {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
 
-.chosen .fact {
+.side .fact {
   display: flex;
   align-items: baseline;
   gap: 12px;
   padding: 4px 0;
 }
 
-.chosen .fact dt {
+.side .fact dt {
   flex: none;
   width: 88px;
   font: var(--small);
   color: var(--muted);
 }
 
-.chosen .fact dd {
+.side .fact dd {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -49,7 +50,7 @@ aside.side {
   color: var(--ink);
 }
 
-.chosen .actions {
+.side .actions {
   display: flex;
   gap: var(--space-s);
   padding-top: 4px;

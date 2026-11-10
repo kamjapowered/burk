@@ -2,8 +2,8 @@
 // the file's name. the class stays "tile", the grid's word for it.
 import type { Asset } from "./api";
 import { icon } from "./components";
-import { imageScale } from "./detail";
 import { h } from "./dom";
+import { imageScale } from "./scale";
 
 // durationText is an audio tile's length: seconds with one decimal under a
 // minute ("0.5 s", "12.0 s"), m:ss from a minute on ("1:05").

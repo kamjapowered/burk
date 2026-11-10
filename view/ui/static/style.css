@@ -275,7 +275,7 @@ main > .message {
 /* a checkerboard, so transparency reads: 16 px squares, 8 in the bag */
 .tile[data-kind="image"] .face,
 .bag-slot.image,
-.asset .preview.image img {
+section.asset .viewer.image {
   background-color: var(--tile);
   background-image: linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%),
     linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%);

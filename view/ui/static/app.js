@@ -116,6 +116,12 @@ function h(tag, attrs, ...children) {
   }
   return el;
 }
+function focusedKey(e) {
+  const t = e.target;
+  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)
+    return true;
+  return (e.key === " " || e.key === "Enter") && (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement);
+}
 
 // view/ui/src/components.ts
 function icon(name) {
@@ -216,186 +222,58 @@ function renderTagMark(tag, clear) {
   }, tag, icon("remove")));
 }
 
-// view/ui/src/detail.ts
+// view/ui/src/header.ts
+function field(label, ...children) {
+  return h("label", { class: "field frame" }, h("span", { class: "field-label" }, label), ...children);
+}
+function counter(name, item, label, n) {
+  return h("span", { class: "counter", "data-counter": name }, sprite(item), h("span", { class: "counter-text" }, n, h("span", { class: "counter-label" }, label)));
+}
+function createBar(opts) {
+  const words = h("input", {
+    type: "search",
+    "aria-label": "find",
+    onkeydown: (e) => {
+      if (e instanceof KeyboardEvent && e.key === "Enter")
+        opts.find(words.value);
+    }
+  });
+  const packSlot = h("span", { class: "field-control" });
+  const assets = h("span", { class: "counter-n" }, "0");
+  const jars = h("span", { class: "counter-n" }, "0");
+  const bag = h("span", { class: "counter-n" }, "0");
+  const element = h("header", { class: "bar" }, h("a", { class: "logo", href: "/", onclick: link(opts, "/") }, sprite("jar"), h("span", { class: "logo-name" }, "burk")), field("find", words, keycap("/")), field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), counter("assets", "coin", "assets", assets), counter("packs", "jar", "packs", jars), h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)));
+  return {
+    element,
+    words,
+    showPacks(packs) {
+      assets.replaceChildren(numberText(packs.reduce((n, p) => n + p.assets, 0)));
+      jars.replaceChildren(numberText(packs.length));
+    },
+    showPackFilter(filter) {
+      packSlot.replaceChildren(filter);
+    },
+    countBag(n) {
+      bag.replaceChildren(numberText(n));
+    }
+  };
+}
+function link(opts, path) {
+  return (e) => {
+    e.preventDefault();
+    opts.follow(path);
+  };
+}
+
+// view/ui/src/scale.ts
 function imageScale(width, height, boxWidth, boxHeight) {
   if (width <= 0 || height <= 0)
     return 1;
   const fit = Math.min(boxWidth / width, boxHeight / height);
   return fit >= 1 ? Math.floor(fit) : fit;
 }
-function factsOf(a) {
-  const out = [
-    ["id", a.id],
-    ["kind", a.kind],
-    ["pack", a.pack],
-    ["path", a.path],
-    ["size", String(a.size)]
-  ];
-  if (a.crc32 !== undefined)
-    out.push(["crc32", a.crc32]);
-  if (a.width !== undefined && a.height !== undefined)
-    out.push(["dimensions", `${a.width}x${a.height}`]);
-  if (a.duration_ms !== undefined)
-    out.push(["duration", `${a.duration_ms / 1000}s`]);
-  return out;
-}
-function tagWords(input) {
-  return input.split(/[\s,]+/).filter((w) => w !== "");
-}
-var SAMPLE = "the quick brown fox jumps over the lazy dog";
-var GLYPHS = ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"];
-var FONT_SIZES = [16, 32, 64];
-function previewOf(a) {
-  const raw = `/raw/${encodeURIComponent(a.id)}`;
-  switch (a.kind) {
-    case "image": {
-      const img = h("img", { src: raw, alt: a.path });
-      const preview = h("div", { class: "preview image" }, img);
-      img.addEventListener("load", () => fitImage(img, preview), { once: true });
-      return preview;
-    }
-    case "audio":
-      return h("div", { class: "preview audio" }, h("audio", { src: raw, controls: "", preload: "metadata" }));
-    case "font":
-      return fontPreview(a, raw);
-  }
-  return h("div", { class: "preview none" }, "no preview");
-}
-function fitImage(img, preview) {
-  const fit = () => {
-    const k = imageScale(img.naturalWidth, img.naturalHeight, preview.clientWidth, preview.clientHeight);
-    img.style.width = `${img.naturalWidth * k}px`;
-    img.style.height = `${img.naturalHeight * k}px`;
-  };
-  fit();
-  new ResizeObserver(fit).observe(preview);
-}
-function fontPreview(a, raw) {
-  const lines = h("div", { class: "font-lines" });
-  const status = h("p", { class: "message" }, "loading the font");
-  const samples = [];
-  const input = h("input", {
-    type: "text",
-    class: "sample-input",
-    value: SAMPLE,
-    "aria-label": "sample text",
-    oninput: () => {
-      for (const s of samples)
-        s.textContent = input.value;
-    }
-  });
-  const family = `burk-${a.id}`;
-  const face = new FontFace(family, `url(${raw})`);
-  document.fonts.add(face);
-  face.load().then(() => {
-    status.replaceChildren();
-    for (const size of FONT_SIZES) {
-      const sample = sampleLine(input.value, family, size);
-      samples.push(sample);
-      lines.append(sample, ...GLYPHS.map((g) => sampleLine(g, family, size)));
-    }
-  }).catch((e) => {
-    status.replaceChildren(`the font did not load: ${e instanceof Error ? e.message : String(e)}`);
-  });
-  return h("div", { class: "preview font" }, input, status, lines);
-}
-function sampleLine(text, family, size) {
-  const line = h("div", { class: "font-sample" }, text);
-  line.style.fontFamily = `"${family}"`;
-  line.style.fontSize = `${size}px`;
-  return line;
-}
-function renderAssetPage(a, opts) {
-  const facts = h("dl", { class: "facts" });
-  for (const [name, value] of factsOf(a))
-    facts.append(h("dt", {}, name), h("dd", {}, value));
-  const add = h("button", { type: "button", class: "add-export", onclick: () => opts.addToExport(a.id) }, "add to export");
-  const pack = h("a", { class: "pack-link", href: `/p/${encodeURIComponent(a.pack)}` }, "the pack and its licence");
-  const message = h("p", { class: "message" });
-  return h("section", { class: "asset", "data-id": a.id }, previewOf(a), h("aside", {}, facts, add, pack, renderTags(a, message), message));
-}
-function renderTags(a, message) {
-  const list = h("div", { class: "tag-list" });
-  const input = h("input", { type: "text", class: "tag-input", placeholder: "add tags: ui, cozy", "aria-label": "add tags" });
-  const edit = (words, remove) => {
-    putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }).then((after) => {
-      message.replaceChildren();
-      if (!remove)
-        input.value = "";
-      draw(after);
-    }).catch((e) => message.replaceChildren(e instanceof Error ? e.message : String(e)));
-  };
-  const draw = (now) => {
-    list.replaceChildren(...(now.tags ?? []).map((t) => {
-      const pack = now.pack_tags?.find((p) => p.tag === t);
-      if (pack !== undefined)
-        return h("span", { class: "tag pack-tag", "data-tag": t, title: `a tag of the pack ${pack.pack}` }, t);
-      return h("span", { class: "tag", "data-tag": t }, t, h("button", { type: "button", "aria-label": `remove ${t}`, onclick: () => edit([t], true) }, "×"));
-    }));
-  };
-  input.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter")
-      return;
-    const words = tagWords(input.value);
-    if (words.length > 0)
-      edit(words, false);
-  });
-  draw(a);
-  return h("div", { class: "tags" }, list, input);
-}
-
-// view/ui/src/grid_layout.ts
-var TILES = { width: 128, height: 152, gap: 16 };
-var OVERSCAN = 2;
-var AHEAD = 6;
-var PAGE = 200;
-var MAX_PAGE = 2000;
-function columnsFor(width, t) {
-  return Math.max(1, Math.floor((width + t.gap) / (t.width + t.gap)));
-}
-function rowCount(count, columns) {
-  return Math.ceil(count / columns);
-}
-function totalHeight(count, columns, t) {
-  return rowCount(count, columns) * (t.height + t.gap);
-}
-function visibleRows(scrollTop, viewHeight, rows, t, overscan) {
-  const row = t.height + t.gap;
-  const end = Math.min(rows, Math.ceil((scrollTop + viewHeight) / row) + overscan);
-  const first = Math.max(0, Math.floor(scrollTop / row) - overscan);
-  return { first: Math.min(first, end), end };
-}
-function tileAt(index, columns, t) {
-  return { x: index % columns * (t.width + t.gap), y: Math.floor(index / columns) * (t.height + t.gap) };
-}
-function needsPage(rows, columns, loaded, total, ahead) {
-  return loaded < total && (rows.end + ahead) * columns >= loaded;
-}
-function pageSize(rows, columns, loaded, ahead, page, max) {
-  const need = (rows.end + ahead) * columns - loaded;
-  return Math.min(max, Math.max(page, Math.ceil(need / page) * page));
-}
-function loadingText(loaded, total) {
-  return `loading ${loaded.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
-}
-var ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-function moveSelection(index, key, columns, count) {
-  if (count === 0 || !ARROWS.has(key))
-    return index;
-  if (index < 0)
-    return 0;
-  const step = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : key === "ArrowUp" ? -columns : columns;
-  const to = index + step;
-  return to >= 0 && to < count ? to : index;
-}
-function scrollToShow(index, columns, scrollTop, viewHeight, t) {
-  const top = tileAt(index, columns, t).y;
-  const bottom = top + t.height;
-  if (top < scrollTop)
-    return top;
-  if (bottom > scrollTop + viewHeight)
-    return bottom - viewHeight;
-  return scrollTop;
+function scaleText(k) {
+  return `×${Number(k.toFixed(2))}`;
 }
 
 // view/ui/src/tile.ts
@@ -460,6 +338,274 @@ function renderTile(a, index, inBag = false) {
   if (inBag)
     markTile(el, false, true);
   return el;
+}
+
+// view/ui/src/viewer.ts
+var stay = () => {
+  return;
+};
+var SAMPLE = "the quick brown fox jumps over the lazy dog";
+var FONT_LINES = [
+  [null, 56],
+  ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", 33.6],
+  ["abcdefghijklmnopqrstuvwxyz 0123456789", 22.4]
+];
+function viewerOf(a, hooks) {
+  const raw = `/raw/${encodeURIComponent(a.id)}`;
+  switch (a.kind) {
+    case "image":
+      return imageViewer(a, raw, hooks);
+    case "audio":
+      return audioViewer(a, raw, hooks);
+    case "font":
+      return fontViewer(a, raw, hooks);
+  }
+  const ext = extensionText(baseName(a.path), a.kind);
+  return {
+    element: h("div", { class: "viewer frame none" }, icon("other"), h("p", { class: "no-preview" }, "no preview"), h("p", { class: "ext" }, a.kind === "archive" ? `${ext} · not indexed` : ext)),
+    toggle: null,
+    leave: stay
+  };
+}
+function imageViewer(a, raw, hooks) {
+  const img = h("img", { src: raw, alt: a.path });
+  const viewer = h("div", { class: "viewer frame image" }, img);
+  const fit = () => {
+    const k = imageScale(img.naturalWidth, img.naturalHeight, viewer.clientWidth, viewer.clientHeight);
+    img.style.width = `${img.naturalWidth * k}px`;
+    img.style.height = `${img.naturalHeight * k}px`;
+    hooks.scaled?.(scaleText(k));
+  };
+  let observer = null;
+  img.addEventListener("load", () => {
+    fit();
+    observer = new ResizeObserver(fit);
+    observer.observe(viewer);
+  }, { once: true });
+  return { element: viewer, toggle: null, leave: () => observer?.disconnect() };
+}
+function audioViewer(a, raw, hooks) {
+  const audio = h("audio", { src: raw, preload: "metadata" });
+  const label = h("span", { class: "play-label" }, "play");
+  const played = h("div", { class: "played" });
+  const length = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (a.duration_ms ?? 0) / 1000;
+  const toggle = () => {
+    if (audio.paused)
+      audio.play().catch((e) => {
+        if (!(e instanceof DOMException && e.name === "AbortError"))
+          hooks.failed?.(`the sound did not play: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    else
+      audio.pause();
+    draw();
+  };
+  const progress = h("div", {
+    class: "progress frame",
+    onclick: (e) => {
+      const at = e.clientX - progress.getBoundingClientRect().left - progress.clientLeft;
+      if (progress.clientWidth > 0)
+        audio.currentTime = Math.min(1, Math.max(0, at / progress.clientWidth)) * length();
+    }
+  }, played);
+  const time = h("p", { class: "time" }, `${durationText(0)} of ${durationText(a.duration_ms ?? 0)}`);
+  const draw = () => {
+    const total = length();
+    label.textContent = audio.paused ? "play" : "pause";
+    played.style.width = `${total > 0 ? audio.currentTime / total * 100 : 0}%`;
+    time.textContent = `${durationText(audio.currentTime * 1000)} of ${durationText(total * 1000)}`;
+  };
+  for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeked", "ended"])
+    audio.addEventListener(type, draw);
+  const play = h("button", { type: "button", class: "play button frame pressable", onclick: toggle }, label, keycap("space"));
+  return { element: h("div", { class: "viewer frame audio" }, play, progress, time, audio), toggle, leave: () => audio.pause() };
+}
+function fontViewer(a, raw, hooks) {
+  const lines = h("div", { class: "font-lines" });
+  let sample = null;
+  const input = h("input", {
+    type: "text",
+    class: "sample-input",
+    value: SAMPLE,
+    oninput: () => {
+      if (sample !== null)
+        sample.textContent = input.value;
+    }
+  });
+  const family = `burk-${a.id}`;
+  const face = new FontFace(family, `url(${raw})`);
+  document.fonts.add(face);
+  face.load().then(() => {
+    lines.replaceChildren(...FONT_LINES.map(([text, size]) => {
+      const line = h("div", { class: "font-sample" }, text ?? input.value);
+      line.style.fontFamily = `"${family}"`;
+      line.style.fontSize = `${size}px`;
+      if (text === null)
+        sample = line;
+      return line;
+    }));
+  }).catch((e) => hooks.failed?.(`the font did not load: ${e instanceof Error ? e.message : String(e)}`));
+  return { element: h("div", { class: "viewer frame font" }, field("sample", input), lines), toggle: null, leave: () => document.fonts.delete(face) };
+}
+
+// view/ui/src/detail.ts
+function assetFacts(a) {
+  const name = baseName(a.path);
+  const dot = name.lastIndexOf(".");
+  const out = [
+    ["path", a.path],
+    ["kind", dot <= 0 ? a.kind : `${a.kind} · ${name.slice(dot + 1).toLowerCase()}`],
+    ["size", sizeText(a.size)]
+  ];
+  if (a.width !== undefined && a.height !== undefined)
+    out.push(["dimensions", `${a.width} × ${a.height}`]);
+  if (a.duration_ms !== undefined)
+    out.push(["duration", durationText(a.duration_ms)]);
+  out.push(["id", a.id]);
+  return out;
+}
+function sizeText(bytes) {
+  if (bytes < 1024)
+    return `${bytes} B`;
+  let n = bytes / 1024;
+  let unit = "KB";
+  for (const next of ["MB", "GB"]) {
+    if (n < 1024)
+      break;
+    n /= 1024;
+    unit = next;
+  }
+  return n < 10 ? `${n.toFixed(1)} ${unit}` : `${Math.round(n)} ${unit}`;
+}
+function tagWords(input) {
+  return input.split(/[\s,]+/).filter((w) => w !== "");
+}
+function renderAssetPage(a, p, opts) {
+  const message = h("p", { class: "message" });
+  const heading = h("div", { class: "heading" }, h("h2", {}, baseName(a.path)));
+  const viewer = viewerOf(a, {
+    scaled: (text) => {
+      let scale = heading.querySelector(".scale");
+      if (scale === null)
+        heading.append(scale = h("span", { class: "scale" }));
+      scale.textContent = text;
+    },
+    failed: (text) => message.replaceChildren(text)
+  });
+  const bagged = a.kind !== "archive";
+  const keys = [...viewer.toggle === null ? [] : [["space", "play"]], ["x", "put in bag"], ["esc", "back"]];
+  const side = h("aside", { class: "side" }, renderAssetPack(a, p, opts, bagged), ...bagged ? [renderTags(a, message)] : [], panel("keys", "keys", null, ...(bagged ? keys : [["esc", "back"]]).map(([k, d]) => keyRow(k, d))));
+  const element = h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, heading, message, viewer.element), side);
+  return {
+    element,
+    key(key) {
+      if (key === "x" && bagged)
+        opts.put(a.id);
+      else if (key === " " && viewer.toggle !== null)
+        viewer.toggle();
+      else
+        return false;
+      return true;
+    },
+    leave: viewer.leave
+  };
+}
+function renderAssetPack(a, p, opts, bagged) {
+  const facts = h("dl", { class: "facts" });
+  for (const [term, value] of assetFacts(a))
+    facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
+  const href = `/p/${encodeURIComponent(a.pack)}`;
+  const open = h("a", { class: "open-pack button frame pressable", href, onclick: (e) => {
+    e.preventDefault();
+    opts.follow(href);
+  } }, "open pack");
+  const put = h("button", { type: "button", class: "put-in-bag button frame pressable primary", onclick: () => opts.put(a.id) }, "put in bag", keycap("x"));
+  const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, h("div", { class: "actions" }, ...bagged ? [put] : [], open));
+  section.querySelector(".heading")?.prepend(sprite("jar"));
+  return section;
+}
+function renderTags(a, message) {
+  const list = h("div", { class: "tag-list" });
+  const input = h("input", { type: "text", class: "tag-input", "aria-label": "add tags" });
+  const edit = (words, remove) => {
+    putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }).then((after) => {
+      message.replaceChildren();
+      if (!remove)
+        input.value = "";
+      draw(after);
+    }).catch((e) => message.replaceChildren(e instanceof Error ? e.message : String(e)));
+  };
+  const draw = (now) => {
+    list.replaceChildren(...(now.tags ?? []).map((t) => {
+      const pack = now.pack_tags?.find((p) => p.tag === t);
+      if (pack !== undefined)
+        return h("span", { class: "tag mark frame pack-tag", "data-tag": t, title: `a tag of the pack ${pack.pack}` }, t);
+      const remove = h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${t}`, onclick: () => edit([t], true) }, icon("remove"));
+      return h("span", { class: "tag mark frame", "data-tag": t }, t, remove);
+    }));
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter")
+      return;
+    const words = tagWords(input.value);
+    if (words.length > 0)
+      edit(words, false);
+  });
+  draw(a);
+  return panel("tags", "tags", null, list, field("add", input, keycap("enter")));
+}
+
+// view/ui/src/grid_layout.ts
+var TILES = { width: 128, height: 152, gap: 16 };
+var OVERSCAN = 2;
+var AHEAD = 6;
+var PAGE = 200;
+var MAX_PAGE = 2000;
+function columnsFor(width, t) {
+  return Math.max(1, Math.floor((width + t.gap) / (t.width + t.gap)));
+}
+function rowCount(count, columns) {
+  return Math.ceil(count / columns);
+}
+function totalHeight(count, columns, t) {
+  return rowCount(count, columns) * (t.height + t.gap);
+}
+function visibleRows(scrollTop, viewHeight, rows, t, overscan) {
+  const row = t.height + t.gap;
+  const end = Math.min(rows, Math.ceil((scrollTop + viewHeight) / row) + overscan);
+  const first = Math.max(0, Math.floor(scrollTop / row) - overscan);
+  return { first: Math.min(first, end), end };
+}
+function tileAt(index, columns, t) {
+  return { x: index % columns * (t.width + t.gap), y: Math.floor(index / columns) * (t.height + t.gap) };
+}
+function needsPage(rows, columns, loaded, total, ahead) {
+  return loaded < total && (rows.end + ahead) * columns >= loaded;
+}
+function pageSize(rows, columns, loaded, ahead, page, max) {
+  const need = (rows.end + ahead) * columns - loaded;
+  return Math.min(max, Math.max(page, Math.ceil(need / page) * page));
+}
+function loadingText(loaded, total) {
+  return `loading ${loaded.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
+}
+var ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+function moveSelection(index, key, columns, count) {
+  if (count === 0 || !ARROWS.has(key))
+    return index;
+  if (index < 0)
+    return 0;
+  const step = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : key === "ArrowUp" ? -columns : columns;
+  const to = index + step;
+  return to >= 0 && to < count ? to : index;
+}
+function scrollToShow(index, columns, scrollTop, viewHeight, t) {
+  const top = tileAt(index, columns, t).y;
+  const bottom = top + t.height;
+  if (top < scrollTop)
+    return top;
+  if (bottom > scrollTop + viewHeight)
+    return bottom - viewHeight;
+  return scrollTop;
 }
 
 // view/ui/src/grid.ts
@@ -639,49 +785,6 @@ function createGrid(opts) {
       }
       return true;
     }
-  };
-}
-
-// view/ui/src/header.ts
-function field(label, ...children) {
-  return h("label", { class: "field frame" }, h("span", { class: "field-label" }, label), ...children);
-}
-function counter(name, item, label, n) {
-  return h("span", { class: "counter", "data-counter": name }, sprite(item), h("span", { class: "counter-text" }, n, h("span", { class: "counter-label" }, label)));
-}
-function createBar(opts) {
-  const words = h("input", {
-    type: "search",
-    "aria-label": "find",
-    onkeydown: (e) => {
-      if (e instanceof KeyboardEvent && e.key === "Enter")
-        opts.find(words.value);
-    }
-  });
-  const packSlot = h("span", { class: "field-control" });
-  const assets = h("span", { class: "counter-n" }, "0");
-  const jars = h("span", { class: "counter-n" }, "0");
-  const bag = h("span", { class: "counter-n" }, "0");
-  const element = h("header", { class: "bar" }, h("a", { class: "logo", href: "/", onclick: link(opts, "/") }, sprite("jar"), h("span", { class: "logo-name" }, "burk")), field("find", words, keycap("/")), field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), counter("assets", "coin", "assets", assets), counter("packs", "jar", "packs", jars), h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)));
-  return {
-    element,
-    words,
-    showPacks(packs) {
-      assets.replaceChildren(numberText(packs.reduce((n, p) => n + p.assets, 0)));
-      jars.replaceChildren(numberText(packs.length));
-    },
-    showPackFilter(filter) {
-      packSlot.replaceChildren(filter);
-    },
-    countBag(n) {
-      bag.replaceChildren(numberText(n));
-    }
-  };
-}
-function link(opts, path) {
-  return (e) => {
-    e.preventDefault();
-    opts.follow(path);
   };
 }
 
@@ -1214,6 +1317,7 @@ function boot() {
   const page = h("div", { class: "page" });
   const player = h("audio", { class: "player", preload: "none" });
   let bag = new Set;
+  let assetPage = null;
   const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
   const grid = createGrid({
     open: openAsset,
@@ -1355,9 +1459,11 @@ function boot() {
     screen.replaceChildren(message);
     try {
       const a = await asset(id);
+      const p = await packInfo(a.pack).catch(() => null);
       if (mine !== shown)
         return;
-      screen.replaceChildren(renderAssetPage(a, { addToExport: select }));
+      assetPage = renderAssetPage(a, p, { put: select, follow });
+      screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine === shown)
         say(e);
@@ -1379,6 +1485,8 @@ function boot() {
     screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: bagged, follow }));
   }
   function route(fresh) {
+    assetPage?.leave();
+    assetPage = null;
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
     const pack = keyOfPackPath(location.pathname);
     if (asset !== null)
@@ -1396,23 +1504,15 @@ function boot() {
     else
       go({ q: "" });
   }
-  function typing(target) {
-    return target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement;
-  }
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target))
+    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
       return;
-    if ((e.key === " " || e.key === "Enter") && (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement))
-      return;
-    const onAsset = location.pathname.match(/^\/a\/([^/]+)$/);
-    if (onAsset !== null) {
-      if (e.key === "Escape") {
-        e.preventDefault();
+    if (location.pathname.startsWith("/a/")) {
+      if (e.key === "Escape")
         back();
-      } else if (e.key === "x" && document.querySelector("section.asset") !== null) {
-        e.preventDefault();
-        select(decodeURIComponent(onAsset[1]));
-      }
+      else if (assetPage === null || !assetPage.key(e.key))
+        return;
+      e.preventDefault();
       return;
     }
     if (e.key === "/") {
