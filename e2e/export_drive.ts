@@ -23,7 +23,9 @@
 //	    img[src="/thumb/<id>"]       an image's thumbnail
 //	    .target                      the file it goes to inside the game's
 //	                                 assets, as the plan says
-//	    .outcome                     the plan's word for it (tray.ts stepText)
+//	    .outcome                     the plan's mark: new, already there or
+//	                                 conflict
+//	    .owner                       a conflict's owner (tray.ts ownerText)
 //	    input.folder                 its folder (--to), sent on Enter or change;
 //	                                 empty is its kind's
 //	    button.remove                takes it out of the selection
@@ -53,6 +55,7 @@ export interface Item {
   thumb: string; // its img's src, "" when it has none
   target: string;
   outcome: string;
+  owner: string; // .owner's text, "" when it has none
   folder: string; // input.folder's value
 }
 
@@ -154,6 +157,7 @@ async function tray(page: Page): Promise<Tray> {
           thumb: el.querySelector("img")?.getAttribute("src") ?? "",
           target: text(el.querySelector(".target")),
           outcome: text(el.querySelector(".outcome")),
+          owner: text(el.querySelector(".owner")),
           folder: folder instanceof HTMLInputElement ? folder.value : "",
         };
       }),

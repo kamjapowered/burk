@@ -161,9 +161,9 @@ test("the export went through burk export's service: burk export demo finds ever
 
 test("a conflict is shown with its owner and blocks the export; a folder resolves it; nothing is written", () => {
   const r = scenario<Conflicted>("conflict");
-  expect(r.conflict.items.map((i) => i.outcome)).toEqual([
-    "new",
-    "conflict, owned by assets/kenney.zip!/Sprites/roof.png",
+  expect(r.conflict.items.map((i) => [i.outcome, i.owner])).toEqual([
+    ["new", ""],
+    ["conflict", "owned by assets/kenney.zip!/Sprites/roof.png"],
   ]);
   expect(r.conflict.canExport).toBe(false);
   expect(r.resolved.items.map((i) => i.outcome)).toEqual(["new", "new"]);

@@ -117,6 +117,45 @@ export function stepText(s: ExportStep): string {
   return s.owner === undefined || s.owner === "" ? "conflict, not exported by burk" : `conflict, owned by ${s.owner}`;
 }
 
+// ownerText is what a row says beside a conflict's target: whom the file
+// belongs to; "" for a step that is no conflict.
+export function ownerText(s: ExportStep): string {
+  void s;
+  return "";
+}
+
+// PlanCounts are the plan panel's facts: how many steps of each outcome.
+export interface PlanCounts {
+  new: number;
+  there: number; // already there
+  conflict: number;
+}
+
+// planCounts counts plan's steps by outcome.
+export function planCounts(plan: ExportPlan): PlanCounts {
+  void plan;
+  return { new: 0, there: 0, conflict: 0 };
+}
+
+// filesText is the main panel's count of the bag: "1 file", "3 files".
+export function filesText(n: number): string {
+  void n;
+  return "";
+}
+
+// CONFLICT_LINE is the plan panel's one line while a conflict stops the export.
+export const CONFLICT_LINE = "";
+
+// CHOOSE_LINE is the plan panel's one line while no game is chosen.
+export const CHOOSE_LINE = "";
+
+// doneText is the plan panel's line once an export copied n files into game.
+export function doneText(n: number, game: string): string {
+  void n;
+  void game;
+  return "";
+}
+
 // canExport says whether plan may run: it plans something and has no
 // conflict, since a conflict refuses the whole export.
 export function canExport(plan: ExportPlan): boolean {
