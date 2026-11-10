@@ -3,7 +3,7 @@
 // one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). the grid's x,
 // the asset page and the pack page add to it; the export tray (/export)
 // reads it, plans it and exports it.
-import { exportPlan, type Asset, type ExportPlan, type ExportRequest, type ExportStep, type Games } from "./api";
+import { asset, exportPlan, games, type Asset, type ExportPlan, type ExportRequest, type ExportStep, type Games } from "./api";
 import { h } from "./dom";
 
 // SELECTION_KEY is where the selection lives in sessionStorage: a json list
@@ -128,6 +128,15 @@ export function canExport(plan: ExportPlan): boolean {
 export interface TrayItem {
   id: string;
   asset: Asset | null;
+}
+
+// loadTray reads what the tray shows: each id in the bag as the index holds
+// it (null once gone), and the games folder's games, or why they could not
+// be read.
+export async function loadTray(ids: string[]): Promise<[TrayItem[], Games | Error]> {
+  const items = Promise.all(ids.map((id): Promise<TrayItem> => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))));
+  const list = games().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+  return Promise.all([items, list]);
 }
 
 // TrayPageOptions are what the tray reads and calls out to.

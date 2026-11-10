@@ -1,22 +1,19 @@
-// main.ts: boots the app and routes it: / is the search (the kind tabs and
-// the panel of slots, the side beside them, the search in the url), /a/<id>
-// an asset (detail.ts), /p/<key> a pack (pack.ts), its grid the search of
-// the pack alone, /export the export tray (tray.ts). the bar (header.ts) is
-// on all of them. x puts the selected slot, or the asset shown, in the bag;
-// space plays the selected audio, or the asset shown. back from an asset,
-// the grid is the one left, scrolled where it was. everything lives inside boot: bun bundles
-// top-level names as globals, where one such as status would be
-// window.status.
-import { asset, games, packInfo, packs, search, type Asset, type Pack, type SearchQuery } from "./api";
+// main.ts: boots the app and routes it: / the search (search.ts, side.ts),
+// /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; its grid the
+// search of the pack alone, ?kind= its tab), /export the tray (tray.ts),
+// the bar (header.ts) on all. back from an asset, the grid is the one left,
+// scrolled where it was. everything lives inside boot: bun bundles
+// top-level names as globals, where one such as status is window.status.
+import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
 import { queryOfURL, renderPackFilter, searchable, urlOfQuery } from "./bar";
 import { renderAssetPage, type AssetPage } from "./detail";
 import { focusedKey, h } from "./dom";
-import { createGrid, PAGE, type Viewport } from "./grid";
+import { createGrid, PAGE, viewOfGrid } from "./grid";
 import { createBar } from "./header";
-import { keyOfPackPath, renderPackPage } from "./pack";
+import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
-import { addToSelection, renderTrayPage, selectedIDs, type TrayItem } from "./tray";
+import { addToSelection, loadTray, renderTrayPage, selectedIDs } from "./tray";
 
 function boot(): void {
   const message = h("p", { class: "message" });
@@ -28,6 +25,8 @@ function boot(): void {
   let bag = new Set<string>();
   // assetPage is the asset shown, null on any other screen.
   let assetPage: AssetPage | null = null;
+  // packPage is the pack page last drawn; shown while its element is in the page.
+  let packPage: PackPage | null = null;
   const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
   const grid = createGrid({
     open: openAsset,
@@ -54,9 +53,10 @@ function boot(): void {
     follow(urlOfQuery(q));
   }
 
-  // follow shows the app's page at path, a new history entry.
+  // follow shows the app's page at path, a new history entry; its state
+  // says it was reached in the app, so escape may go back to where it was.
   function follow(path: string): void {
-    history.pushState(null, "", path);
+    history.pushState({ followed: true }, "", path);
     route(true);
   }
 
@@ -95,32 +95,23 @@ function boot(): void {
     player.play().catch(say);
   }
 
-  function viewOf(): Viewport {
-    const rows = grid.element.firstElementChild;
-    return {
-      scrollTop: grid.element.scrollTop,
-      width: rows instanceof HTMLElement ? rows.clientWidth : grid.element.clientWidth,
-      height: grid.element.clientHeight,
-    };
-  }
-
   function say(e: unknown): void {
     message.replaceChildren(e instanceof Error ? e.message : String(e));
   }
 
   function redraw(): void {
-    grid.update(viewOf()).catch(say);
+    grid.update(viewOfGrid(grid.element)).catch(say);
   }
 
   function showPackFilter(q: SearchQuery): void {
     bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
   }
 
-  // fillGrid shows the first page of q in the grid, for the screen mine,
-  // the search screen's results around it when shownResults; the grid asks for
-  // the pages after it as it scrolls.
-  async function fillGrid(q: SearchQuery, mine: number, shownResults: boolean): Promise<void> {
-    const first = await search({ ...q, limit: PAGE });
+  // fillGrid shows the first page of q (asked for unless given) in the
+  // grid, for the screen mine, the search screen's results around it when
+  // shownResults; the grid asks for the pages after it as it scrolls.
+  async function fillGrid(q: SearchQuery, mine: number, shownResults: boolean, given: SearchResult | null = null): Promise<void> {
+    const first = given ?? (await search({ ...q, limit: PAGE }));
     if (mine !== shown) return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
     gridPage = here();
@@ -128,7 +119,7 @@ function boot(): void {
     gridTotal = first.total;
     grid.element.scrollTop = 0;
     if (shownResults) results.showResults(q, first.counts, first.total);
-    await grid.update(viewOf());
+    await grid.update(viewOfGrid(grid.element));
   }
 
   // keptGrid says whether the grid holds this page's hits and may be shown
@@ -168,22 +159,32 @@ function boot(): void {
     });
   }
 
-  // showPack shows the pack with key: its facts, licence, tags and nested
-  // packs, and its assets in the grid, kept as it was left as showSearch
-  // keeps it.
+  // showPack shows the pack with key (pack.ts), its grid kept as it was
+  // left as showSearch keeps it.
   async function showPack(key: string, fresh: boolean): Promise<void> {
     const mine = ++shown;
     message.replaceChildren();
     bar.words.value = "";
     showPackFilter({ q: "" });
-    page.replaceChildren(screen);
-    screen.replaceChildren(message);
+    // a tab switch keeps the page and its side; tabs, count and grid change.
+    const same = packPage !== null && packPage.key === key && packPage.element.isConnected;
+    if (!same) {
+      page.replaceChildren(screen);
+      screen.replaceChildren(message);
+    }
     try {
-      const [info, all] = await Promise.all([packInfo(key), listing]);
+      const q: SearchQuery = { q: "", pack: key, kind: kindOfPackSearch(location.search) };
+      const kept = !fresh && gridPage !== "" && gridPage === here();
+      const [info, all, first] = await Promise.all([same ? null : packInfo(key), listing, kept ? null : search({ ...q, limit: PAGE })]);
       if (mine !== shown) return;
-      screen.replaceChildren(message, renderPackPage(info, all, { grid: grid.element, follow }));
+      const { counts, total } = first ?? { counts: gridCounts, total: gridTotal };
+      if (info === null) packPage?.showSearch(counts, total, q.kind);
+      else {
+        packPage = createPackPage(info, all, { grid: grid.element, follow, counts, total, kind: q.kind });
+        screen.replaceChildren(message, packPage.element);
+      }
       if (keptGrid(fresh)) return;
-      await fillGrid({ q: "", pack: key }, mine, false);
+      await fillGrid(q, mine, false, first);
     } catch (e) {
       if (mine === shown) say(e);
     }
@@ -207,8 +208,7 @@ function boot(): void {
     }
   }
 
-  // showTray shows the export tray: each asset in the bag, as the index
-  // holds it, and the games folder's games.
+  // showTray shows the export tray: the bag's assets, the games.
   async function showTray(): Promise<void> {
     const mine = ++shown;
     message.replaceChildren();
@@ -216,12 +216,7 @@ function boot(): void {
     showPackFilter({ q: "" });
     page.replaceChildren(screen);
     screen.replaceChildren(message);
-    const ids = selectedIDs(sessionStorage);
-    const items = Promise.all(
-      ids.map((id): Promise<TrayItem> => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))),
-    );
-    const list = games().catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
-    const [held, picked] = await Promise.all([items, list]);
+    const [held, picked] = await loadTray(selectedIDs(sessionStorage));
     if (mine !== shown) return;
     screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: bagged, follow }));
   }
@@ -239,8 +234,8 @@ function boot(): void {
     else showSearch(fresh);
   }
 
-  // back leaves an asset: to the search or pack it was opened from, or else
-  // to /.
+  // back leaves an asset or a pack: to the page it was reached from in the
+  // app, or else to /.
   function back(): void {
     if (history.state !== null) history.back();
     else go({ q: "" });
@@ -260,6 +255,11 @@ function boot(): void {
       return;
     }
     if (location.pathname === "/export") return;
+    if (e.key === "Escape" && keyOfPackPath(location.pathname) !== null) {
+      e.preventDefault();
+      back();
+      return;
+    }
     const a = grid.selectedAsset;
     if (e.key === "x") {
       if (a !== null) select(a.id);

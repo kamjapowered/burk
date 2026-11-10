@@ -64,6 +64,13 @@ export interface Grid {
   key(key: string): boolean;
 }
 
+// viewOfGrid is what the grid's scroller el shows now: its scroll, its
+// rows' width (the scrollbar left out) and its height.
+export function viewOfGrid(el: HTMLElement): Viewport {
+  const rows = el.firstElementChild;
+  return { scrollTop: el.scrollTop, width: rows instanceof HTMLElement ? rows.clientWidth : el.clientWidth, height: el.clientHeight };
+}
+
 // createGrid returns an empty grid. a click on a tile selects it.
 export function createGrid(opts: GridOptions): Grid {
   const tiles = opts.tiles ?? TILES;

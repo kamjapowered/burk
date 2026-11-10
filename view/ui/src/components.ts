@@ -6,8 +6,9 @@
 // never an <img>: an img in a slot is the asset's own thumbnail.
 import { h, type Child } from "./dom";
 
-// ICONS are the one-colour glyphs: the all tab, each kind, and remove.
-export const ICONS = ["all", "image", "audio", "font", "model", "archive", "other", "remove"] as const;
+// ICONS are the one-colour glyphs: the all tab, each kind, remove, and
+// open (a link to a file in a tab of its own).
+export const ICONS = ["all", "image", "audio", "font", "model", "archive", "other", "remove", "open"] as const;
 export type IconName = (typeof ICONS)[number];
 
 // SPRITES are the coloured ones: the logo's and packs' jar, the assets'

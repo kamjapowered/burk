@@ -1,0 +1,164 @@
+/* the pack page (decisions/0013, 0017): the kind tabs over the main panel
+   (search.css draws both), its heading with the count at the right, and
+   the side (side.css): about with its tags and nested packs, the licence
+   form or its facts, the keys. */
+
+section.pack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-l);
+}
+
+.pack-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pack .panel .heading .count {
+  flex: none;
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+/* about: the tags as marks, the add field, the packs nested in it */
+.pack .tags {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pack .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pack .tag-list:empty,
+.pack .nested:empty {
+  display: none;
+}
+
+.pack .tag-search {
+  color: inherit;
+  text-decoration: none;
+}
+
+.pack .nested {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 132px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.pack .nested-pack {
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--body);
+  color: var(--ink);
+}
+
+/* the licence: a note mark, the question, the choices, show all, the
+   label, confirm; or, confirmed, its facts */
+.pack .licence-unconfirmed {
+  align-self: flex-start;
+  border-color: var(--muted);
+  color: var(--muted);
+  cursor: default;
+}
+
+.licence-question {
+  font: var(--body);
+  color: var(--ink);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+}
+
+/* a choice: its radio and name (a click on either checks it), then a
+   candidate's open glyph, the link to the file */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  padding: 6px 0;
+  font: var(--body);
+  color: var(--ink);
+}
+
+.choice-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.choice-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+/* a link to a file in a tab of its own: --accent, its open glyph */
+.candidate-file,
+.pack .licence .licence-file {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+
+.candidate-file {
+  padding: 2px;
+}
+
+/* a radio is figma's box: a 2 px edge with its corners cut on --tile;
+   checked, an --accent edge and a 6 px --accent dot */
+.choice input[type="radio"] {
+  flex: none;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  appearance: none;
+  border: 2px solid var(--edge);
+  background: var(--tile);
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px);
+  cursor: pointer;
+}
+
+.choice input[type="radio"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--tile);
+}
+
+.pack .show-all {
+  align-self: flex-start;
+}
+
+.pack .licence .licence-file {
+  text-underline-offset: 3px;
+}
+
+.confirm-licence:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
