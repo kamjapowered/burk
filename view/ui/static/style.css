@@ -1,24 +1,106 @@
+/* the foundations (decisions/0013): the 11 colour tokens, dark by default
+   and light by prefers-color-scheme; the two fonts and six text styles; the
+   three spaces; the frame. nothing below writes a colour of its own. */
+
+@font-face {
+  font-family: "Pixelify Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/pixelify-sans.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Karla";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/fonts/karla.woff2") format("woff2");
+}
+
 :root {
   color-scheme: dark light;
-  --bg: #16171a;
-  --surface: #202226;
-  --line: #34373d;
-  --ink: #e6e6e6;
-  --muted: #8b8f97;
-  --accent: #6aa9ff;
-  --tile: #2a2c31;
+  --bg: #161412;
+  --surface: #211e1b;
+  --tile: #4a453f;
+  --check: #55504a;
+  --edge: #8a8279;
+  --ink: #f0ebe3;
+  --muted: #cfc7bb;
+  --accent: #ff7a63;
+  --on-accent: #1f0b07;
+  --new: #7ad6a0;
+  --there: #9dbff4;
+
+  --display: 500 24px/28px "Pixelify Sans", sans-serif;
+  --title: 500 16px/20px "Pixelify Sans", sans-serif;
+  --ui: 500 13px/16px "Pixelify Sans", sans-serif;
+  --ui-small: 400 11px/14px "Pixelify Sans", sans-serif;
+  --body: 400 13px/18px "Karla", sans-serif;
+  --small: 400 11px/14px "Karla", sans-serif;
+
+  --space-s: 8px;
+  --space-m: 16px;
+  --space-l: 24px;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f4f4f5;
-    --surface: #ffffff;
-    --line: #d6d7da;
-    --ink: #1b1c1f;
-    --muted: #6b6f77;
-    --accent: #1f6feb;
-    --tile: #e8e9eb;
+    --bg: #ebe3d3;
+    --surface: #f7f2e8;
+    --tile: #e6dccb;
+    --check: #ddd1bc;
+    --edge: #4a3a2c;
+    --ink: #2b211a;
+    --muted: #665646;
+    --accent: #a82c22;
+    --on-accent: #fffaf0;
+    --new: #256a3f;
+    --there: #2e5288;
   }
+}
+
+/* the frame: a 2 px --edge with the corner pixel (2 css px) cut away. a
+   pressable frame has one more pixel of edge at the bottom, dropped to the
+   frame's while held down; a selected one an --accent edge and a 2 px
+   --accent ring inside it; the active tab no bottom edge, its sides running
+   down into the panel below. clip-path at whole css pixels keeps the cut
+   exact at any device scale; --notch is the cut's height at the bottom. */
+.frame {
+  --notch: 2px;
+  box-sizing: border-box;
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  clip-path: polygon(
+    2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px,
+    100% calc(100% - var(--notch)), calc(100% - 2px) calc(100% - var(--notch)),
+    calc(100% - 2px) 100%, 2px 100%,
+    2px calc(100% - var(--notch)), 0 calc(100% - var(--notch)), 0 2px, 2px 2px
+  );
+}
+
+.frame.pressable {
+  --notch: 4px;
+  border-bottom-width: 4px;
+  cursor: pointer;
+}
+
+.frame.pressable:active {
+  --notch: 2px;
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+.frame.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.frame.tab-on {
+  --notch: 0px;
+  border-bottom-width: 0;
 }
 
 body {
@@ -39,7 +121,7 @@ header {
   gap: 8px 12px;
   padding: 8px 12px;
   background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--edge);
 }
 
 header input[type="search"] {
@@ -48,7 +130,7 @@ header input[type="search"] {
   padding: 6px 8px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   font: inherit;
 }
@@ -68,7 +150,7 @@ header input[type="search"]:focus,
   padding: 4px 10px;
   background: var(--bg);
   color: var(--muted);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   font: inherit;
   cursor: pointer;
@@ -84,7 +166,7 @@ header input[type="search"]:focus,
   padding: 4px 6px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   font: inherit;
 }
@@ -142,8 +224,8 @@ main > .message {
 .asset .preview.image img {
   /* a checkerboard, so transparency reads */
   background-color: var(--tile);
-  background-image: linear-gradient(45deg, var(--surface) 25%, transparent 25%, transparent 75%, var(--surface) 75%),
-    linear-gradient(45deg, var(--surface) 25%, transparent 25%, transparent 75%, var(--surface) 75%);
+  background-image: linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%),
+    linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 8px 8px;
 }
@@ -330,7 +412,7 @@ main > .message {
 
 .tag {
   padding: 2px 4px 2px 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 12px;
 }
 
@@ -341,7 +423,7 @@ main > .message {
   padding: 4px 8px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   font: inherit;
 }
@@ -410,7 +492,7 @@ main > .message {
   gap: 12px;
   padding: 4px 8px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
 }
 
@@ -459,7 +541,7 @@ main > .message {
   padding: 4px 8px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 4px;
   font: inherit;
 }

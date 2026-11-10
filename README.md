@@ -138,7 +138,7 @@ as a png kept in `~/.cache/burk/thumbs/<crc32>-<size>.png` (or under
 its decode would hold over 256 MB (pixels × bytes a pixel: 4 for 8-bit rgba, 8 for
 16-bit), one that does not decode, or anything not an image is a 404,
 and the tile shows its extension; two thumbnails are made at once, the rest wait,
-a cancelled request leaving the queue; a kept file that is no png is made again), `/app.js`, `/style.css`, and
+a cancelled request leaving the queue; a kept file that is no png is made again), `/app.js`, `/style.css`, `/fonts/<name>.woff2` (the ui's two fonts, embedded), and
 `index.html` for any other path, under a policy of `'self'` only: no inline script or style, no frame, no object. every error is `{"error": "…"}` as json.
 serve keeps each zip on disk open across requests, opening it again when its size
 or mtime changes and dropping it when it is gone; zips nested in zips are read

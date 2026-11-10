@@ -10,7 +10,8 @@ import (
 //go:embed static
 var static embed.FS
 
-// Files returns the app's files: index.html, app.js and style.css.
+// Files returns the app's files: index.html, app.js, style.css and fonts/,
+// the woff2 fonts with their OFL texts.
 func Files() fs.FS {
 	sub, err := fs.Sub(static, "static")
 	if err != nil {

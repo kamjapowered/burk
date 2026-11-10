@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,7 +36,7 @@ type server struct {
 
 // NewHandler returns burk serve's handler: the api over x, /raw and /thumb
 // out of the packs under roots, and the app's files from static (index.html, app.js,
-// style.css), every request guarded (decisions/0007).
+// style.css, fonts/), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
 	s := &server{x: x, roots: roots, static: static}
 	mux := http.NewServeMux()
@@ -69,6 +70,7 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	})
 	mux.HandleFunc("GET /app.js", s.file("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", s.file("style.css", "text/css; charset=utf-8"))
+	mux.HandleFunc("GET /fonts/{name}", s.font)
 	mux.HandleFunc("/", s.page)
 	return guard(mux)
 }
@@ -131,6 +133,19 @@ func (s *server) file(name, contentType string) http.HandlerFunc {
 		w.Header().Set("Content-Type", contentType)
 		w.Write(b)
 	}
+}
+
+// font serves one of the ui's woff2 fonts from static/fonts: burk's own
+// origin, so the page's csp needs no font-src of its own.
+func (s *server) font(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	b, err := fs.ReadFile(s.static, "fonts/"+name)
+	if err != nil || !strings.HasSuffix(name, ".woff2") {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no font /fonts/%s in the ui", name))
+		return
+	}
+	w.Header().Set("Content-Type", "font/woff2")
+	w.Write(b)
 }
 
 // shape is a json shape of api.go.
