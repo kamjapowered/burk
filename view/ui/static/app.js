@@ -449,6 +449,7 @@ function createBar(opts) {
   const words = h("input", {
     type: "search",
     "aria-label": "find",
+    oninput: () => opts.typed(words.value),
     onkeydown: (e) => {
       if (e instanceof KeyboardEvent && e.key === "Enter")
         opts.find(words.value);
@@ -782,6 +783,237 @@ function renderTags(a, message) {
   });
   draw(a);
   return panel("tags", "tags", null, list, field("add", input, keycap("enter")));
+}
+
+// view/ui/src/pack_licence.ts
+var CANDIDATES_SHOWN = 3;
+function rawLink(p, file, cls, name) {
+  const id = p.ids[file] ?? "";
+  const attrs = { class: cls, href: `/raw/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener", title: `open ${file}` };
+  return name ? h("a", attrs, file, icon("open")) : h("a", { ...attrs, "aria-label": `open ${file}` }, icon("open"));
+}
+function fact(term, value) {
+  return h("div", { class: "fact" }, h("dt", {}, term), value);
+}
+function renderLicence(p, message) {
+  const section = h("section", { class: "licence frame" });
+  const draw = (now) => {
+    section.replaceChildren(h("div", { class: "heading" }, h("h2", {}, "licence")));
+    if (now.licence !== null)
+      section.append(renderConfirmed(now, now.licence));
+    else
+      section.append(...renderForm(now, message, draw));
+  };
+  draw(p);
+  return section;
+}
+function renderConfirmed(p, l) {
+  const file = l.file !== undefined && l.file !== "" ? rawLink(p, l.file, "licence-file", true) : h("span", { class: "licence-none" }, "no licence file");
+  const facts = h("dl", { class: "facts" }, fact("file", h("dd", {}, file)));
+  if (l.label !== undefined && l.label !== "")
+    facts.append(fact("label", h("dd", { class: "licence-label" }, l.label)));
+  return facts;
+}
+function renderForm(p, message, draw) {
+  const files = p.candidates ?? [];
+  let picked = files[0] ?? "";
+  const radio = (file) => {
+    const attrs = { type: "radio", name: "licence", value: file, onchange: () => picked = file };
+    if (file === picked)
+      attrs.checked = "";
+    return h("input", attrs);
+  };
+  const choices = h("div", { class: "choices", role: "radiogroup", "aria-label": "which file is the licence?" });
+  const pick = (file, name) => h("label", { class: "choice-label" }, radio(file), h("span", { class: "choice-name" }, name));
+  const drawChoices = (shown) => choices.replaceChildren(...shown.map((f) => h("div", { class: "candidate choice", "data-file": f }, pick(f, f), rawLink(p, f, "candidate-file", false))), h("div", { class: "no-licence choice" }, pick("", "no licence file")));
+  drawChoices(files.slice(0, CANDIDATES_SHOWN));
+  const parts = [h("span", { class: "mark frame licence-unconfirmed" }, "not confirmed"), h("p", { class: "licence-question" }, "which file is the licence?"), choices];
+  if (files.length > CANDIDATES_SHOWN) {
+    const more = h("button", { type: "button", class: "show-all button frame pressable", onclick: () => {
+      more.remove();
+      drawChoices(files);
+    } }, `show all ${files.length}`);
+    parts.push(more);
+  }
+  const label = h("input", { type: "text", class: "licence-label-input", "aria-label": "licence label" });
+  const confirm = () => {
+    const named = label.value.trim();
+    const l = picked === "" ? { none: true } : { file: picked };
+    button.disabled = true;
+    putLicence(p.key, named === "" ? l : { ...l, label: named }).then((after) => {
+      message.replaceChildren();
+      draw(after);
+    }).catch((e) => {
+      button.disabled = false;
+      message.replaceChildren(e instanceof Error ? e.message : String(e));
+    });
+  };
+  const button = h("button", { type: "button", class: "confirm-licence button frame pressable primary", onclick: confirm }, "confirm");
+  parts.push(field("label", label), button);
+  return parts;
+}
+
+// view/ui/src/pack.ts
+function packPath(key, kind) {
+  const path = `/p/${encodeURIComponent(key)}`;
+  return kind === undefined || kind === "" ? path : `${path}?${new URLSearchParams({ kind })}`;
+}
+function keyOfPackPath(pathname) {
+  const m = pathname.match(/^\/p\/([^/]+)$/);
+  if (m === null)
+    return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
+}
+function kindOfPackSearch(search) {
+  const kind = new URLSearchParams(search).get("kind") ?? "";
+  return kind === "" ? undefined : kind;
+}
+var PACK_KEYS = [
+  ["arrows", "move"],
+  ["enter", "open"],
+  ["space", "play"],
+  ["x", "put in bag"],
+  ["esc", "back"]
+];
+function nestedPacks(key, all) {
+  return all.filter((p) => p.key.startsWith(`${key}!/`)).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+function insideText(packs, notIndexed) {
+  const parts = [];
+  if (packs > 0)
+    parts.push(`${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`);
+  if (notIndexed > 0)
+    parts.push(`${numberText(notIndexed)} not indexed`);
+  return parts.join(", ");
+}
+function assetsText(n) {
+  return `${numberText(n)} ${n === 1 ? "asset" : "assets"}`;
+}
+function createPackPage(p, all, opts) {
+  const tabs = h("div", { class: "tabs-slot" });
+  const count = h("span", { class: "count" });
+  const message = h("p", { class: "message" });
+  const heading = h("div", { class: "heading" }, sprite("jar"), h("h2", {}, p.name), count);
+  const main = h("div", { class: "pack-main" }, tabs, h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, heading, message, opts.grid));
+  const legend = panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d)));
+  const side = h("aside", { class: "side" }, renderAbout(p, nestedPacks(p.key, all), message, opts.follow), renderLicence(p, message), legend);
+  const page = {
+    key: p.key,
+    element: h("section", { class: "pack", "data-key": p.key }, main, side),
+    showSearch(counts, total, kind) {
+      tabs.replaceChildren(renderTabs(counts, kind, (k) => opts.follow(packPath(p.key, k))));
+      count.replaceChildren(assetsText(total));
+    },
+    showVerb(verb) {
+      setKeyDoes(legend, "x", verb);
+    }
+  };
+  const counts = opts.counts ?? p.kinds;
+  page.showSearch(counts, opts.total ?? (opts.kind === undefined ? KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0) : counts[opts.kind] ?? 0), opts.kind);
+  return page;
+}
+function renderAbout(p, nested, message, follow) {
+  const rows = [
+    ["kind", p.kind],
+    ["size", sizeText(p.size)]
+  ];
+  const inside = insideText(nested.length, p.kinds.archive ?? 0);
+  if (inside !== "")
+    rows.push(["inside", inside]);
+  const facts = h("dl", { class: "facts" });
+  for (const [term, value] of rows)
+    facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
+  return panel("about", "about", null, facts, renderPackTags(p, message, follow), renderNested(nested, follow));
+}
+function renderPackTags(p, message, follow) {
+  const list = h("div", { class: "tag-list" });
+  const input = h("input", { type: "text", class: "tag-input", "aria-label": "tag the pack" });
+  const edit = (words, remove) => {
+    putPackTags(p.key, remove ? { words, remove } : { words }).then((after) => {
+      message.replaceChildren();
+      if (!remove)
+        input.value = "";
+      draw(after);
+    }).catch((e) => message.replaceChildren(e instanceof Error ? e.message : String(e)));
+  };
+  const draw = (now) => {
+    list.replaceChildren(...now.tags.map((t) => h("span", { class: "tag mark frame", "data-tag": t }, appLink(urlOfQuery({ q: "", tag: t }), "tag-search", t, follow), h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${t}`, onclick: () => edit([t], true) }, icon("remove")))));
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter")
+      return;
+    const words = tagWords(input.value);
+    if (words.length > 0)
+      edit(words, false);
+  });
+  draw(p);
+  return h("div", { class: "tags" }, list, field("add", input, keycap("enter")));
+}
+function renderNested(packs, follow) {
+  return h("div", { class: "nested" }, ...packs.map((p) => appLink(packPath(p.key), "nested-pack", p.name, follow)));
+}
+function appLink(path, cls, text, follow) {
+  return h("a", {
+    class: cls,
+    href: path,
+    onclick: (e) => {
+      if (!(e instanceof MouseEvent) || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+        return;
+      e.preventDefault();
+      follow(path);
+    }
+  }, text);
+}
+
+// view/ui/src/find_typing.ts
+var PAUSE = 150;
+function typedQuery(pathname, search, words) {
+  if (pathname === "/")
+    return { ...queryOfURL(search), q: words };
+  const pack = keyOfPackPath(pathname);
+  if (pack === null)
+    return { q: words };
+  const q = { q: words, pack };
+  const kind = kindOfPackSearch(search);
+  if (kind !== undefined)
+    q.kind = kind;
+  return q;
+}
+function createFindTyping(opts, pause = PAUSE) {
+  let timer;
+  let burst = false;
+  function drop() {
+    if (timer !== undefined)
+      clearTimeout(timer);
+    timer = undefined;
+  }
+  function commit(words, typed) {
+    drop();
+    const { pathname, search } = opts.here();
+    const path = urlOfQuery(typedQuery(pathname, search, words));
+    const same = path === pathname + search;
+    if (typed && same)
+      return;
+    opts.show(path, burst || same);
+    burst = typed;
+  }
+  return {
+    typed(words) {
+      drop();
+      timer = setTimeout(() => commit(words, true), pause);
+    },
+    entered(words) {
+      commit(words, false);
+    },
+    end() {
+      drop();
+      burst = false;
+    }
+  };
 }
 
 // view/ui/src/grid_layout.ts
@@ -1223,190 +1455,6 @@ function createSpots(grid) {
       return drawn;
     }
   };
-}
-
-// view/ui/src/pack_licence.ts
-var CANDIDATES_SHOWN = 3;
-function rawLink(p, file, cls, name) {
-  const id = p.ids[file] ?? "";
-  const attrs = { class: cls, href: `/raw/${encodeURIComponent(id)}`, target: "_blank", rel: "noopener", title: `open ${file}` };
-  return name ? h("a", attrs, file, icon("open")) : h("a", { ...attrs, "aria-label": `open ${file}` }, icon("open"));
-}
-function fact(term, value) {
-  return h("div", { class: "fact" }, h("dt", {}, term), value);
-}
-function renderLicence(p, message) {
-  const section = h("section", { class: "licence frame" });
-  const draw = (now) => {
-    section.replaceChildren(h("div", { class: "heading" }, h("h2", {}, "licence")));
-    if (now.licence !== null)
-      section.append(renderConfirmed(now, now.licence));
-    else
-      section.append(...renderForm(now, message, draw));
-  };
-  draw(p);
-  return section;
-}
-function renderConfirmed(p, l) {
-  const file = l.file !== undefined && l.file !== "" ? rawLink(p, l.file, "licence-file", true) : h("span", { class: "licence-none" }, "no licence file");
-  const facts = h("dl", { class: "facts" }, fact("file", h("dd", {}, file)));
-  if (l.label !== undefined && l.label !== "")
-    facts.append(fact("label", h("dd", { class: "licence-label" }, l.label)));
-  return facts;
-}
-function renderForm(p, message, draw) {
-  const files = p.candidates ?? [];
-  let picked = files[0] ?? "";
-  const radio = (file) => {
-    const attrs = { type: "radio", name: "licence", value: file, onchange: () => picked = file };
-    if (file === picked)
-      attrs.checked = "";
-    return h("input", attrs);
-  };
-  const choices = h("div", { class: "choices", role: "radiogroup", "aria-label": "which file is the licence?" });
-  const pick = (file, name) => h("label", { class: "choice-label" }, radio(file), h("span", { class: "choice-name" }, name));
-  const drawChoices = (shown) => choices.replaceChildren(...shown.map((f) => h("div", { class: "candidate choice", "data-file": f }, pick(f, f), rawLink(p, f, "candidate-file", false))), h("div", { class: "no-licence choice" }, pick("", "no licence file")));
-  drawChoices(files.slice(0, CANDIDATES_SHOWN));
-  const parts = [h("span", { class: "mark frame licence-unconfirmed" }, "not confirmed"), h("p", { class: "licence-question" }, "which file is the licence?"), choices];
-  if (files.length > CANDIDATES_SHOWN) {
-    const more = h("button", { type: "button", class: "show-all button frame pressable", onclick: () => {
-      more.remove();
-      drawChoices(files);
-    } }, `show all ${files.length}`);
-    parts.push(more);
-  }
-  const label = h("input", { type: "text", class: "licence-label-input", "aria-label": "licence label" });
-  const confirm = () => {
-    const named = label.value.trim();
-    const l = picked === "" ? { none: true } : { file: picked };
-    button.disabled = true;
-    putLicence(p.key, named === "" ? l : { ...l, label: named }).then((after) => {
-      message.replaceChildren();
-      draw(after);
-    }).catch((e) => {
-      button.disabled = false;
-      message.replaceChildren(e instanceof Error ? e.message : String(e));
-    });
-  };
-  const button = h("button", { type: "button", class: "confirm-licence button frame pressable primary", onclick: confirm }, "confirm");
-  parts.push(field("label", label), button);
-  return parts;
-}
-
-// view/ui/src/pack.ts
-function packPath(key, kind) {
-  const path = `/p/${encodeURIComponent(key)}`;
-  return kind === undefined || kind === "" ? path : `${path}?${new URLSearchParams({ kind })}`;
-}
-function keyOfPackPath(pathname) {
-  const m = pathname.match(/^\/p\/([^/]+)$/);
-  if (m === null)
-    return null;
-  try {
-    return decodeURIComponent(m[1]);
-  } catch {
-    return null;
-  }
-}
-function kindOfPackSearch(search) {
-  const kind = new URLSearchParams(search).get("kind") ?? "";
-  return kind === "" ? undefined : kind;
-}
-var PACK_KEYS = [
-  ["arrows", "move"],
-  ["enter", "open"],
-  ["space", "play"],
-  ["x", "put in bag"],
-  ["esc", "back"]
-];
-function nestedPacks(key, all) {
-  return all.filter((p) => p.key.startsWith(`${key}!/`)).sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-}
-function insideText(packs, notIndexed) {
-  const parts = [];
-  if (packs > 0)
-    parts.push(`${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`);
-  if (notIndexed > 0)
-    parts.push(`${numberText(notIndexed)} not indexed`);
-  return parts.join(", ");
-}
-function assetsText(n) {
-  return `${numberText(n)} ${n === 1 ? "asset" : "assets"}`;
-}
-function createPackPage(p, all, opts) {
-  const tabs = h("div", { class: "tabs-slot" });
-  const count = h("span", { class: "count" });
-  const message = h("p", { class: "message" });
-  const heading = h("div", { class: "heading" }, sprite("jar"), h("h2", {}, p.name), count);
-  const main = h("div", { class: "pack-main" }, tabs, h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, heading, message, opts.grid));
-  const legend = panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d)));
-  const side = h("aside", { class: "side" }, renderAbout(p, nestedPacks(p.key, all), message, opts.follow), renderLicence(p, message), legend);
-  const page = {
-    key: p.key,
-    element: h("section", { class: "pack", "data-key": p.key }, main, side),
-    showSearch(counts, total, kind) {
-      tabs.replaceChildren(renderTabs(counts, kind, (k) => opts.follow(packPath(p.key, k))));
-      count.replaceChildren(assetsText(total));
-    },
-    showVerb(verb) {
-      setKeyDoes(legend, "x", verb);
-    }
-  };
-  const counts = opts.counts ?? p.kinds;
-  page.showSearch(counts, opts.total ?? (opts.kind === undefined ? KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0) : counts[opts.kind] ?? 0), opts.kind);
-  return page;
-}
-function renderAbout(p, nested, message, follow) {
-  const rows = [
-    ["kind", p.kind],
-    ["size", sizeText(p.size)]
-  ];
-  const inside = insideText(nested.length, p.kinds.archive ?? 0);
-  if (inside !== "")
-    rows.push(["inside", inside]);
-  const facts = h("dl", { class: "facts" });
-  for (const [term, value] of rows)
-    facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
-  return panel("about", "about", null, facts, renderPackTags(p, message, follow), renderNested(nested, follow));
-}
-function renderPackTags(p, message, follow) {
-  const list = h("div", { class: "tag-list" });
-  const input = h("input", { type: "text", class: "tag-input", "aria-label": "tag the pack" });
-  const edit = (words, remove) => {
-    putPackTags(p.key, remove ? { words, remove } : { words }).then((after) => {
-      message.replaceChildren();
-      if (!remove)
-        input.value = "";
-      draw(after);
-    }).catch((e) => message.replaceChildren(e instanceof Error ? e.message : String(e)));
-  };
-  const draw = (now) => {
-    list.replaceChildren(...now.tags.map((t) => h("span", { class: "tag mark frame", "data-tag": t }, appLink(urlOfQuery({ q: "", tag: t }), "tag-search", t, follow), h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${t}`, onclick: () => edit([t], true) }, icon("remove")))));
-  };
-  input.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter")
-      return;
-    const words = tagWords(input.value);
-    if (words.length > 0)
-      edit(words, false);
-  });
-  draw(p);
-  return h("div", { class: "tags" }, list, field("add", input, keycap("enter")));
-}
-function renderNested(packs, follow) {
-  return h("div", { class: "nested" }, ...packs.map((p) => appLink(packPath(p.key), "nested-pack", p.name, follow)));
-}
-function appLink(path, cls, text, follow) {
-  return h("a", {
-    class: cls,
-    href: path,
-    onclick: (e) => {
-      if (!(e instanceof MouseEvent) || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
-        return;
-      e.preventDefault();
-      follow(path);
-    }
-  }, text);
 }
 
 // view/ui/src/search.ts
@@ -1870,8 +1918,12 @@ function boot() {
   const bag = createBag({ counted: (n) => bar.countBag(n), side, grid, packPage: () => packPage, assetPage: () => assetPage }, sessionStorage);
   const stepper = createStepper({ grid, gridPage: () => gridPage, show: () => route(false), failed: say });
   const spots = createSpots(grid);
-  const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
-  const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
+  const results = createSearchPanel({ grid: grid.element, go: (q) => go({ ...q, q: bar.words.value }), keys: (on) => side.showKeys(on) });
+  const typing = createFindTyping({ here: () => location, show: (path, replace) => {
+    history[replace ? "replaceState" : "pushState"]({ followed: true }, "", path);
+    route(true);
+  } });
+  const bar = createBar({ find: (words) => typing.entered(words), typed: (words) => typing.typed(words), follow });
   let listed = [];
   const listing = packs();
   let shown = 0;
@@ -1904,7 +1956,7 @@ function boot() {
     grid.update(viewOfGrid(grid.element)).catch(say);
   }
   function showPackFilter(q) {
-    bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
+    bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, q: bar.words.value, pack })));
   }
   async function fillGrid(q, mine, shownResults, given = null) {
     const first = given ?? await search({ ...q, limit: PAGE });
@@ -1930,7 +1982,8 @@ function boot() {
     message.replaceChildren();
     side.forgetPacks();
     const q = queryOfURL(location.search);
-    bar.words.value = q.q;
+    if (bar.words.value !== q.q)
+      bar.words.value = q.q;
     showPackFilter(q);
     results.showMark(q);
     page.replaceChildren(screen, side.element);
@@ -2010,6 +2063,7 @@ function boot() {
     screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }));
   }
   function route(fresh) {
+    typing.end();
     spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;

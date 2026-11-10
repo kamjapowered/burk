@@ -1,16 +1,17 @@
 // main.ts: boots the app and routes it: / the search (search.ts, side.ts),
-// /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; its grid the
-// search of the pack alone, ?kind= its tab), /export the export screen (tray_page.ts),
-// the bar (header.ts) on all. each tab keeps its spot (grid_spot.ts); back
+// /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; ?kind= its tab),
+// /export the export screen (tray_page.ts), the bar (header.ts, find typed
+// into: find_typing.ts) on all. each tab keeps its spot (grid_spot.ts); back
 // from an asset, the grid is the one left, on the asset ← and → stepped to
-// (asset_step.ts). everything lives inside boot: bun bundles
-// top-level names as globals, where one such as status is window.status.
+// (asset_step.ts). everything lives inside boot: bun bundles top-level
+// names as globals, where one such as status is window.status.
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
 import { assetOfPath, createStepper, type StepState } from "./asset_step";
 import { createBag } from "./bag";
 import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
 import { readAsset, renderAssetPage, type AssetPage } from "./detail";
 import { focusedKey, h } from "./dom";
+import { createFindTyping } from "./find_typing";
 import { createGrid, PAGE, viewOfGrid } from "./grid";
 import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
@@ -45,8 +46,13 @@ function boot(): void {
   const bag = createBag({ counted: (n) => bar.countBag(n), side, grid, packPage: () => packPage, assetPage: () => assetPage }, sessionStorage);
   const stepper = createStepper({ grid, gridPage: () => gridPage, show: () => route(false), failed: say });
   const spots = createSpots(grid);
-  const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
-  const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
+  // a tab and the mark take the words in find, searched or not.
+  const results = createSearchPanel({ grid: grid.element, go: (q) => go({ ...q, q: bar.words.value }), keys: (on) => side.showKeys(on) });
+  const typing = createFindTyping({ here: () => location, show: (path, replace) => {
+    history[replace ? "replaceState" : "pushState"]({ followed: true }, "", path);
+    route(true);
+  } });
+  const bar = createBar({ find: (words) => typing.entered(words), typed: (words) => typing.typed(words), follow });
   let listed: Pack[] = [];
   const listing = packs();
   // shown counts the screens shown: an answer for an older one is dropped.
@@ -92,7 +98,8 @@ function boot(): void {
   }
 
   function showPackFilter(q: SearchQuery): void {
-    bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
+    // the words are find's: typed and not yet searched, they are kept.
+    bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, q: bar.words.value, pack })));
   }
 
   // fillGrid shows the first page of q (asked for unless given) in the
@@ -127,7 +134,8 @@ function boot(): void {
     // a pack's licence may have been confirmed since: its page is one click away.
     side.forgetPacks();
     const q = queryOfURL(location.search);
-    bar.words.value = q.q;
+    // the words typed are the url's: set again, the caret would jump.
+    if (bar.words.value !== q.q) bar.words.value = q.q;
     showPackFilter(q);
     results.showMark(q);
     page.replaceChildren(screen, side.element);
@@ -211,6 +219,7 @@ function boot(): void {
   // route shows the screen of the url; fresh runs its search again even
   // when the grid holds it.
   function route(fresh: boolean): void {
+    typing.end();
     spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;

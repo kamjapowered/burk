@@ -1,5 +1,5 @@
 // header.ts: the bar on every screen (decisions/0013, design/ui.md): the
-// logo, the find field (its / key), the pack select, and three counters:
+// logo, the find field (its / key; it searches as it is typed into), the pack select, and three counters:
 // coins (the assets in the index), jars (its packs) and the bag, whose
 // counter opens /export.
 import type { Pack } from "./api";
@@ -10,6 +10,7 @@ import { h, type Child } from "./dom";
 // BarOptions are what the bar calls out to.
 export interface BarOptions {
   find: (words: string) => void; // enter in the find field
+  typed: (words: string) => void; // the find field changed
   follow: (path: string) => void; // an in-app link
 }
 
@@ -44,6 +45,7 @@ export function createBar(opts: BarOptions): Bar {
   const words = h("input", {
     type: "search",
     "aria-label": "find",
+    oninput: () => opts.typed(words.value),
     onkeydown: (e: Event) => {
       if (e instanceof KeyboardEvent && e.key === "Enter") opts.find(words.value);
     },
