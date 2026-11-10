@@ -13,8 +13,8 @@ import (
 // NewQuery returns the query of burk search's arguments: terms split into
 // words wherever the index splits them, a trailing * making a word's last
 // part a prefix, nothing else read as fts syntax. kind "" is every kind,
-// tag "" every asset. a tag alone, with no term, is a query, and so is a
-// pack alone: Search refuses a query with no term, no tag and no pack.
+// tag "" every asset. no term and no tag is every asset, of kind and of
+// Search's pack: what holds no letter or digit, "" or * or -, is no term.
 func NewQuery(terms []string, kind, tag string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}
 	if tag != "" {
@@ -70,18 +70,11 @@ func parseKind(name string) (model.Kind, error) {
 // the asker's mistake, not the index's.
 var ErrNoPack = errors.New("no pack")
 
-// ErrNoWord is Search's error when it is given no term, no tag and no
-// pack: nothing to look for.
-var ErrNoWord = errors.New("search needs a word to look for: burk search door*, burk search --tag ui, or burk search --pack <key>")
-
 // Search returns the assets matching q in the pack whose name or key is
 // pack and in every zip nested in it, at any depth, or in every pack when
-// pack is "". a zip inside a folder is not nested: its key has no !/. a
-// pack with no term and no tag is every asset of it, sorted by path.
+// pack is "". a zip inside a folder is not nested: its key has no !/. no
+// term and no tag is every asset, sorted by pack key, then path.
 func (x *Index) Search(q model.Query, pack string) (model.Page, error) {
-	if len(q.Terms) == 0 && q.Tag == "" && pack == "" {
-		return model.Page{}, ErrNoWord
-	}
 	if pack != "" {
 		p, ok, err := x.findPack(pack)
 		if err != nil {

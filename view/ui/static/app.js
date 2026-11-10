@@ -168,9 +168,6 @@ function urlOfQuery(q) {
     params.set("tag", q.tag);
   return `/?${params}`;
 }
-function searchable(q) {
-  return q.q.trim() !== "" || (q.pack ?? "") !== "" || (q.tag ?? "") !== "";
-}
 function renderPackFilter(packs, selected, pick) {
   const option = (value, text) => h("option", value === (selected ?? "") ? { value, selected: "" } : { value }, text);
   const select = h("select", {
@@ -186,8 +183,13 @@ function numberText(n) {
 function foundText(total) {
   return `${numberText(total)} found`;
 }
-function startText(assets, packs) {
-  return `search ${numberText(assets)} ${assets === 1 ? "asset" : "assets"} in ${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`;
+function headingText(q, total) {
+  if (!everyAsset(q))
+    return foundText(total);
+  return `${numberText(total)} ${total === 1 ? "asset" : "assets"}`;
+}
+function everyAsset(q) {
+  return q.q.trim() === "" && (q.tag ?? "") === "";
 }
 function nothingText(q) {
   return `nothing matches “${q}”`;
@@ -977,33 +979,25 @@ function createSearchPanel(opts) {
   const count = h("h2", { class: "count" });
   const mark = h("span", { class: "mark-slot" });
   const tabs = h("div", { class: "tabs-slot" });
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID });
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
+  let shown = { q: "" };
   return {
     tabs,
     panel,
     counted(total) {
-      count.replaceChildren(foundText(total));
+      count.replaceChildren(headingText(shown, total));
     },
     showMark(q) {
       mark.replaceChildren(renderTagMark(q.tag, () => opts.go({ ...q, tag: undefined })));
     },
     showResults(q, counts, total) {
+      shown = q;
       tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => opts.go({ ...q, kind })));
-      count.replaceChildren(foundText(total));
-      const body = total === 0 ? h("p", { class: "nothing" }, nothingText(q.q.trim() || (q.tag ?? ""))) : opts.grid;
-      panel.setAttribute("role", "tabpanel");
+      count.replaceChildren(headingText(q, total));
+      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
+      const body = total === 0 ? h("p", { class: "nothing" }, nothing) : opts.grid;
       panel.replaceChildren(h("div", { class: "panel-head" }, count, mark), body);
       opts.keys(total > 0);
-    },
-    showStart(packs) {
-      tabs.replaceChildren();
-      panel.removeAttribute("role");
-      const line = h("p", { class: "start-title" });
-      packs.then((all) => line.replaceChildren(startText(all.reduce((n, p) => n + p.assets, 0), all.length)), () => {
-        return;
-      });
-      panel.replaceChildren(h("div", { class: "start" }, line, h("p", { class: "start-how" }, "by name, pack or tag"), keyRow("/", "find")));
-      opts.keys(false);
     }
   };
 }
@@ -1542,13 +1536,6 @@ function boot() {
     showPackFilter(q);
     results.showMark(q);
     page.replaceChildren(screen, side.element);
-    if (!searchable(q)) {
-      screen.replaceChildren(message, results.panel);
-      grid.show({ total: 0, counts: {}, hits: [] }, () => Promise.reject(new Error("no search")));
-      gridPage = "";
-      results.showStart(listing);
-      return;
-    }
     screen.replaceChildren(message, results.tabs, results.panel);
     if (!fresh && gridPage !== "" && gridPage === here())
       results.showResults(q, gridCounts, gridTotal);

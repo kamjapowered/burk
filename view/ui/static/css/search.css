@@ -1,5 +1,5 @@
 /* the search screen's main column: the kind tabs joined to the panel, the
-   panel's heading, the start and nothing-found lines, the grid of slots. */
+   panel's heading, nothing found's line, the grid of slots. */
 
 /* the kind tabs, joined to the panel: the active one runs 2 px down over
    the panel's top edge, so its sides meet the panel's */
@@ -60,7 +60,6 @@
   color: var(--ink);
 }
 
-.start,
 .nothing {
   flex: 1;
   display: flex;
@@ -69,11 +68,6 @@
   justify-content: center;
   gap: 12px;
   color: var(--muted);
-}
-
-.start-title {
-  font: var(--title);
-  color: var(--ink);
 }
 
 /* the grid of slots; its scrollbar sits in the panel's padding */

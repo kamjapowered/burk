@@ -5,7 +5,7 @@
 // scrolled where it was. everything lives inside boot: bun bundles
 // top-level names as globals, where one such as status is window.status.
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
-import { queryOfURL, renderPackFilter, searchable, urlOfQuery } from "./bar";
+import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
 import { renderAssetPage, type AssetPage } from "./detail";
 import { focusedKey, h } from "./dom";
 import { createGrid, PAGE, viewOfGrid } from "./grid";
@@ -144,13 +144,6 @@ function boot(): void {
     showPackFilter(q);
     results.showMark(q);
     page.replaceChildren(screen, side.element);
-    if (!searchable(q)) {
-      screen.replaceChildren(message, results.panel);
-      grid.show({ total: 0, counts: {}, hits: [] }, () => Promise.reject(new Error("no search")));
-      gridPage = "";
-      results.showStart(listing);
-      return;
-    }
     screen.replaceChildren(message, results.tabs, results.panel);
     // the kept grid goes back in its panel before its scroll is set.
     if (!fresh && gridPage !== "" && gridPage === here()) results.showResults(q, gridCounts, gridTotal);

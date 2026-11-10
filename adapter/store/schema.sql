@@ -32,7 +32,21 @@ CREATE TABLE assets (
     duration_ms INTEGER  -- a sound's length
 );
 
+-- every asset, of a pack or of a kind, comes in these orders: a page of the
+-- whole collection reads one of them up to its limit (store/every.go). a
+-- pack and a path are one locator, so no two assets share both.
 CREATE INDEX assets_by_pack ON assets (pack, path);
+CREATE INDEX assets_by_kind ON assets (kind, pack, path);
+
+-- how many assets of each kind a pack holds, written with its assets: the
+-- counts of every asset are sums of these, not a scan. a kind it has none
+-- of has no row.
+CREATE TABLE pack_kinds (
+    pack   TEXT NOT NULL REFERENCES packs (key),
+    kind   TEXT NOT NULL,
+    assets INTEGER NOT NULL,
+    PRIMARY KEY (pack, kind)
+);
 
 -- the index's generation: one row, bumped by every write that changes
 -- assets or their search terms, and started at the build's time in unix ns,

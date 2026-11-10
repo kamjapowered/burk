@@ -21,8 +21,9 @@ type Index interface {
 	Stamps() (Stored, error)
 	// Packs returns every pack the index holds, sorted by key.
 	Packs() ([]model.Pack, error)
-	// Search returns the assets matching q, sorted by fts rank then path, at
-	// most q.Limit, and how many matched in all.
+	// Search returns the assets matching q, sorted by fts rank then path, or
+	// with no word and no tag every asset by pack key then path, at most
+	// q.Limit, and how many matched in all.
 	Search(q model.Query) (model.Page, error)
 	// Asset returns the asset with id; false when the index holds none.
 	Asset(id string) (model.Asset, bool, error)

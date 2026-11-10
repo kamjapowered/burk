@@ -90,7 +90,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := s.x.Search(q, v.Get("pack"))
 	switch {
-	case errors.Is(err, service.ErrNoPack), errors.Is(err, service.ErrNoWord), errors.Is(err, model.ErrBadCursor):
+	case errors.Is(err, service.ErrNoPack), errors.Is(err, model.ErrBadCursor):
 		writeError(w, http.StatusBadRequest, err)
 		return
 	case errors.Is(err, model.ErrStaleCursor):

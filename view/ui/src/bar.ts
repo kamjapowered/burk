@@ -31,12 +31,6 @@ export function urlOfQuery(q: SearchQuery): string {
   return `/?${params}`;
 }
 
-// searchable says whether q asks for anything: words, a pack or a tag. a
-// kind alone is no search, as burk search refuses it.
-export function searchable(q: SearchQuery): boolean {
-  return q.q.trim() !== "" || (q.pack ?? "") !== "" || (q.tag ?? "") !== "";
-}
-
 // renderPackFilter is the pack filter: a select.pack-filter whose first
 // option, value "", is all packs, then an option per pack, its value the
 // key and its text the name, the selected one marked selected. a change
@@ -71,14 +65,14 @@ export function foundText(total: number): string {
 // headingText is the panel's heading over the grid for q: "n assets" when
 // q has no words and no tag (every asset, of a kind or a pack), else "n found".
 export function headingText(q: SearchQuery, total: number): string {
-  void q;
-  void total;
-  return "";
+  if (!everyAsset(q)) return foundText(total);
+  return `${numberText(total)} ${total === 1 ? "asset" : "assets"}`;
 }
 
-// startText is the start screen's line: "search n assets in m packs".
-export function startText(assets: number, packs: number): string {
-  return `search ${numberText(assets)} ${assets === 1 ? "asset" : "assets"} in ${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`;
+// everyAsset says whether q lists every asset of its kind and pack: it
+// holds no words and no tag, as burk search with no terms.
+export function everyAsset(q: SearchQuery): boolean {
+  return q.q.trim() === "" && (q.tag ?? "") === "";
 }
 
 // nothingText is nothing found's line: nothing matches “q”.

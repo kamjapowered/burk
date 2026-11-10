@@ -9,13 +9,14 @@ import (
 )
 
 // newSearch builds burk search: the assets whose name, folders, pack name or
-// tags hold every term, after a refresh.
+// tags hold every term, or every asset with none, after a refresh.
 func newSearch() *cobra.Command {
 	c := &cobra.Command{
-		Use:   "search <terms>",
+		Use:   "search [terms]",
 		Short: "find assets by name, folder, pack name and tag",
 		Long: "search finds the assets whose name, folders, pack name or tags hold every " +
-			"word of terms. _ and - split words; a trailing * makes a word a prefix: door*.",
+			"word of terms. _ and - split words; a trailing * makes a word a prefix: door*. " +
+			"with no terms and no --tag it lists every asset, by pack, then path.",
 	}
 	kind := c.Flags().String("type", "", "only assets of this kind")
 	pack := c.Flags().String("pack", "", "only assets of this pack, by name or key")

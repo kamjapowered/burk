@@ -14,22 +14,25 @@ import (
 // assetColumns are the columns scanAsset reads, of assets as a.
 const assetColumns = `a.id, a.locator, a.pack, a.path, a.kind, a.size, a.crc32, a.width, a.height, a.duration_ms`
 
-// Search returns the assets matching q, sorted by fts rank, then path, then
-// id, at most q.Limit of them, starting after q.After, how many matched in
-// all, and how many of each kind matched with q.Kind ignored. pages are
-// keyset on that order: Next holds the last hit's rank, path and id, and
-// the index's generation, and is "" when no hit follows. a cursor of
-// another generation is model.ErrStaleCursor: a write since moved every
-// rank, so paging on would skip or repeat hits.
+// Search returns the assets matching q, at most q.Limit of them, starting
+// after q.After, how many matched in all, and how many of each kind matched
+// with q.Kind ignored. a query with words or a tag is sorted by fts rank,
+// then path, then id; one with neither is every asset of its kind and pack,
+// sorted by pack key, then path (every.go). pages are keyset on
+// that order: Next holds the last hit's rank, pack, path and id, and the
+// index's generation, and is "" when no hit follows. a cursor of another
+// generation is model.ErrStaleCursor: a write since moved every rank, so
+// paging on would skip or repeat hits.
 func (s *Store) Search(q model.Query) (model.Page, error) {
 	var page model.Page
+	every := matchExpr(q) == ""
 	gen, err := s.generation()
 	if err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	var after *cursor
 	if q.After != "" {
-		c, err := decodeCursor(q.After)
+		c, err := decodeCursor(q.After, every)
 		if err != nil {
 			return page, err
 		}
@@ -38,7 +41,12 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		}
 		after = &c
 	}
-	if page.Counts, err = s.searchCounts(q); err != nil {
+	if every {
+		page.Counts, err = s.everyCounts(q)
+	} else {
+		page.Counts, err = s.searchCounts(q)
+	}
+	if err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
 	for k, n := range page.Counts {
@@ -49,16 +57,12 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 	if page.Total == 0 {
 		return page, nil
 	}
-	from, rank, where, args := searchWhere(q)
-	keyset := ""
-	if after != nil {
-		keyset = `WHERE (r, path, id) > (?, ?, ?)`
-		args = append(args, after.Rank, after.Path, after.ID)
+	query, args := searchPage(q, after)
+	if every {
+		query, args = everyPage(q, after)
 	}
 	// one hit more than the page holds says whether a page follows it.
-	rows, err := s.db.Query(`SELECT * FROM (SELECT `+assetColumns+`, p.name, `+rank+` AS r FROM `+from+`
-		JOIN packs p ON p.key = a.pack
-		WHERE `+where+`) `+keyset+` ORDER BY r, path, id LIMIT ?`, append(args, q.Limit+1)...)
+	rows, err := s.db.Query(query, append(args, q.Limit+1)...)
 	if err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
 	}
@@ -75,7 +79,7 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 			break
 		}
 		page.Hits = append(page.Hits, h)
-		last = cursor{Gen: gen, Rank: rank, Path: h.Path, ID: h.ID}
+		last = cursor{Gen: gen, Rank: rank, Pack: h.Pack, Path: h.Path, ID: h.ID}
 	}
 	if err := rows.Err(); err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
@@ -93,13 +97,32 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 	return page, nil
 }
 
+// searchPage is the query of a page of q's hits, by rank, path and id,
+// after the cursor when there is one, and its arguments but the limit.
+func searchPage(q model.Query, after *cursor) (string, []any) {
+	where, args := searchWhere(q)
+	keyset := ""
+	if after != nil {
+		keyset = `WHERE (r, path, id) > (?, ?, ?)`
+		args = append(args, after.Rank, after.Path, after.ID)
+	}
+	return `SELECT * FROM (SELECT ` + assetColumns + `, p.name, assets_fts.rank AS r FROM ` + ftsFrom + `
+		JOIN packs p ON p.key = a.pack
+		WHERE ` + where + `) ` + keyset + ` ORDER BY r, path, id LIMIT ?`, args
+}
+
 // searchCounts is how many assets match q, by kind, its kind ignored: one
 // grouped count over the match, so the total and every kind tab cost one
 // query. a kind none matched is absent.
 func (s *Store) searchCounts(q model.Query) (map[model.Kind]int, error) {
 	q.Kind = ""
-	from, _, where, args := searchWhere(q)
-	rows, err := s.db.Query(`SELECT a.kind, count(*) FROM `+from+` WHERE `+where+` GROUP BY a.kind`, args...)
+	where, args := searchWhere(q)
+	return s.kindCounts(`SELECT a.kind, count(*) FROM `+ftsFrom+` WHERE `+where+` GROUP BY a.kind`, args...)
+}
+
+// kindCounts runs query, which gives a kind and a count a row, into a map.
+func (s *Store) kindCounts(query string, args ...any) (map[model.Kind]int, error) {
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -130,12 +153,13 @@ func staleCursor(after string) error {
 	return fmt.Errorf("after %q: %w: the index changed since that page: search again from the first page", after, model.ErrStaleCursor)
 }
 
-// cursor is where a page ends: its last hit's rank, path and id, the
-// search's order, in the index's generation then. it travels as base64 of
+// cursor is where a page ends: its last hit's rank, pack, path and id, the
+// search's orders, in the index's generation then. it travels as base64 of
 // its json, opaque to the asker.
 type cursor struct {
 	Gen  int64   `json:"g"`
 	Rank float64 `json:"r"`
+	Pack string  `json:"k"`
 	Path string  `json:"p"`
 	ID   string  `json:"i"`
 }
@@ -147,14 +171,14 @@ func (c cursor) encode() string {
 }
 
 // decodeCursor reads an After back into its cursor: model.ErrBadCursor
-// when it is no Next a page gave.
-func decodeCursor(after string) (cursor, error) {
+// when it is no Next a page gave, or, for every asset, one with no pack.
+func decodeCursor(after string, every bool) (cursor, error) {
 	var c cursor
 	b, err := base64.RawURLEncoding.DecodeString(after)
 	if err == nil {
 		err = json.Unmarshal(b, &c)
 	}
-	if err != nil || c.ID == "" {
+	if err != nil || c.ID == "" || (every && c.Pack == "") {
 		return c, fmt.Errorf("after %q: %w: pass the next of the page before", after, model.ErrBadCursor)
 	}
 	return c, nil
@@ -164,33 +188,33 @@ func decodeCursor(after string) (cursor, error) {
 // the assets it ranks.
 const ftsFrom = `assets_fts JOIN assets a ON a.seq = assets_fts.rowid`
 
-// searchWhere is what q reads (FROM), the rank of each hit, its WHERE
-// clause and its arguments. a query with no term and no tag matches
-// nothing in the fts index: it reads the assets alone, every hit ranked 0,
-// so they come by path.
-func searchWhere(q model.Query) (from, rank, where string, args []any) {
-	var conds []string
-	from, rank = `assets a`, `0.0`
-	if expr := matchExpr(q); expr != "" {
-		from, rank = ftsFrom, `assets_fts.rank`
-		conds = append(conds, `assets_fts MATCH ?`)
-		args = append(args, expr)
-	}
+// searchWhere is the WHERE clause of a search with words or a tag, and its
+// arguments. the match leads: the + on kind and pack keeps sqlite from
+// walking assets_by_kind or assets_by_pack instead, which for a large pack
+// reads every one of its assets to find a dozen.
+func searchWhere(q model.Query) (string, []any) {
+	conds := []string{`assets_fts MATCH ?`}
+	args := []any{matchExpr(q)}
 	if q.Kind != "" {
-		conds = append(conds, `a.kind = ?`)
+		conds = append(conds, `+a.kind = ?`)
 		args = append(args, string(q.Kind))
 	}
 	if q.Pack != "" {
-		// the pack, or a pack nested in it: a key in [key!/, key!0), as '0'
-		// follows '/'. a range of bytes, not LIKE, so no _ or % in the key
-		// is a wildcard, and assets_by_pack can serve it.
-		conds = append(conds, `(a.pack = ? OR (a.pack >= ? AND a.pack < ?))`)
-		args = append(args, q.Pack, q.Pack+"!/", q.Pack+"!0")
+		cond, more := inPack(`+a.pack`, q.Pack)
+		conds = append(conds, cond)
+		args = append(args, more...)
 	}
-	if len(conds) == 0 {
-		conds = append(conds, `1`)
-	}
-	return from, rank, strings.Join(conds, " AND "), args
+	return strings.Join(conds, " AND "), args
+}
+
+// inPack is the condition that column is the pack key or a pack nested in
+// it, and its arguments. a nested key is in [key!/, key!0), as '0' follows
+// '/'; the bounds [key, key!0) hold both, so an index on column serves the
+// condition in its order. a range of bytes, not LIKE, so no _ or % in the
+// key is a wildcard.
+func inPack(column, key string) (string, []any) {
+	return `(` + column + ` >= ? AND ` + column + ` < ? AND (` + column + ` = ? OR ` + column + ` >= ?))`,
+		[]any{key, key + "!0", key, key + "!/"}
 }
 
 // matchExpr is the fts5 expression of q: each term's word quoted, so nothing
@@ -232,21 +256,8 @@ func (s *Store) Asset(id string) (model.Asset, bool, error) {
 
 // KindCounts returns how many assets of each kind the pack with key holds.
 func (s *Store) KindCounts(key string) (map[model.Kind]int, error) {
-	rows, err := s.db.Query(`SELECT kind, count(*) FROM assets WHERE pack = ? GROUP BY kind`, key)
+	counts, err := s.kindCounts(`SELECT kind, assets FROM pack_kinds WHERE pack = ?`, key)
 	if err != nil {
-		return nil, fmt.Errorf("count the kinds of %s: %w", key, err)
-	}
-	defer rows.Close()
-	counts := map[model.Kind]int{}
-	for rows.Next() {
-		var kind string
-		var n int
-		if err := rows.Scan(&kind, &n); err != nil {
-			return nil, fmt.Errorf("count the kinds of %s: %w", key, err)
-		}
-		counts[model.Kind(kind)] = n
-	}
-	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("count the kinds of %s: %w", key, err)
 	}
 	return counts, nil

@@ -43,6 +43,9 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	if err := insertAssets(tx, p, st); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(`INSERT INTO pack_kinds (pack, kind, assets) SELECT pack, kind, count(*) FROM assets WHERE pack = ? GROUP BY kind`, p.Key); err != nil {
+		return fmt.Errorf("index %s: count its kinds: %w", p.Key, err)
+	}
 	if err := bumpGeneration(tx); err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
@@ -81,10 +84,12 @@ func (s *Store) RemovePacks(keys []string) (err error) {
 	return nil
 }
 
-// clearPack deletes the pack with key, its assets and their search terms.
+// clearPack deletes the pack with key, its assets, their search terms and
+// its counts.
 func clearPack(tx *sql.Tx, key string) error {
 	for _, q := range []string{
 		`DELETE FROM assets_fts WHERE rowid IN (SELECT seq FROM assets WHERE pack = ?)`,
+		`DELETE FROM pack_kinds WHERE pack = ?`,
 		`DELETE FROM assets WHERE pack = ?`,
 		`DELETE FROM packs WHERE key = ?`,
 	} {
