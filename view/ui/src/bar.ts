@@ -68,6 +68,14 @@ export function foundText(total: number): string {
   return `${numberText(total)} found`;
 }
 
+// headingText is the panel's heading over the grid for q: "n assets" when
+// q has no words and no tag (every asset, of a kind or a pack), else "n found".
+export function headingText(q: SearchQuery, total: number): string {
+  void q;
+  void total;
+  return "";
+}
+
 // startText is the start screen's line: "search n assets in m packs".
 export function startText(assets: number, packs: number): string {
   return `search ${numberText(assets)} ${assets === 1 ? "asset" : "assets"} in ${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`;

@@ -19,19 +19,19 @@
 //	                                   .counter-label; the bag's is an
 //	                                   a[href="/export"]
 //	main                               the main panel's column
-//	  .tabs[role=tablist]              the kind tabs, none on the start screen
+//	  .tabs[role=tablist]              the kind tabs
 //	    button.tab.frame[role=tab]     data-kind all, then each kind: a
 //	                                   .tab-label and a .tab-count; the active
 //	                                   one aria-selected="true" and .tab-on
 //	  .panel.frame                     the panel the tabs join
-//	    .count                         the heading: "n found"
+//	    .count                         the heading: "n found", or "n assets"
+//	                                   with no words and no tag
 //	    button.mark.tag-mark[data-tag] the tag filter, removable: a click
 //	                                   clears it
-//	    .grid  .tile[data-id]          a slot: data-kind, a .face.frame (128
+//	    .grid  .tile[data-id]          a slot: data-kind, data-index, a .face.frame (128
 //	                                   px; .selected when selected) and a
 //	                                   .name; .in-bag with a .bag-mark when
 //	                                   the asset is in the bag
-//	    .start                         the start screen's words and its key
 //	    .nothing                       nothing found's line
 //	aside.side                         the side column, 336 px
 //	  section.chosen.frame[data-id]    the selected asset, while one is: h2
@@ -57,7 +57,8 @@
 //	         sounds' rain.wav and space (gen's ogg is a header only, which
 //	         chromium will not play);
 //	         the start screen's keys
-//	states   / (start) and /?q=zzzz (nothing found)
+//	states   / (start: every asset), its audio tab, the pack select alone
+//	         on pickup.zip, and /?q=zzzz (nothing found)
 //	shots    every search frame, light and dark, into <frames dir>
 import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
 import { join } from "node:path";
@@ -209,7 +210,18 @@ export interface Keyed {
 }
 
 export interface Stated {
-  start: { tabs: number; text: string; keycap: string; tiles: number; keys: [string, string][]; headings: string[] };
+  start: {
+    tabs: string[]; // each tab's kind and count: "all 10,041"
+    selected: string[]; // the kinds of the tabs aria-selected="true"
+    heading: string;
+    tiles: number;
+    first: string; // the data-id of the slot at data-index 0
+    old: number; // main .start elements: the old start's words
+    keys: [string, string][];
+    headings: string[];
+  };
+  audio: { search: string; heading: string; first: string; kinds: string[] }; // the audio tab clicked on /
+  pack: { search: string; heading: string; tabs: string[]; ids: string[] }; // pickup.zip picked in the pack select on /
   nothing: { tabs: string[]; heading: string; text: string; tiles: number; keys: [string, string][] };
 }
 
@@ -575,6 +587,13 @@ async function sideScenario(page: Page): Promise<Sided> {
   };
 }
 
+// everyShown waits for the start screen's grid: a slot, and the heading
+// "n assets".
+async function everyShown(page: Page): Promise<void> {
+  await page.waitForSelector(".tile[data-id]");
+  await page.waitForFunction(() => /^[\d,]+ assets?$/.test((document.querySelector("main .panel .count")?.textContent ?? "").trim()));
+}
+
 async function keysScenario(page: Page): Promise<Keyed> {
   const wav = await idOf("rain", "assets/sounds", "rain.wav");
   await page.goto(url + "/?q=pickup");
@@ -596,24 +615,52 @@ async function keysScenario(page: Page): Promise<Keyed> {
     .then(() => true, () => false);
   const scrolled = await page.evaluate(() => document.querySelector(".grid")?.scrollTop ?? -1);
   await page.goto(url + "/");
+  await everyShown(page);
   await page.waitForSelector("aside.side section.keys .key");
   return { keys, slashFocused, wavID: wav, playing, scrolled, startKeys: (await side(page)).keys };
 }
 
 async function statesScenario(page: Page): Promise<Stated> {
+  const firstID = () => page.evaluate(() => document.querySelector('.tile[data-index="0"]')?.getAttribute("data-id") ?? "");
+  const tabTexts = async () => (await tabsOf(page)).map((t) => `${t.kind} ${t.count}`);
   await page.goto(url + "/");
-  await page.waitForSelector("main .start");
-  await page.waitForFunction(() => /\d+ assets? in \d+ packs?/.test(document.querySelector("main .start")?.textContent ?? ""));
+  await everyShown(page);
   const startSide = await side(page);
   const start = {
-    tabs: await page.locator("button.tab").count(),
-    text: ((await page.locator("main .start").textContent()) ?? "").trim(),
-    keycap: ((await page.locator("main .start .keycap").first().textContent()) ?? "").trim(),
+    tabs: await tabTexts(),
+    selected: (await tabsOf(page)).filter((t) => t.selected === "true").map((t) => t.kind),
+    heading: await heading(page),
     tiles: await page.locator(".tile[data-id]").count(),
+    first: await firstID(),
+    old: await page.locator("main .start").count(),
     keys: startSide.keys,
     headings: startSide.headings,
   };
   await shot(page, "start");
+  await page.locator('button.tab[data-kind="audio"]').click();
+  await page.waitForFunction(() => new URLSearchParams(location.search).get("kind") === "audio");
+  await page.waitForFunction(() => [...document.querySelectorAll(".tile[data-id]")].every((e) => e.getAttribute("data-kind") === "audio"));
+  await everyShown(page);
+  const audio = {
+    search: await page.evaluate(() => location.search),
+    heading: await heading(page),
+    first: await firstID(),
+    kinds: [...new Set(await page.locator(".tile[data-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind") ?? "")))],
+  };
+  await page.goto(url + "/");
+  await everyShown(page);
+  await page.waitForFunction(() => document.querySelectorAll("select.pack-filter option").length > 1);
+  await page.locator("select.pack-filter").selectOption("assets/pickup.zip");
+  await page.waitForFunction(() => new URLSearchParams(location.search).get("pack") === "assets/pickup.zip");
+  await tiles(page, 10);
+  await everyShown(page);
+  await shot(page, "start-pack");
+  const pack = {
+    search: await page.evaluate(() => location.search),
+    heading: await heading(page),
+    tabs: await tabTexts(),
+    ids: (await page.locator(".tile[data-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-id") ?? ""))).sort(),
+  };
   await page.goto(url + "/?q=zzzz");
   await headingIs(page, "0 found");
   await page.waitForSelector("main .nothing");
@@ -625,7 +672,7 @@ async function statesScenario(page: Page): Promise<Stated> {
     keys: (await side(page)).keys,
   };
   await shot(page, "nothing");
-  return { start, nothing };
+  return { start, audio, pack, nothing };
 }
 
 // the search frames of figma's page 4 · screens, and the page each is.
@@ -667,7 +714,7 @@ async function shotsScenario(browser: Browser): Promise<Shotted> {
         await page.locator(`.tile[data-id="${gem}"]`).click();
         await chosenIs(page, gem);
       } else if (path === "/") {
-        await page.waitForSelector("main .start");
+        await everyShown(page);
       } else {
         await page.waitForSelector("main .nothing");
       }

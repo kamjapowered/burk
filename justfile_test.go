@@ -45,6 +45,17 @@ func TestJustfile(t *testing.T) {
 			}
 		}
 	})
+	// the start screen's listing: burk search with no terms, every asset of
+	// the collection, within the same 5 ms (an empty term in the list).
+	t.Run("real_runs_a_no_terms_search_of_every_asset", func(t *testing.T) {
+		out, err := just(t, ".", "--show", "real")
+		if err != nil {
+			t.Fatalf("just --show real: %v\n%s", err, out)
+		}
+		if !strings.Contains(out, " =118037") {
+			t.Errorf("just real's BURK_REAL_SEARCHES holds no \" =118037\": it must search with no terms and want at least the spike's 118037 assets")
+		}
+	})
 	t.Run("exports_GOWORK_off", func(t *testing.T) {
 		out, err := just(t, ".", "--evaluate", "GOWORK")
 		if err != nil || strings.TrimSpace(out) != "off" {

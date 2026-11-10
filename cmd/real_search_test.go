@@ -14,8 +14,9 @@ import (
 // TestRealSearch runs the searches BURK_REAL_SEARCHES lists, "term=hits"
 // separated by spaces, through the search use case on the index
 // BURK_REAL_INDEX names: just real sets both, on an index of the real
-// collection. it wants at least hits for each, and times the search alone,
-// best of five: a whole command also refreshes, which has its own budget.
+// collection. an empty term, "=hits", is burk search with no terms: every
+// asset. it wants at least hits for each, and times the search alone, best
+// of five: a whole command also refreshes, which has its own budget.
 func TestRealSearch(t *testing.T) {
 	path := os.Getenv("BURK_REAL_INDEX")
 	if path == "" {
@@ -42,23 +43,27 @@ func TestRealSearch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		name := term
+		if name == "" {
+			name = "(no terms)"
+		}
 		best := time.Hour
 		total := 0
 		for range 5 {
 			start := time.Now()
 			page, err := x.Search(q, "")
 			if err != nil {
-				t.Fatalf("search %s: %v", term, err)
+				t.Fatalf("search %s: %v", name, err)
 			}
 			best = min(best, time.Since(start))
 			total = page.Total
 		}
-		t.Logf("search %s: %d hits in %s", term, total, best)
+		t.Logf("search %s: %d hits in %s", name, total, best)
 		if total < want {
-			t.Errorf("search %s: %d hits, want at least %d", term, total, want)
+			t.Errorf("search %s: %d hits, want at least %d", name, total, want)
 		}
 		if best > budget {
-			t.Errorf("search %s: %s, want at most %s", term, best, budget)
+			t.Errorf("search %s: %s, want at most %s", name, best, budget)
 		}
 	}
 }

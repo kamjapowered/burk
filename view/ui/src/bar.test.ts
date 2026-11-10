@@ -2,7 +2,7 @@
 // kind tabs and the pack filter, against the fake document (testdata/fake_document.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { KINDS, type Pack, type SearchQuery } from "./api";
-import { foundText, nothingText, numberText, queryOfURL, renderPackFilter, renderTabs, startText, urlOfQuery } from "./bar";
+import { foundText, headingText, nothingText, numberText, queryOfURL, renderPackFilter, renderTabs, urlOfQuery } from "./bar";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
 beforeEach(() => {
@@ -73,10 +73,21 @@ describe("the words of the search screen", () => {
     expect(foundText(12345)).toBe("12,345 found");
   });
 
-  test("startText is the start screen's line: search n assets in m packs", () => {
-    expect(startText(118037, 39)).toBe("search 118,037 assets in 39 packs");
-    expect(startText(1, 1)).toBe("search 1 asset in 1 pack");
-  });
+  const headings: [string, SearchQuery, number, string][] = [
+    ["no words is every asset: n assets", { q: "" }, 118037, "118,037 assets"],
+    ["one asset is 1 asset", { q: "" }, 1, "1 asset"],
+    ["spaces alone are no words", { q: "   " }, 12, "12 assets"],
+    ["a kind alone is still every asset of it", { q: "", kind: "image" }, 80151, "80,151 assets"],
+    ["a pack alone is that pack's assets", { q: "", pack: "assets/kenney.zip" }, 9, "9 assets"],
+    ["words are a search: n found", { q: "door" }, 3, "3 found"],
+    ["a tag is a search: n found", { q: "", tag: "ui" }, 2, "2 found"],
+    ["words and a pack are a search", { q: "door", pack: "assets/kenney.zip" }, 0, "0 found"],
+  ];
+  for (const [name, q, total, want] of headings) {
+    test(`headingText, the heading over the grid: ${name}`, () => {
+      expect(headingText(q, total)).toBe(want);
+    });
+  }
 
   test("nothingText says what matched nothing, the words quoted", () => {
     expect(nothingText("pickpu")).toBe("nothing matches “pickpu”");

@@ -43,7 +43,11 @@ try {
   report.searchBar = await bar.isVisible();
   if (shots !== "") await page.screenshot({ path: join(shots, "loaded.png") });
   for (const [i, words] of searches.entries()) {
-    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/search", { timeout: 5_000 });
+    // the start screen asks /api/search too, with no words: only this search's answer counts.
+    const answered = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/search" && new URL(r.url()).searchParams.get("q") === words,
+      { timeout: 5_000 },
+    );
     await bar.fill(words);
     await bar.press("Enter");
     const body = (await (await answered).json()) as { total: number; hits: unknown[] };

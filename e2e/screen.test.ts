@@ -233,7 +233,7 @@ test("the bag: its slots in the order put in, an image's thumbnail, its count, a
   expect(r.exportPath).toBe("/export");
 }, 60_000);
 
-test("the keys panel lists exactly the keys that work: / find, arrows, enter, space, x; / alone with no results", () => {
+test("the keys panel lists exactly the keys that work: / find, arrows, enter, space, x; the same on the start's grid", () => {
   const r = scenario<Keyed>("keys");
   expect(r.keys).toEqual([
     ["/", "find"],
@@ -242,7 +242,7 @@ test("the keys panel lists exactly the keys that work: / find, arrows, enter, sp
     ["space", "play"],
     ["x", "put in bag"],
   ]);
-  expect(r.startKeys).toEqual([["/", "find"]]);
+  expect(r.startKeys).toEqual(r.keys);
   expect(r.slashFocused).toBe(true);
 }, 60_000);
 
@@ -252,17 +252,60 @@ test("space plays the selected audio slot, and does not scroll the grid", () => 
   expect(r.scrolled).toBe(0);
 }, 60_000);
 
-test("the start screen: no tabs, search n assets in m packs, the / key; the side the bag and the keys", async () => {
+// apiSearch is GET /api/search?<params> on the served root.
+async function apiSearch(params: string): Promise<{ total: number; counts: Record<string, number>; hits: { id: string; pack: string; path: string }[] }> {
+  const res = await fetch(`${served?.url}/api/search?${params}`);
+  expect(res.status).toBe(200);
+  return (await res.json()) as { total: number; counts: Record<string, number>; hits: { id: string; pack: string; path: string }[] };
+}
+
+// idAt is the id of the asset at path in pack, found by words.
+async function idAt(words: string, pack: string, path: string): Promise<string> {
+  const hit = (await apiSearch(`q=${encodeURIComponent(words)}&limit=200`)).hits.find((h) => h.pack === pack && h.path === path);
+  expect(hit).toBeDefined();
+  return hit?.id ?? "";
+}
+
+test("the start screen is the grid of every asset under the kind tabs, by pack then path: n assets", async () => {
   const r = scenario<Stated>("states");
-  const { assets, packs } = await indexed();
-  expect(r.start.tabs).toBe(0);
-  expect(r.start.tiles).toBe(0);
-  expect(r.start.text.includes(`search ${numberText(assets)} assets in ${numberText(packs)} packs`)).toBe(true);
-  expect(r.start.text.includes("by name, pack or tag")).toBe(true);
-  expect(r.start.text.includes("find")).toBe(true);
-  expect(r.start.keycap).toBe("/");
+  const { assets } = await indexed();
+  const every = await apiSearch("q=&limit=1");
+  expect(every.total).toBe(assets);
+  expect(r.start.tabs).toEqual([`all ${numberText(assets)}`, ...kinds.map((k) => `${k} ${numberText(every.counts[k] ?? 0)}`)]);
+  expect(r.start.selected).toEqual(["all"]);
+  expect(r.start.heading).toBe(`${numberText(assets)} assets`);
+  expect(r.start.tiles > 0).toBe(true);
+  // assets/grid.zip is the first pack by key: its first path leads.
+  expect(r.start.first).toBe(await idAt("cell_00000", "assets/grid.zip", "Cells/cell_00000.png"));
+  expect(r.start.old).toBe(0);
   expect(r.start.headings).toEqual(["bag", "keys"]);
-  expect(r.start.keys).toEqual([["/", "find"]]);
+  expect(r.start.keys).toEqual([
+    ["/", "find"],
+    ["arrows", "move"],
+    ["enter", "open"],
+    ["space", "play"],
+    ["x", "put in bag"],
+  ]);
+}, 60_000);
+
+test("a kind tab on the start screen shows every asset of that kind", async () => {
+  const r = scenario<Stated>("states");
+  const audio = await apiSearch("q=&kind=audio&limit=1");
+  const params = new URLSearchParams(r.audio.search);
+  expect({ q: params.get("q") ?? "", kind: params.get("kind") }).toEqual({ q: "", kind: "audio" });
+  expect(r.audio.heading).toBe(`${numberText(audio.total)} assets`);
+  expect(r.audio.kinds).toEqual(["audio"]);
+  expect(r.audio.first).toBe(await idAt("cell_08000", "assets/grid.zip", "Cells/cell_08000.wav"));
+}, 60_000);
+
+test("the pack select alone shows that pack's assets: n assets, its tabs", async () => {
+  const r = scenario<Stated>("states");
+  const pickup = await apiSearch(`pack=${encodeURIComponent("assets/pickup.zip")}&limit=200`);
+  const params = new URLSearchParams(r.pack.search);
+  expect({ q: params.get("q") ?? "", pack: params.get("pack") }).toEqual({ q: "", pack: "assets/pickup.zip" });
+  expect(r.pack.heading).toBe("10 assets");
+  expect(r.pack.ids).toEqual(pickup.hits.map((h) => h.id).sort());
+  expect(r.pack.tabs).toEqual(["all 10", ...kinds.map((k) => `${k} ${pickup.counts[k] ?? 0}`)]);
 }, 60_000);
 
 test("nothing found: every tab 0, 0 found, nothing matches the words", () => {

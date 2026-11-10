@@ -67,10 +67,6 @@ func TestSearchArguments(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"a_star_alone_is_no_word", []string{"*"}, "word"},
-		{"a_hyphen_alone_is_no_word", []string{"-"}, "word"},
-		{"an_empty_term_is_no_word", []string{""}, "word"},
-		{"no_term_is_no_word", nil, "word"},
 		{"a_limit_of_0_is_an_error", []string{"door", "--limit", "0"}, "--limit"},
 		{"a_negative_limit_is_an_error", []string{"door", "--limit=-3"}, "--limit"},
 	}

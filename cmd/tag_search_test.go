@@ -202,10 +202,6 @@ func TestSearchTagFilter(t *testing.T) {
 	}{
 		{"a_tag_that_is_not_one_word_is_an_error_naming_it",
 			[]string{"--tag", "sci-fi"}, []string{"--tag", `"sci-fi"`}},
-		{"an_empty_tag_with_no_terms_still_needs_a_word",
-			[]string{"--tag", ""}, []string{"burk search"}},
-		{"no_terms_and_no_tag_still_needs_a_word",
-			[]string{}, []string{"burk search"}},
 	}
 	for _, c := range errCases {
 		t.Run(c.name, func(t *testing.T) {

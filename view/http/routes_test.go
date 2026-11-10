@@ -122,7 +122,7 @@ func TestSearchRoute(t *testing.T) {
 
 	t.Run("a_bad_query_is_a_400_json_error", func(t *testing.T) {
 		for _, target := range []string{
-			"/api/search", "/api/search?q=", "/api/search?q=door&kind=nope",
+			"/api/search?q=door&kind=nope",
 			"/api/search?q=door&limit=0", "/api/search?q=door&limit=many",
 		} {
 			t.Run(target, func(t *testing.T) { wantJSONError(t, get(t, s.h, target), http.StatusBadRequest) })

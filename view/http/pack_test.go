@@ -451,12 +451,6 @@ func TestSearchTagAndPack(t *testing.T) {
 		wantErrorNaming(t, ps.getOn(t, "/api/search?q=roof&tag=two-words"), http.StatusBadRequest, "two-words")
 	})
 
-	t.Run("no_word_no_tag_and_no_pack_is_still_a_400", func(t *testing.T) {
-		for _, target := range []string{"/api/search", "/api/search?q=&tag=&pack="} {
-			wantJSONError(t, ps.getOn(t, target), http.StatusBadRequest)
-		}
-	})
-
 	t.Run("an_unknown_pack_alone_is_a_400", func(t *testing.T) {
 		wantJSONError(t, ps.getOn(t, "/api/search?pack=nope"), http.StatusBadRequest)
 	})
