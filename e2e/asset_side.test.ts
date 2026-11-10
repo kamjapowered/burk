@@ -102,12 +102,12 @@ test("put in bag is the primary button, with its x key; open pack the other, a l
   }
 }, 60_000);
 
-test("put in bag puts the asset in the bag once, and the bar counts it", () => {
+test("put in bag puts the asset in the bag once, and the bar counts it; a second press takes it out", () => {
   const r = scenario<Bagged>("bag");
   expect(r.before).toBe("0");
   expect(r.once).toBe("1");
   expect(JSON.parse(r.stored)).toEqual([r.gem]);
-  expect(r.twice).toBe("1");
+  expect(r.twice).toBe("0");
 }, 60_000);
 
 test("open pack opens the asset's pack's page", () => {

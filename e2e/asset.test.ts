@@ -130,11 +130,11 @@ test("a font's sample line is editable", () => {
   for (const s of typed) expect(s.ratio > 1.9).toBe(true);
 }, 30_000);
 
-test("put in bag puts the asset in the session's selection, once, with a visible count", () => {
+test("put in bag puts the asset in the session's selection, once, with a visible count; a second press takes it out", () => {
   const r = scenario<Exported>("export");
   expect(r.afterOne.includes("1")).toBe(true);
   expect(JSON.parse(r.storedOne)).toEqual([r.door]);
-  expect(r.afterTwice).toBe(r.afterOne);
+  expect(r.afterTwice).toBe("0");
   expect(r.afterOther.includes("2")).toBe(true);
   expect(JSON.parse(r.storedTwo)).toEqual([r.door, r.svg]);
   expect(r.afterReload).toBe(r.afterOther);

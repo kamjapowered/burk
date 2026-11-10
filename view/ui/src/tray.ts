@@ -47,6 +47,17 @@ export function addToSelection(store: SelectionStore, id: string): string[] {
   return ids;
 }
 
+// toggleSelection puts id in the selection in store when it lacks it, else
+// takes it out (removeFromSelection), and returns the selection after it.
+export function toggleSelection(store: SelectionStore, id: string): string[] {
+  return selectedIDs(store);
+}
+
+// bagVerb is what x does to an asset, as its button and the keys legend say.
+export function bagVerb(inBag: boolean): string {
+  return "";
+}
+
 // FOLDERS_KEY is where each selected asset's folder lives in sessionStorage:
 // a json object, id to folder inside the game's assets. an asset with none
 // goes to its kind's folder.

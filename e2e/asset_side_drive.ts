@@ -52,7 +52,7 @@ export interface Bagged {
   before: string; // the bar's bag counter on the gem's page
   once: string; // after put in bag
   stored: string; // sessionStorage["burk.selection"] then
-  twice: string; // after a second put in bag
+  twice: string; // after a second press, which takes it out
   pkgBefore: string; // on the .unitypackage's page
   pkgAfterX: string; // after x there
   pkgStored: string;
@@ -198,6 +198,9 @@ async function bagScenario(page: Page): Promise<Bagged> {
   await put.click();
   await page.waitForTimeout(100);
   const twice = await bagCount(page);
+  // a second press takes it out; a third puts it back for the pages after.
+  await put.click();
+  await page.waitForFunction(() => (document.querySelector('header.bar [data-counter="bag"] .counter-n')?.textContent ?? "").trim() === "1");
   await openAsset(page, url, all.pkg);
   const pkgBefore = await bagCount(page);
   await page.locator("section.asset .panel .heading").click();

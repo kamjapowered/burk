@@ -28,7 +28,7 @@
 //	audio   Audio/theme_long.wav (10 min): played, then sought to 90 %
 //	font    Fonts/blocky.ttf (family Blocky, every glyph two ems wide), then
 //	        "burk sample" typed into its sample
-//	export  "put in bag" on door_open.png, twice, then on door.svg, then
+//	export  "put in bag" on door_open.png, three times, then on door.svg, then
 //	        a reload, then the grid
 //	tags    on Sprites/doorway.png: "cozy UI" added, "two-words" refused,
 //	        ui removed, then a reload
@@ -117,7 +117,7 @@ export interface Exported {
   svg: string; // door.svg's id
   afterOne: string; // the bar's bag counter after one add
   storedOne: string; // sessionStorage["burk.selection"] then
-  afterTwice: string; // after adding the same asset again
+  afterTwice: string; // after pressing it again, which takes it out
   afterOther: string; // after adding door.svg
   storedTwo: string;
   afterReload: string; // on door.svg's page, reloaded
@@ -358,6 +358,9 @@ async function exported(page: Page): Promise<Exported> {
   await add.click();
   await page.waitForTimeout(100);
   const afterTwice = await count(page);
+  // a second press takes it out; a third puts it back.
+  await add.click();
+  await page.waitForFunction(() => /(^|\D)1(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
   await open(page, svg);
   await page.locator("section.asset button.put-in-bag").click();
   await page.waitForFunction(() => /(^|\D)2(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
