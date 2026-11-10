@@ -5,22 +5,23 @@
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/pack_drive.ts <url> <scenario>
 //
-// the page, as the scenarios read it:
+// the page, as the scenarios read it (pack_page.ts has the whole page):
 //
 //	section.pack[data-key=<key>]  the screen of the pack <key>, at
 //	                              /p/<encodeURIComponent(key)>
-//	  dl.facts                    burk info's facts: a dt (its name) and a dd
-//	                              (its value) each
-//	  .licence                    its licence:
+//	  .panel.frame .heading h2    the pack's name
+//	  section.about dl.facts      its facts: a dt (its name) and a dd (its
+//	                              value) each
+//	  .licence                    its licence, one form:
 //	    a.licence-file            the confirmed file, linked to /raw/<id>
 //	    .licence-none             says it has no licence file, when confirmed so
 //	    .licence-label            the confirmed label, when there is one
 //	    .candidate[data-file=<f>] each candidate while not confirmed, best
-//	                              first: an a[href] to /raw/<id> and a
-//	                              button.confirm-licence ("this is the licence")
+//	                              first: a radio and an a[href] to /raw/<id>
+//	    .no-licence               the radio "no licence file"
 //	    input.licence-label-input the label sent with a confirmation; left out
 //	                              when empty
-//	    button.no-licence         "no licence file"
+//	    button.confirm-licence    confirms the radio checked
 //	  .tags                       its own tags: a .tag[data-tag=<word>] each,
 //	                              a button inside it removes the word, an
 //	                              a.tag-search inside it opens the search
@@ -64,7 +65,8 @@ export interface Request {
 export interface Opened {
   path: string; // location.pathname on the town pack's page
   key: string; // section.pack's data-key
-  facts: [string, string][];
+  heading: string; // the panel's .heading h2
+  facts: [string, string][]; // section.about's
   api: { name: string; kind: string; size: number; assets: number; kinds: Record<string, number> }; // /api/packs/<key>
   tiles: string[]; // the .tile[data-id] ids, sorted
   packHits: string[]; // /api/search?pack=<key>'s hit ids, sorted
@@ -74,7 +76,7 @@ export interface Opened {
   nested: string[]; // the .nested a hrefs
   nestedKey: string; // section.pack's data-key once its nested link is clicked
   nestedPath: string; // location.pathname then
-  nestedFacts: [string, string][];
+  nestedHeading: string;
   nestedTiles: string[];
   backKey: string; // section.pack's data-key after the browser's back
   reloadedKey: string; // the nested pack's page, reloaded
@@ -192,6 +194,12 @@ async function facts(page: Page, section: string): Promise<[string, string][]> {
   );
 }
 
+async function heading(page: Page): Promise<string> {
+  const h2 = page.locator("section.pack .panel.frame .heading h2").first();
+  if ((await h2.count()) === 0) return "";
+  return ((await h2.textContent()) ?? "").trim();
+}
+
 async function tiles(page: Page, within: string): Promise<string[]> {
   const ids = await page.locator(`${within} .tile[data-id]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-id") ?? ""));
   return ids.sort();
@@ -229,7 +237,8 @@ async function open(page: Page): Promise<Opened> {
   const out: Opened = {
     path: await path(page),
     key: await packKey(page),
-    facts: await facts(page, "section.pack"),
+    heading: await heading(page),
+    facts: await facts(page, "section.pack section.about"),
     api: { name: info.name, kind: info.kind, size: info.size, assets: info.assets, kinds: info.kinds },
     tiles: await tiles(page, "section.pack"),
     packHits: await hitIDs(`pack=${encodeURIComponent(townKey)}`),
@@ -237,14 +246,14 @@ async function open(page: Page): Promise<Opened> {
     candidateLinks: await page.locator("section.pack .licence .candidate a[href]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? "")),
     candidateIDs: (info.candidates ?? []).map((c) => info.ids[c] ?? ""),
     nested: await page.locator("section.pack .nested a[href]").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? "")),
-    nestedKey: "", nestedPath: "", nestedFacts: [], nestedTiles: [], backKey: "", reloadedKey: "",
+    nestedKey: "", nestedPath: "", nestedHeading: "", nestedTiles: [], backKey: "", reloadedKey: "",
   };
   await shot(page, "open-town");
   await page.locator("section.pack .nested a[href]").first().click();
   await shownPack(page, extrasKey);
   out.nestedKey = await packKey(page);
   out.nestedPath = await path(page);
-  out.nestedFacts = await facts(page, "section.pack");
+  out.nestedHeading = await heading(page);
   out.nestedTiles = await tiles(page, "section.pack");
   await shot(page, "open-extras");
   await page.goBack();
@@ -260,15 +269,14 @@ async function open(page: Page): Promise<Opened> {
 
 async function licence(page: Page): Promise<Licensed> {
   await openPack(page, townKey);
-  await page.waitForSelector('section.pack .licence .candidate[data-file="Licence.md"] button.confirm-licence');
+  await page.waitForSelector('section.pack .licence .candidate[data-file="Licence.md"] input[type="radio"]');
   const info = await api<{ ids: Record<string, string> }>(`/api/packs/${encodeURIComponent(townKey)}`);
   const out: Licensed = {
     confirm: null, fileHref: "", fileText: "", fileID: info.ids["Licence.md"] ?? "", candidatesAfter: -1, reloadedHref: "",
     none: null, noneText: "", labelText: "", reloadedNone: false, reloadedLabel: "",
   };
-  out.confirm = await sent(page, `/api/packs/${townKey}/licence`, () =>
-    page.locator('section.pack .licence .candidate[data-file="Licence.md"] button.confirm-licence').click(),
-  );
+  await page.locator('section.pack .licence .candidate[data-file="Licence.md"] input[type="radio"]').check();
+  out.confirm = await sent(page, `/api/packs/${townKey}/licence`, () => page.locator("section.pack .licence button.confirm-licence").click());
   await page.waitForSelector("section.pack .licence a.licence-file");
   out.fileHref = (await page.locator("section.pack .licence a.licence-file").getAttribute("href")) ?? "";
   out.fileText = ((await page.locator("section.pack .licence a.licence-file").textContent()) ?? "").trim();
@@ -279,8 +287,9 @@ async function licence(page: Page): Promise<Licensed> {
   out.reloadedHref = (await page.locator("section.pack .licence a.licence-file").getAttribute("href")) ?? "";
 
   await openPack(page, extrasKey);
+  await page.locator('section.pack .licence .no-licence input[type="radio"]').check();
   await page.locator("section.pack .licence input.licence-label-input").fill("CC0");
-  out.none = await sent(page, `/api/packs/${extrasKey}/licence`, () => page.locator("section.pack .licence button.no-licence").click());
+  out.none = await sent(page, `/api/packs/${extrasKey}/licence`, () => page.locator("section.pack .licence button.confirm-licence").click());
   await page.waitForSelector("section.pack .licence .licence-none");
   out.noneText = ((await page.locator("section.pack .licence .licence-none").textContent()) ?? "").trim();
   out.labelText = ((await page.locator("section.pack .licence .licence-label").textContent()) ?? "").trim();

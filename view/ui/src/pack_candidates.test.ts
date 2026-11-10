@@ -1,6 +1,7 @@
 // the pack page with many licence candidates, against the fake document
-// (testdata/fake_document.ts): only the first few are drawn until "show
-// all", and what the owner types comes before them.
+// (testdata/fake_document.ts): one form, a radio per candidate, only the
+// first three drawn until "show all", "no licence file" the last choice,
+// then the label and one confirm.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { PackInfo } from "./api";
 import { CANDIDATES_SHOWN, renderPackPage } from "./pack";
@@ -25,10 +26,16 @@ function page(): FakeElement {
   return fake(renderPackPage(kenney, [], { grid: document.createElement("div"), follow: () => {} }));
 }
 
-function candidates(root: FakeElement): string[] {
+// choices are the form's .choice data-files in order, "none" for no
+// licence file.
+function choices(root: FakeElement): string[] {
   return elements(root)
-    .filter((e) => classes(e).includes("candidate"))
-    .map((e) => e.getAttribute("data-file") ?? "");
+    .filter((e) => classes(e).includes("choice"))
+    .map((e) => (classes(e).includes("no-licence") ? "none" : (e.getAttribute("data-file") ?? "")));
+}
+
+function radios(root: FakeElement): FakeElement[] {
+  return elements(root).filter((e) => e.tagName === "input" && e.getAttribute("type") === "radio");
 }
 
 function first(root: FakeElement, cls: string): FakeElement {
@@ -37,28 +44,37 @@ function first(root: FakeElement, cls: string): FakeElement {
   return el;
 }
 
-test("with 257 candidates only the first 10 are drawn, best first, until show all", () => {
+test("with 257 candidates only the first 3 are drawn, best first, then no licence file, until show all", () => {
   const root = page();
-  expect(CANDIDATES_SHOWN).toBe(10);
-  expect(candidates(root)).toEqual(files.slice(0, 10));
+  expect(CANDIDATES_SHOWN).toBe(3);
+  expect(choices(root)).toEqual([...files.slice(0, 3), "none"]);
+  expect(radios(root)).toHaveLength(4);
+  expect(radios(root).every((r) => r.getAttribute("name") === "licence")).toBe(true);
   const more = first(root, "show-all");
-  expect((more.textContent ?? "").includes("257")).toBe(true);
+  expect((more.textContent ?? "").trim()).toBe("show all 257");
   fire(more, "click");
-  expect(candidates(root)).toEqual(files);
+  expect(choices(root)).toEqual([...files, "none"]);
+  expect(radios(root)).toHaveLength(258);
   expect(elements(root).some((e) => classes(e).includes("show-all"))).toBe(false);
 });
 
-test("the label field, no licence file and the tag field come before the candidates", () => {
+test("the tag field comes before the licence; the choices, show all, the label, then one confirm", () => {
   const all = elements(page());
   const at = (cls: string) => all.findIndex((e) => classes(e).includes(cls));
-  const firstCandidate = at("candidate");
-  for (const cls of ["licence-label-input", "no-licence", "tag-input"]) {
-    expect(at(cls) >= 0 && at(cls) < firstCandidate).toBe(true);
-  }
+  const order = ["tag-input", "candidate", "no-licence", "show-all", "licence-label-input", "confirm-licence"].map(at);
+  expect(order.every((i) => i >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  expect(all.filter((e) => classes(e).includes("confirm-licence"))).toHaveLength(1);
 });
 
-test("10 candidates or fewer have no show all", () => {
-  const root = fake(renderPackPage({ ...kenney, candidates: files.slice(0, 10) }, [], { grid: document.createElement("div"), follow: () => {} }));
-  expect(candidates(root)).toHaveLength(10);
+test("3 candidates or fewer have no show all", () => {
+  const root = fake(renderPackPage({ ...kenney, candidates: files.slice(0, 3) }, [], { grid: document.createElement("div"), follow: () => {} }));
+  expect(choices(root)).toEqual([...files.slice(0, 3), "none"]);
   expect(elements(root).some((e) => classes(e).includes("show-all"))).toBe(false);
+});
+
+test("no candidate leaves no licence file the only choice", () => {
+  const root = fake(renderPackPage({ ...kenney, candidates: [] }, [], { grid: document.createElement("div"), follow: () => {} }));
+  expect(choices(root)).toEqual(["none"]);
+  expect(radios(root)).toHaveLength(1);
 });

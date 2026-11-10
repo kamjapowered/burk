@@ -50,7 +50,7 @@ func main() {
 //	             (600×400): larger than a thumbnail
 //	             Sprites/roof.png (16×16), License.txt, Docs/readme.md: its
 //	             licence candidates, in that order
-//	sounds/      rain.wav (1 s): a folder pack
+//	sounds/      rain.wav (1 s): a folder pack, no licence candidate
 //	town pack.zip  Licence.md, Docs/credits.txt: its candidates, in that
 //	             order; Tiles/cobble.png, Tiles/roof.png (16×16), and
 //	             Extras (15\x81).zip, its name in cp437 (Extras (15ü).zip):
@@ -62,6 +62,9 @@ func main() {
 //	             (family Pickup), Models/pickup_crate.glb,
 //	             pickup_extra.unitypackage, Audio/pickup_sfx.flp,
 //	             License.txt: its candidate
+//	meadow.zip   the pack page's licence form: Tiles/meadow_flower.png
+//	             (16×16) and five candidates, in this order: License.txt,
+//	             COPYING, terms.pdf, Docs/credits.txt, Docs/readme.md
 //	grid.zip     Cells/cell_00000.png … the grid's 10,000: 8,000 png (8×8),
 //	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
@@ -99,6 +102,14 @@ func write(t testing.TB, dir string) {
 		testkit.Placeholder("pickup_extra.unitypackage"),
 		testkit.File{Path: "Audio/pickup_sfx.flp", Data: []byte("FLhd not a real project")},
 		testkit.File{Path: "License.txt", Data: []byte("CC0")},
+	)
+	testkit.WriteZip(t, filepath.Join(dir, "meadow.zip"),
+		testkit.File{Path: "Tiles/meadow_flower.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Docs/readme.md", Data: []byte("# meadow")},
+		testkit.File{Path: "Docs/credits.txt", Data: []byte("meadow by someone")},
+		testkit.File{Path: "terms.pdf", Data: []byte("%PDF-1.4 not a real pdf")},
+		testkit.File{Path: "COPYING", Data: []byte("copy freely")},
+		testkit.File{Path: "License.txt", Data: []byte("CC-BY 4.0")},
 	)
 	testkit.WriteFiles(t, filepath.Join(dir, "sounds"),
 		testkit.File{Path: "rain.wav", Data: testkit.WAV(8000, 1, 16, 8000)})

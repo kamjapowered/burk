@@ -42,16 +42,11 @@ test("a pack's page is /p/<key>, its key one escaped path segment", () => {
   expect(r.key).toBe(townKey);
 }, 30_000);
 
-test("the pack's facts are burk info's: key, name, kind, size, its assets by kind", () => {
+test("the pack's name heads its panel; about gives its kind and size", () => {
   const r = scenario<Opened>("open");
-  expect(r.facts.map(([k]) => k).slice(0, 5)).toEqual(["key", "name", "kind", "size", "assets"]);
-  expect(fact(r.facts, "key")).toBe(townKey);
-  expect(fact(r.facts, "name")).toBe(r.api.name);
+  expect(r.heading).toBe(r.api.name);
+  expect(r.facts.map(([k]) => k).slice(0, 2)).toEqual(["kind", "size"]);
   expect(fact(r.facts, "kind")).toBe("zip");
-  expect(fact(r.facts, "size")).toBe(String(r.api.size));
-  const assets = fact(r.facts, "assets") ?? "";
-  expect(assets.startsWith(String(r.api.assets))).toBe(true);
-  for (const [kind, n] of Object.entries(r.api.kinds)) expect(assets.includes(`${kind} ${n}`)).toBe(true);
 }, 30_000);
 
 test("the pack's grid is the search of the pack alone, its nested zip's assets included", () => {
@@ -72,7 +67,7 @@ test("the packs nested in it are linked, and a nested key with spaces and a cp43
   expect(r.nestedKey).toBe(extrasKey);
   expect(decodeURIComponent(r.nestedPath)).toBe(`/p/${extrasKey}`);
   expect(r.nestedPath.split("/")).toHaveLength(3);
-  expect(fact(r.nestedFacts, "name")).toBe("Extras (15ü)");
+  expect(r.nestedHeading).toBe("Extras (15ü)");
   expect(r.nestedTiles).toHaveLength(2);
   expect(r.backKey).toBe(townKey);
   expect(r.reloadedKey).toBe(extrasKey);
