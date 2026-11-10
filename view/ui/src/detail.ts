@@ -3,12 +3,13 @@
 // and the side (the pack with the asset's facts, put in bag, open pack;
 // its tags; the keys that work there).
 import { asset, putTags, type Asset, type PackInfo } from "./api";
+import { createCopies, exportLine, type CopyButton } from "./asset_copy";
 import { STEP_KEYS } from "./asset_step";
 import { icon, keycap, keyRow, panel, setKeyDoes, sprite } from "./components";
 import { h } from "./dom";
 import { field } from "./header";
 import { baseName, durationText } from "./tile";
-import { bagVerb } from "./tray";
+import { bagVerb, foldersOf, GAME_KEY } from "./tray";
 import { viewerOf } from "./viewer";
 
 export { imageScale, scaleText } from "./scale";
@@ -65,6 +66,7 @@ export interface AssetPageOptions {
   follow: (path: string) => void; // an in-app link
   inBag?: boolean; // whether the bag holds the asset now; false when left out
   steps?: boolean; // whether ← and → step to the grid's other assets (asset_step.ts)
+  store?: Pick<Storage, "getItem">; // sessionStorage: the game chosen (burk.game) and the folders, for copy export
 }
 
 // AssetPage is section.asset, the keys it answers (x, space), and its
@@ -95,7 +97,8 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
   const keys: [string, string][] = [...(viewer.toggle === null ? [] : [["space", "play"] as [string, string]]), ["x", verb], ["esc", "back"]];
   const steps = opts.steps === true ? STEP_KEYS : [];
   const legend = panel("keys", "keys", null, ...[...steps, ...(bagged ? keys : [["esc", "back"] as [string, string]])].map(([k, d]) => keyRow(k, d)));
-  const pack = renderAssetPack(a, p, opts, bagged, verb);
+  const copies = createCopies(copyButtons(a, opts.store, bagged), (text) => message.replaceChildren(text));
+  const pack = renderAssetPack(a, p, opts, bagged, verb, copies.element);
   const side = h("aside", { class: "side" }, pack, ...(bagged ? [renderTags(a, message)] : []), legend);
   const element = h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, heading, message, viewer.element), side);
   return {
@@ -112,14 +115,17 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
       setKeyDoes(legend, "x", verb);
     },
     fail: (text: string) => message.replaceChildren(text),
-    leave: viewer.leave,
+    leave(): void {
+      copies.leave();
+      viewer.leave();
+    },
   };
 }
 
 // renderAssetPack is the side's pack panel, section.asset-pack: the pack's
-// name beside a jar, a's facts, then put in bag or take out (verb, when
-// bagged) and open pack.
-function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, bagged: boolean, verb: string): HTMLElement {
+// name beside a jar, a's facts, put in bag or take out (verb, when bagged)
+// and open pack, then copies.
+function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, bagged: boolean, verb: string, copies: HTMLElement): HTMLElement {
   const facts = h("dl", { class: "facts" });
   for (const [term, value] of assetFacts(a)) facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
   const href = `/p/${encodeURIComponent(a.pack)}`;
@@ -128,9 +134,19 @@ function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, b
     opts.follow(href);
   } }, "open pack");
   const put = h("button", { type: "button", class: "put-in-bag button frame pressable primary", onclick: () => opts.put(a.id) }, verb, keycap("x"));
-  const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, h("div", { class: "actions" }, ...(bagged ? [put] : []), open));
+  const actions = h("div", { class: "actions" }, ...(bagged ? [put] : []), open);
+  const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, actions, copies);
   section.querySelector(".heading")?.prepend(sprite("jar"));
   return section;
+}
+
+// copyButtons are copy id and, when bagged, copy export: its line read from
+// store as the press happens (none: no game, no folder).
+export function copyButtons(a: Asset, store: Pick<Storage, "getItem"> | undefined, bagged: boolean): CopyButton[] {
+  const id: CopyButton = ["copy-id", "copy id", () => a.id];
+  if (!bagged) return [id];
+  const line = () => exportLine(a, store?.getItem(GAME_KEY) ?? "", store === undefined ? "" : (foldersOf(store)[a.id] ?? ""));
+  return [id, ["copy-export", "copy export", line]];
 }
 
 // renderTags is a's tags, section.tags: a .tag.mark[data-tag] each, then

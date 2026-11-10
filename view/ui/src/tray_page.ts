@@ -7,7 +7,7 @@ import { asset, exportPlan, games, type ExportPlan, type Games, type Pack } from
 import { keyHint, keyRow, panel } from "./components";
 import { h } from "./dom";
 import { field } from "./header";
-import { chooseGame, chosenGame, foldersOf, removeFromSelection, selectedIDs, setFolder, type SelectionStore } from "./tray";
+import { chooseGame, chosenGame, emptySelection, foldersOf, removeFromSelection, selectedIDs, setFolder, type SelectionStore } from "./tray";
 import { canExport, CHOOSE_LINE, CONFLICT_LINE, doneText, exportRequestOf, filesText, planCounts } from "./tray_plan";
 import { trayRow, type TrayItem, type TrayRow } from "./tray_row";
 
@@ -57,6 +57,9 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
   const message = h("p", { class: "tray-message" });
   const facts = h("dl", { class: "facts" });
   const run = h("button", { type: "button", class: "export-run button frame pressable", disabled: "" }, "export");
+  // emptyBag is shown only beside the done line: the bag just exported.
+  const emptyBag = h("button", { type: "button", class: "empty-bag button frame pressable" }, "empty the bag");
+  const planPanel = panel("plan", "plan", null, facts, message, run);
   const picker = h("select", { class: "game-picker", "aria-label": "game" });
   const games = list instanceof Error ? [] : list.games;
   let game = chosenGame(store, games);
@@ -74,6 +77,8 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
   const say = (text: string, cls = "") => {
     message.replaceChildren(text);
     message.setAttribute("class", cls === "" ? "tray-message" : `tray-message ${cls}`);
+    if (cls === "done" && text !== "") planPanel.append(emptyBag);
+    else emptyBag.remove();
   };
   // show draws plan on the rows and the plan panel, or no plan at all.
   const show = (plan: ExportPlan | null) => {
@@ -147,6 +152,14 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
     plan();
   });
   run.addEventListener("click", exportNow);
+  emptyBag.addEventListener("click", () => {
+    emptySelection(store);
+    opts.changed([]);
+    for (const row of rows.values()) row.el.remove();
+    rows.clear();
+    drawBody();
+    plan();
+  });
   const body = h("div", { class: "tray-body" });
   const drawBody = () => {
     const n = rows.size;
@@ -187,7 +200,7 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
   const side = h(
     "aside",
     { class: "side" },
-    panel("plan", "plan", null, facts, message, run),
+    planPanel,
     panel("keys", "keys", null, ...TRAY_KEYS.map(([k, d]) => keyRow(k, d))),
   );
   return h("section", { class: "tray" }, main, side);

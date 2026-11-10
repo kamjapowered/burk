@@ -377,6 +377,10 @@ function removeFromSelection(store, id) {
   }
   return ids;
 }
+function emptySelection(store) {
+  store.setItem(SELECTION_KEY, "[]");
+  store.setItem(FOLDERS_KEY, "{}");
+}
 function foldersOf(store) {
   const raw = store.getItem(FOLDERS_KEY);
   if (raw === null)
@@ -436,6 +440,61 @@ function createBag(opts, store) {
     }
   };
   return bag;
+}
+
+// view/ui/src/asset_copy.ts
+var COPIED_MS = 1500;
+var GAME_HOLE = "<game>";
+var FOLDER_HOLE = "<folder>";
+var NO_CLIPBOARD = "could not copy: the clipboard is not available here";
+function shellWord(word) {
+  if (/^[A-Za-z0-9._/-]+$/.test(word))
+    return word;
+  return `'${word.replaceAll("'", `'\\''`)}'`;
+}
+function exportLine(a, game, folder = "") {
+  const line = `burk export ${game === "" ? GAME_HOLE : shellWord(game)} ${a.id}`;
+  if (folder !== "")
+    return `${line} --to ${shellWord(folder)}`;
+  return a.kind === "other" ? `${line} --to ${FOLDER_HOLE}` : line;
+}
+function createCopies(buttons, failed) {
+  let left = false;
+  const timers = new Set;
+  const make = ([cls, text, value]) => {
+    let timer;
+    const button = h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => {
+      const clipboard = navigator.clipboard;
+      if (clipboard === undefined) {
+        failed(NO_CLIPBOARD);
+        return;
+      }
+      Promise.resolve().then(() => clipboard.writeText(value())).then(() => {
+        if (left)
+          return;
+        if (timer !== undefined)
+          timers.delete(timer);
+        clearTimeout(timer);
+        button.replaceChildren("copied");
+        timer = setTimeout(() => button.replaceChildren(text), COPIED_MS);
+        timers.add(timer);
+      }, (e) => {
+        if (!left)
+          failed(`could not copy: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    } }, text);
+    return button;
+  };
+  const element = h("div", { class: "actions copies" }, ...buttons.map(make));
+  return {
+    element,
+    leave() {
+      left = true;
+      for (const t of timers)
+        clearTimeout(t);
+      timers.clear();
+    }
+  };
 }
 
 // view/ui/src/header.ts
@@ -717,7 +776,8 @@ function renderAssetPage(a, p, opts) {
   const keys = [...viewer.toggle === null ? [] : [["space", "play"]], ["x", verb], ["esc", "back"]];
   const steps = opts.steps === true ? STEP_KEYS : [];
   const legend = panel("keys", "keys", null, ...[...steps, ...bagged ? keys : [["esc", "back"]]].map(([k, d]) => keyRow(k, d)));
-  const pack = renderAssetPack(a, p, opts, bagged, verb);
+  const copies = createCopies(copyButtons(a, opts.store, bagged), (text) => message.replaceChildren(text));
+  const pack = renderAssetPack(a, p, opts, bagged, verb, copies.element);
   const side = h("aside", { class: "side" }, pack, ...bagged ? [renderTags(a, message)] : [], legend);
   const element = h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, heading, message, viewer.element), side);
   return {
@@ -737,10 +797,13 @@ function renderAssetPage(a, p, opts) {
       setKeyDoes(legend, "x", verb);
     },
     fail: (text) => message.replaceChildren(text),
-    leave: viewer.leave
+    leave() {
+      copies.leave();
+      viewer.leave();
+    }
   };
 }
-function renderAssetPack(a, p, opts, bagged, verb) {
+function renderAssetPack(a, p, opts, bagged, verb, copies) {
   const facts = h("dl", { class: "facts" });
   for (const [term, value] of assetFacts(a))
     facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
@@ -750,9 +813,17 @@ function renderAssetPack(a, p, opts, bagged, verb) {
     opts.follow(href);
   } }, "open pack");
   const put = h("button", { type: "button", class: "put-in-bag button frame pressable primary", onclick: () => opts.put(a.id) }, verb, keycap("x"));
-  const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, h("div", { class: "actions" }, ...bagged ? [put] : [], open));
+  const actions = h("div", { class: "actions" }, ...bagged ? [put] : [], open);
+  const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, actions, copies);
   section.querySelector(".heading")?.prepend(sprite("jar"));
   return section;
+}
+function copyButtons(a, store, bagged) {
+  const id = ["copy-id", "copy id", () => a.id];
+  if (!bagged)
+    return [id];
+  const line = () => exportLine(a, store?.getItem(GAME_KEY) ?? "", store === undefined ? "" : foldersOf(store)[a.id] ?? "");
+  return [id, ["copy-export", "copy export", line]];
 }
 function renderTags(a, message) {
   const list = h("div", { class: "tag-list" });
@@ -1702,6 +1773,37 @@ function createSide(opts) {
   return side;
 }
 
+// view/ui/src/title.ts
+var APP = "burk";
+function titled(name) {
+  return `${name} · ${APP}`;
+}
+function assetTitle(a) {
+  return titled(baseName(a.path));
+}
+function searchTitle(search) {
+  const q = queryOfURL(search);
+  const words = q.q.trim();
+  if (words !== "")
+    return titled(words);
+  if (q.tag !== undefined)
+    return titled(`tag ${q.tag}`);
+  return titled("every asset");
+}
+function routeTitle(pathname, search, packs, held) {
+  const id = assetOfPath(pathname);
+  if (id !== "")
+    return held?.id === id ? assetTitle(held) : APP;
+  const key = keyOfPackPath(pathname);
+  if (key !== null) {
+    const name = packs.find((p) => p.key === key)?.name;
+    return name === undefined ? APP : titled(name);
+  }
+  if (pathname === "/export")
+    return titled("export");
+  return searchTitle(search);
+}
+
 // view/ui/src/tray_row.ts
 function trayRow(item, packName, folder, on) {
   const a = item.asset;
@@ -1767,6 +1869,8 @@ function renderTrayPage(tray, opts) {
   const message = h("p", { class: "tray-message" });
   const facts = h("dl", { class: "facts" });
   const run = h("button", { type: "button", class: "export-run button frame pressable", disabled: "" }, "export");
+  const emptyBag = h("button", { type: "button", class: "empty-bag button frame pressable" }, "empty the bag");
+  const planPanel = panel("plan", "plan", null, facts, message, run);
   const picker = h("select", { class: "game-picker", "aria-label": "game" });
   const games = list instanceof Error ? [] : list.games;
   let game = chosenGame(store, games);
@@ -1783,6 +1887,10 @@ function renderTrayPage(tray, opts) {
   const say = (text, cls = "") => {
     message.replaceChildren(text);
     message.setAttribute("class", cls === "" ? "tray-message" : `tray-message ${cls}`);
+    if (cls === "done" && text !== "")
+      planPanel.append(emptyBag);
+    else
+      emptyBag.remove();
   };
   const show = (plan) => {
     const steps = new Map((plan?.steps ?? []).map((st) => [st.id, st]));
@@ -1849,6 +1957,15 @@ function renderTrayPage(tray, opts) {
     plan();
   });
   run.addEventListener("click", exportNow);
+  emptyBag.addEventListener("click", () => {
+    emptySelection(store);
+    opts.changed([]);
+    for (const row of rows.values())
+      row.el.remove();
+    rows.clear();
+    drawBody();
+    plan();
+  });
   const body = h("div", { class: "tray-body" });
   const drawBody = () => {
     const n = rows.size;
@@ -1882,7 +1999,7 @@ function renderTrayPage(tray, opts) {
   showFolder();
   plan();
   const main = h("div", { class: "panel frame" }, heading, h("div", { class: "tray-game" }, field("game", picker, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), folder), body);
-  const side = h("aside", { class: "side" }, panel("plan", "plan", null, facts, message, run), panel("keys", "keys", null, ...TRAY_KEYS.map(([k, d]) => keyRow(k, d))));
+  const side = h("aside", { class: "side" }, planPanel, panel("keys", "keys", null, ...TRAY_KEYS.map(([k, d]) => keyRow(k, d))));
   return h("section", { class: "tray" }, main, side);
 }
 
@@ -2014,6 +2131,9 @@ function boot() {
       if (mine !== shown)
         return;
       const { counts, total } = first ?? { counts: gridCounts, total: gridTotal };
+      const name = info?.name ?? all.find((p) => p.key === key)?.name;
+      if (name !== undefined)
+        document.title = titled(name);
       if (info === null)
         packPage?.showSearch(counts, total, q.kind);
       else {
@@ -2041,7 +2161,8 @@ function boot() {
       const [a, p] = await readAsset(id, grid.selectedAsset, (key) => side.packOf(key));
       if (mine !== shown)
         return;
-      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id) });
+      document.title = assetTitle(a);
+      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage });
       screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine !== shown)
@@ -2067,6 +2188,7 @@ function boot() {
     spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;
+    document.title = routeTitle(location.pathname, location.search, listed, grid.selectedAsset);
     const asset = assetOfPath(location.pathname);
     const pack = keyOfPackPath(location.pathname);
     if (asset !== "")

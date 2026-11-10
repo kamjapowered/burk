@@ -80,6 +80,13 @@ export function removeFromSelection(store: SelectionStore, id: string): string[]
   return ids;
 }
 
+// emptySelection empties the selection in store and forgets its folders;
+// the game chosen stays.
+export function emptySelection(store: SelectionStore): void {
+  store.setItem(SELECTION_KEY, "[]");
+  store.setItem(FOLDERS_KEY, "{}");
+}
+
 // foldersOf is each selected asset's folder in store, by id: none when it
 // holds nothing, or anything but a json object of strings.
 export function foldersOf(store: Pick<Storage, "getItem">): Record<string, string> {

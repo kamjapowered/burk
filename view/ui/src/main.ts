@@ -1,10 +1,10 @@
 // main.ts: boots the app and routes it: / the search (search.ts, side.ts),
 // /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; ?kind= its tab),
-// /export the export screen (tray_page.ts), the bar (header.ts, find typed
-// into: find_typing.ts) on all. each tab keeps its spot (grid_spot.ts); back
-// from an asset, the grid is the one left, on the asset ← and → stepped to
-// (asset_step.ts). everything lives inside boot: bun bundles top-level
-// names as globals, where one such as status is window.status.
+// /export the export screen (tray_page.ts), each titled (title.ts), the bar
+// (header.ts, find typed into: find_typing.ts) on all. each tab keeps its
+// spot (grid_spot.ts); back from an asset, the grid is the one left, on the
+// asset ← and → stepped to (asset_step.ts). all lives inside boot: bun
+// bundles top-level names as globals (status would be window.status).
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
 import { assetOfPath, createStepper, type StepState } from "./asset_step";
 import { createBag } from "./bag";
@@ -19,6 +19,7 @@ import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
+import { assetTitle, routeTitle, titled } from "./title";
 import { selectedIDs } from "./tray";
 import { loadTray, renderTrayPage } from "./tray_page";
 
@@ -167,6 +168,8 @@ function boot(): void {
       const [info, all, first] = await Promise.all([same ? null : packInfo(key), listing, kept ? null : search({ ...q, limit: PAGE })]);
       if (mine !== shown) return;
       const { counts, total } = first ?? { counts: gridCounts, total: gridTotal };
+      const name = info?.name ?? all.find((p) => p.key === key)?.name;
+      if (name !== undefined) document.title = titled(name);
       if (info === null) packPage?.showSearch(counts, total, q.kind);
       else {
         packPage = createPackPage(info, all, { grid: grid.element, follow, counts, total, kind: q.kind });
@@ -194,7 +197,8 @@ function boot(): void {
     try {
       const [a, p] = await readAsset(id, grid.selectedAsset, (key) => side.packOf(key));
       if (mine !== shown) return;
-      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id) });
+      document.title = assetTitle(a);
+      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage });
       screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine !== shown) return;
@@ -223,6 +227,7 @@ function boot(): void {
     spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;
+    document.title = routeTitle(location.pathname, location.search, listed, grid.selectedAsset);
     const asset = assetOfPath(location.pathname);
     const pack = keyOfPackPath(location.pathname);
     if (asset !== "") void showAsset(asset);
