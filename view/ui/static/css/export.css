@@ -1,0 +1,235 @@
+/* the export screen (decisions/0013, 0018): the main panel (its heading
+   and count, the game field and its folder, a row per asset, or the bag
+   is empty) beside the side (side.css): the plan, the keys. */
+
+section.tray {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-l);
+}
+
+section.tray > .panel.frame {
+  min-width: 0;
+}
+
+.tray .panel .heading .count {
+  flex: none;
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+.tray-game {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.tray-game .field {
+  flex: none;
+  width: 320px;
+  cursor: pointer;
+}
+
+.tray .game-picker {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--body);
+  outline: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.tray .game-picker option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.tray-folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.tray-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tray-items {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* a row: slot 56, name and pack 200, folder 180, the file and its owner,
+   the plan mark 112, remove */
+.tray-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) 0;
+}
+
+.tray-slot.frame {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--tile);
+  color: var(--muted);
+}
+
+.tray-slot.image {
+  background-image: linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%),
+    linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+
+.tray-slot img {
+  image-rendering: pixelated;
+}
+
+.tray-text {
+  flex: none;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tray-name,
+.tray-pack {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tray-name {
+  font: var(--body);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tray-pack {
+  font: var(--small);
+  color: var(--muted);
+}
+
+.tray-item .field {
+  flex: none;
+  width: 180px;
+}
+
+.tray-item input.folder::placeholder {
+  color: var(--muted);
+}
+
+.tray-where {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.tray-where .owner::before {
+  content: " · ";
+}
+
+/* the plan mark: new, already there or conflict, each its token */
+.tray .outcome.mark.frame {
+  flex: none;
+  box-sizing: border-box;
+  width: 112px;
+  justify-content: center;
+  padding: 3px 8px;
+  text-transform: uppercase;
+  cursor: default;
+}
+
+.tray .outcome:empty {
+  visibility: hidden;
+}
+
+.tray .outcome.new {
+  border-color: var(--new);
+  color: var(--new);
+}
+
+.tray .outcome.already-there {
+  border-color: var(--there);
+  color: var(--there);
+}
+
+.tray-item .remove {
+  flex: none;
+}
+
+/* the bag is empty: its line and the x key, in the panel's middle */
+.tray-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.tray-empty h2 {
+  font: var(--title);
+  color: var(--ink);
+}
+
+/* the plan: its counts, its one line, export */
+.tray-message {
+  font: var(--body);
+  color: var(--accent);
+}
+
+.tray-message.done {
+  color: var(--new);
+}
+
+.tray-message.choose {
+  color: var(--muted);
+}
+
+.tray-message:empty,
+.plan .facts:empty {
+  display: none;
+}
+
+.plan .export-run {
+  align-self: stretch;
+}
+
+/* export disabled: flat, as figma draws it, a 2 px bottom on --tile */
+.plan .export-run:disabled,
+.plan .export-run:disabled:active {
+  --notch: 2px;
+  border-bottom-width: 2px;
+  transform: none;
+  background: var(--tile);
+  color: var(--muted);
+  cursor: default;
+}

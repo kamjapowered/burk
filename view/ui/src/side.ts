@@ -99,7 +99,7 @@ export function renderChosen(a: Asset, p: PackInfo | null, opts: Pick<SideOption
 
 // bagFace is what a bag slot shows of a: an image its thumbnail on the
 // checkerboard, a font Aa, anything else its kind's glyph.
-function bagFace(a: Asset): Node {
+export function bagFace(a: Asset): Node {
   if (a.kind === "image") return thumbOf(a, baseName(a.path), 40);
   if (a.kind === "font") return h("span", { class: "bag-font" }, "Aa");
   return icon((KINDS as readonly string[]).includes(a.kind) ? (a.kind as IconName) : "other");

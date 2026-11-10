@@ -16,7 +16,7 @@ import (
 func TestCSSRoutes(t *testing.T) {
 	s := newServed(t, ui.Files())
 
-	for _, name := range []string{"bar.css", "search.css", "side.css", "screens.css"} {
+	for _, name := range []string{"bar.css", "search.css", "side.css", "export.css"} {
 		t.Run(name+"_is_served_embedded_as_text_css", func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join("..", "ui", "static", "css", name))
 			if err != nil {

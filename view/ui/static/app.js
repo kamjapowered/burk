@@ -1154,6 +1154,40 @@ function createSide(opts) {
   return side;
 }
 
+// view/ui/src/tray_plan.ts
+function exportRequestOf(game, ids, folders, dryRun) {
+  const items = ids.map((id) => folders[id] === undefined ? { id } : { id, to: folders[id] });
+  return { game, items, dry_run: dryRun };
+}
+function ownerText(s) {
+  if (s.outcome !== "conflict")
+    return "";
+  return s.owner === undefined || s.owner === "" ? "not exported by burk" : `owned by ${s.owner}`;
+}
+function planCounts(plan) {
+  const n = { new: 0, there: 0, conflict: 0 };
+  for (const s of plan.steps) {
+    if (s.outcome === "new")
+      n.new++;
+    else if (s.outcome === "already there")
+      n.there++;
+    else
+      n.conflict++;
+  }
+  return n;
+}
+function filesText(n) {
+  return `${numberText(n)} ${n === 1 ? "file" : "files"}`;
+}
+var CONFLICT_LINE = "a conflict stops the export: give that file another folder, or remove it.";
+var CHOOSE_LINE = "choose a game";
+function doneText(n, game) {
+  return `exported ${filesText(n)} into ${game}, listed in assets/burk.json.`;
+}
+function canExport(plan) {
+  return plan.steps.length > 0 && plan.steps.every((s) => s.outcome !== "conflict");
+}
+
 // view/ui/src/tray.ts
 var SELECTION_KEY = "burk.selection";
 function selectedIDs(store) {
@@ -1226,120 +1260,14 @@ function chosenGame(store, games) {
 function chooseGame(store, game) {
   store.setItem(GAME_KEY, game);
 }
-function exportRequestOf(game, ids, folders, dryRun) {
-  const items = ids.map((id) => folders[id] === undefined ? { id } : { id, to: folders[id] });
-  return { game, items, dry_run: dryRun };
-}
-function stepText(s) {
-  if (s.outcome !== "conflict")
-    return s.outcome;
-  return s.owner === undefined || s.owner === "" ? "conflict, not exported by burk" : `conflict, owned by ${s.owner}`;
-}
-function canExport(plan) {
-  return plan.steps.length > 0 && plan.steps.every((s) => s.outcome !== "conflict");
-}
-async function loadTray(ids) {
-  const items = Promise.all(ids.map((id) => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))));
-  const list = games().catch((e) => e instanceof Error ? e : new Error(String(e)));
-  return Promise.all([items, list]);
-}
-function renderTrayPage(items, list, opts) {
-  const store = opts.store;
-  const message = h("p", { class: "tray-message" });
-  const run = h("button", { type: "button", class: "export-run", disabled: "" }, "export");
-  const picker = h("select", { class: "game-picker", "aria-label": "game" });
-  const games = list instanceof Error ? [] : list.games;
-  let game = chosenGame(store, games);
-  picker.append(h("option", { value: "" }, games.length === 0 ? "no game" : "choose a game"));
-  for (const g of games)
-    picker.append(h("option", { value: g }, g));
-  picker.value = game;
-  const rows = new Map;
-  const itemList = h("div", { class: "tray-items" });
-  let planning = 0;
-  const say = (text) => message.replaceChildren(text);
-  const enable = (on) => {
-    if (on)
-      run.removeAttribute("disabled");
-    else
-      run.setAttribute("disabled", "");
-  };
-  const show = (plan) => {
-    const steps = new Map((plan?.steps ?? []).map((st) => [st.id, st]));
-    for (const [id, row] of rows) {
-      const st = steps.get(id);
-      row.target.replaceChildren(st?.file ?? "");
-      row.outcome.replaceChildren(st === undefined ? "" : stepText(st));
-      row.outcome.setAttribute("class", st === undefined ? "outcome" : `outcome ${st.outcome.replace(" ", "-")}`);
-    }
-    enable(plan !== null && canExport(plan));
-  };
-  const ids = () => selectedIDs(store);
-  const plan = (note = "") => {
-    const mine = ++planning;
-    if (game === "" || ids().length === 0) {
-      show(null);
-      say(list instanceof Error ? list.message : note);
-      return;
-    }
-    exportPlan(exportRequestOf(game, ids(), foldersOf(store), true)).then((p) => {
-      if (mine !== planning)
-        return;
-      show(p);
-      say(note);
-    }).catch((e) => {
-      if (mine !== planning)
-        return;
-      show(null);
-      say(e instanceof Error ? e.message : String(e));
-    });
-  };
-  const exportNow = () => {
-    enable(false);
-    const mine = ++planning;
-    exportPlan(exportRequestOf(game, ids(), foldersOf(store), false)).then((p) => {
-      const copied = p.steps.filter((st) => st.outcome === "new").length;
-      if (mine === planning)
-        plan(`exported ${copied} ${copied === 1 ? "file" : "files"} into ${p.game}`);
-    }).catch((e) => {
-      if (mine !== planning)
-        return;
-      say(e instanceof Error ? e.message : String(e));
-    });
-  };
-  picker.addEventListener("change", () => {
-    game = picker.value;
-    chooseGame(store, game);
-    plan();
-  });
-  run.addEventListener("click", exportNow);
-  const folders = foldersOf(store);
-  for (const item of items) {
-    const row = trayRow(item, folders[item.id] ?? "", {
-      folder: (folder) => {
-        setFolder(store, item.id, folder);
-        plan();
-      },
-      remove: () => {
-        opts.changed(removeFromSelection(store, item.id));
-        rows.get(item.id)?.el.remove();
-        rows.delete(item.id);
-        plan();
-      },
-      follow: opts.follow
-    });
-    rows.set(item.id, row);
-    itemList.append(row.el);
-  }
-  plan();
-  const where = list instanceof Error ? "" : list.folder;
-  return h("section", { class: "tray" }, h("div", { class: "tray-game" }, h("label", {}, "game ", picker), h("span", { class: "tray-folder" }, where)), items.length === 0 ? h("p", { class: "tray-empty" }, "nothing to export: x on a tile, or add to export on an asset's page") : itemList, message, run);
-}
-function trayRow(item, folder, on) {
+
+// view/ui/src/tray_row.ts
+function trayRow(item, packName, folder, on) {
   const a = item.asset;
   const target = h("span", { class: "target" });
-  const outcome = h("span", { class: "outcome" });
-  const input = h("input", { type: "text", class: "folder", placeholder: "its kind's folder", "aria-label": "folder" });
+  const where = h("span", { class: "tray-where" }, target);
+  const outcome = h("span", { class: "outcome mark frame" });
+  const input = h("input", { type: "text", class: "folder", placeholder: "its kind's", "aria-label": "folder" });
   input.value = folder;
   let sent = folder;
   const send = () => {
@@ -1361,11 +1289,160 @@ function trayRow(item, folder, on) {
       e.preventDefault();
       on.follow(path);
     }
-  }, a === null ? `${item.id}: gone from the index` : `${a.pack}!/${a.path}`);
-  const thumb = a !== null && a.kind === "image" ? h("img", { src: `/thumb/${encodeURIComponent(a.id)}`, alt: "" }) : h("span", { class: "tray-kind" }, a?.kind ?? "");
-  const remove = h("button", { type: "button", class: "remove", onclick: on.remove }, "remove");
-  const el = h("div", { class: "tray-item", "data-id": item.id }, thumb, name, target, outcome, input, remove);
-  return { el, target, outcome };
+  }, a === null ? item.id : baseName(a.path));
+  const slot = h("div", { class: a?.kind === "image" ? "tray-slot frame image" : "tray-slot frame" }, ...a === null ? [] : [bagFace(a)]);
+  const text = h("div", { class: "tray-text" }, name, h("span", { class: "tray-pack" }, a === null ? "gone from the index" : packName));
+  const remove = h("button", { type: "button", class: "remove button frame pressable", onclick: on.remove }, "remove");
+  const el = h("div", { class: "tray-item", "data-id": item.id }, slot, text, field("folder", input), where, outcome, remove);
+  return {
+    el,
+    show(step) {
+      target.replaceChildren(step?.file ?? "");
+      const owner = step === undefined ? "" : ownerText(step);
+      where.replaceChildren(target, ...owner === "" ? [] : [h("span", { class: "owner" }, owner)]);
+      where.title = owner === "" ? step?.file ?? "" : `${step?.file ?? ""} · ${owner}`;
+      outcome.replaceChildren(step?.outcome ?? "");
+      outcome.setAttribute("class", step === undefined ? "outcome mark frame" : `outcome mark frame ${step.outcome.replace(" ", "-")}`);
+    }
+  };
+}
+
+// view/ui/src/tray_page.ts
+var TRAY_KEYS = [["esc", "back"]];
+async function loadTray(ids, listing) {
+  const items = Promise.all(ids.map((id) => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))));
+  const list = games().catch((e) => e instanceof Error ? e : new Error(String(e)));
+  const names = listing.then((ps) => new Map(ps.map((p) => [p.key, p.name])), () => new Map);
+  const [i, l, n] = await Promise.all([items, list, names]);
+  return { items: i, list: l, names: n };
+}
+function gameFolder(folder, game) {
+  const base = folder.replace(/\/+$/, "");
+  return game === "" ? folder : `${base}/${game}/assets`;
+}
+function renderTrayPage(tray, opts) {
+  const { items, list } = tray;
+  const store = opts.store;
+  const message = h("p", { class: "tray-message" });
+  const facts = h("dl", { class: "facts" });
+  const run = h("button", { type: "button", class: "export-run button frame pressable", disabled: "" }, "export");
+  const picker = h("select", { class: "game-picker", "aria-label": "game" });
+  const games = list instanceof Error ? [] : list.games;
+  let game = chosenGame(store, games);
+  picker.append(h("option", { value: "" }, games.length === 0 ? "no game" : "choose a game"));
+  for (const g of games)
+    picker.append(h("option", { value: g }, g));
+  picker.value = game;
+  const folder = h("span", { class: "tray-folder" });
+  const showFolder = () => folder.replaceChildren(list instanceof Error ? "" : gameFolder(list.folder, game));
+  const count = h("span", { class: "count" });
+  const rows = new Map;
+  const itemList = h("div", { class: "tray-items" });
+  let planning = 0;
+  const say = (text, cls = "") => {
+    message.replaceChildren(text);
+    message.setAttribute("class", cls === "" ? "tray-message" : `tray-message ${cls}`);
+  };
+  const show = (plan) => {
+    const steps = new Map((plan?.steps ?? []).map((st) => [st.id, st]));
+    for (const [id, row] of rows)
+      row.show(steps.get(id));
+    facts.replaceChildren();
+    if (plan !== null) {
+      const n = planCounts(plan);
+      for (const [term, value] of [["new", n.new], ["already there", n.there], ["conflict", n.conflict]]) {
+        facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, String(value))));
+      }
+    }
+    const on = plan !== null && canExport(plan);
+    run.disabled = !on;
+    run.classList.toggle("primary", on);
+  };
+  const ids = () => selectedIDs(store);
+  let exporting = false;
+  const plan = (note = "", cls = "done") => {
+    if (exporting)
+      return;
+    const mine = ++planning;
+    if (list instanceof Error) {
+      show(null);
+      say(list.message);
+      return;
+    }
+    if (game === "" || ids().length === 0) {
+      show(null);
+      say(game === "" && ids().length > 0 ? CHOOSE_LINE : "", "choose");
+      return;
+    }
+    exportPlan(exportRequestOf(game, ids(), foldersOf(store), true)).then((p) => {
+      if (mine !== planning)
+        return;
+      show(p);
+      if (planCounts(p).conflict > 0)
+        say(CONFLICT_LINE);
+      else
+        say(note, note === "" ? "" : cls);
+    }).catch((e) => {
+      if (mine !== planning)
+        return;
+      show(null);
+      say(e instanceof Error ? e.message : String(e));
+    });
+  };
+  const exportNow = () => {
+    run.disabled = true;
+    exporting = true;
+    ++planning;
+    exportPlan(exportRequestOf(game, ids(), foldersOf(store), false)).then((p) => {
+      exporting = false;
+      plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game));
+    }).catch((e) => {
+      exporting = false;
+      plan(e instanceof Error ? e.message : String(e), "");
+    });
+  };
+  picker.addEventListener("change", () => {
+    game = picker.value;
+    chooseGame(store, game);
+    showFolder();
+    plan();
+  });
+  run.addEventListener("click", exportNow);
+  const body = h("div", { class: "tray-body" });
+  const drawBody = () => {
+    const n = rows.size;
+    if (n === 0)
+      count.remove();
+    else
+      count.replaceChildren(filesText(n));
+    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyRow("x", "put in bag")) : itemList);
+  };
+  const folders = foldersOf(store);
+  for (const item of items) {
+    const row = trayRow(item, item.asset === null ? "" : tray.names.get(item.asset.pack) ?? item.asset.pack, folders[item.id] ?? "", {
+      folder: (f) => {
+        setFolder(store, item.id, f);
+        plan();
+      },
+      remove: () => {
+        opts.changed(removeFromSelection(store, item.id));
+        rows.get(item.id)?.el.remove();
+        rows.delete(item.id);
+        drawBody();
+        plan();
+      },
+      follow: opts.follow
+    });
+    rows.set(item.id, row);
+    itemList.append(row.el);
+  }
+  const heading = h("div", { class: "heading" }, h("h2", {}, "export the bag"), count);
+  drawBody();
+  showFolder();
+  plan();
+  const main = h("div", { class: "panel frame" }, heading, h("div", { class: "tray-game" }, field("game", picker, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), folder), body);
+  const side = h("aside", { class: "side" }, panel("plan", "plan", null, facts, message, run), panel("keys", "keys", null, ...TRAY_KEYS.map(([k, d]) => keyRow(k, d))));
+  return h("section", { class: "tray" }, main, side);
 }
 
 // view/ui/src/main.ts
@@ -1538,10 +1615,10 @@ function boot() {
     showPackFilter({ q: "" });
     page.replaceChildren(screen);
     screen.replaceChildren(message);
-    const [held, picked] = await loadTray(selectedIDs(sessionStorage));
+    const tray = await loadTray(selectedIDs(sessionStorage), listing);
     if (mine !== shown)
       return;
-    screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: bagged, follow }));
+    screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: bagged, follow }));
   }
   function route(fresh) {
     assetPage?.leave();
@@ -1561,7 +1638,7 @@ function boot() {
     if (history.state !== null)
       history.back();
     else
-      go({ q: "" });
+      follow("/");
   }
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
@@ -1579,13 +1656,13 @@ function boot() {
       bar.words.focus();
       return;
     }
-    if (location.pathname === "/export")
-      return;
-    if (e.key === "Escape" && keyOfPackPath(location.pathname) !== null) {
+    if (e.key === "Escape" && (location.pathname === "/export" || keyOfPackPath(location.pathname) !== null)) {
       e.preventDefault();
       back();
       return;
     }
+    if (location.pathname === "/export")
+      return;
     const a = grid.selectedAsset;
     if (e.key === "x") {
       if (a !== null)

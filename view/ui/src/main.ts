@@ -1,6 +1,6 @@
 // main.ts: boots the app and routes it: / the search (search.ts, side.ts),
 // /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; its grid the
-// search of the pack alone, ?kind= its tab), /export the tray (tray.ts),
+// search of the pack alone, ?kind= its tab), /export the export screen (tray_page.ts),
 // the bar (header.ts) on all. back from an asset, the grid is the one left,
 // scrolled where it was. everything lives inside boot: bun bundles
 // top-level names as globals, where one such as status is window.status.
@@ -13,7 +13,8 @@ import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
-import { addToSelection, loadTray, renderTrayPage, selectedIDs } from "./tray";
+import { addToSelection, selectedIDs } from "./tray";
+import { loadTray, renderTrayPage } from "./tray_page";
 
 function boot(): void {
   const message = h("p", { class: "message" });
@@ -208,7 +209,7 @@ function boot(): void {
     }
   }
 
-  // showTray shows the export tray: the bag's assets, the games.
+  // showTray shows the export screen: the bag's assets, the games.
   async function showTray(): Promise<void> {
     const mine = ++shown;
     message.replaceChildren();
@@ -216,9 +217,9 @@ function boot(): void {
     showPackFilter({ q: "" });
     page.replaceChildren(screen);
     screen.replaceChildren(message);
-    const [held, picked] = await loadTray(selectedIDs(sessionStorage));
+    const tray = await loadTray(selectedIDs(sessionStorage), listing);
     if (mine !== shown) return;
-    screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: bagged, follow }));
+    screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: bagged, follow }));
   }
 
   // route shows the screen of the url; fresh runs its search again even
@@ -234,11 +235,11 @@ function boot(): void {
     else showSearch(fresh);
   }
 
-  // back leaves an asset or a pack: to the page it was reached from in the
+  // back leaves an asset, a pack or the export screen: to the page it was reached from in the
   // app, or else to /.
   function back(): void {
     if (history.state !== null) history.back();
-    else go({ q: "" });
+    else follow("/");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -254,12 +255,12 @@ function boot(): void {
       bar.words.focus();
       return;
     }
-    if (location.pathname === "/export") return;
-    if (e.key === "Escape" && keyOfPackPath(location.pathname) !== null) {
+    if (e.key === "Escape" && (location.pathname === "/export" || keyOfPackPath(location.pathname) !== null)) {
       e.preventDefault();
       back();
       return;
     }
+    if (location.pathname === "/export") return;
     const a = grid.selectedAsset;
     if (e.key === "x") {
       if (a !== null) select(a.id);
