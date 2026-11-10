@@ -12,7 +12,7 @@ import (
 	"burk/testkit"
 )
 
-// TestExportReserved covers review round 2 of m7: burk.json, burk.md and
+// TestExportReserved covers the game's own files: burk.json, burk.md and
 // LICENSE.md are refused as folders too, and through a symlink back into
 // assets.
 func TestExportReserved(t *testing.T) {

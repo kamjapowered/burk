@@ -14,6 +14,8 @@ export interface FakeEvent {
   key?: string;
   ctrlKey?: boolean;
   metaKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
   button?: number;
   target: FakeElement;
   currentTarget: FakeElement;
@@ -128,7 +130,7 @@ export function classes(el: FakeElement): string[] {
 // fire dispatches an event of type on el, then on each element above it, as
 // a browser bubbles it, until a listener stops it. extra carries the key,
 // the modifiers and the mouse button. it returns the event.
-export function fire(el: FakeElement, type: string, extra: { key?: string; ctrlKey?: boolean; metaKey?: boolean; button?: number } = {}): FakeEvent {
+export function fire(el: FakeElement, type: string, extra: { key?: string; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number } = {}): FakeEvent {
   let stopped = false;
   const e: FakeEvent = {
     type,

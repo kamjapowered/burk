@@ -23,6 +23,7 @@ export interface GridOptions {
   open: (a: Asset) => void; // enter on the selected tile, or a double click on one
   counted?: (total: number) => void; // a fetched page's total, which a restart may change
   chosen?: (a: Asset | null) => void; // the selected tile's asset, each time the selection changes
+  picked?: (assets: Asset[]) => void; // the picked tiles' assets, in the grid's order, each time they change
   inBag?: (id: string) => boolean; // whether a tile carries the bag's mark; none when left out
   tiles?: Tiles; // TILES when left out
   overscan?: number; // OVERSCAN when left out
@@ -57,13 +58,22 @@ export interface Grid extends Reaching {
   // selectID selects the loaded tile holding id, scrolled into view, and
   // says whether one does; when none does, the selection is dropped.
   selectID(id: string): boolean;
+  // picked are the picked tiles' assets in the grid's order: the range
+  // from the anchor (the last plain selection) to the selected tile, one
+  // with no range, none with nothing selected.
+  readonly picked: Asset[];
+  // extend picks the tiles from the anchor to index, index selected; with
+  // no anchor it selects index alone.
+  extend(index: number): void;
   // picks counts the selections made: select, selectID, a click, a key.
   readonly picks: number;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
   markBag(): void;
   // key handles an arrow (moveSelection, then scrollToShow the selected
-  // tile) or Enter (opens the selected tile), and says whether it did.
-  key(key: string): boolean;
+  // tile; extend, with shift, picks from the anchor to it), Enter (opens
+  // the selected tile) or Escape (a range picked collapses to its selected
+  // tile), and says whether it did.
+  key(key: string, extend?: boolean): boolean;
 }
 
 // viewOfGrid is what the grid's scroller el shows now: its scroll, its
@@ -254,6 +264,10 @@ export function createGrid(opts: GridOptions): Grid {
     get picks() {
       return picks;
     },
+    get picked(): Asset[] {
+      return [];
+    },
+    extend(_index: number): void {},
     get selectedAsset() {
       return selected >= 0 && selected < hits.length ? hits[selected] : null;
     },

@@ -53,6 +53,14 @@ export function toggleSelection(store: SelectionStore, id: string): string[] {
   return selectedIDs(store).includes(id) ? removeFromSelection(store, id) : addToSelection(store, id);
 }
 
+// togglePicked is x on many picked ids: when the bag lacks any of them,
+// each it lacks goes in at its end, in the order given, the held ones
+// staying where they are; when it holds them all, they all come out
+// (removeFromSelection). it returns the selection after it.
+export function togglePicked(store: SelectionStore, _ids: string[]): string[] {
+  return selectedIDs(store);
+}
+
 // bagVerb is what x does to an asset, as its button and the keys legend say.
 export function bagVerb(inBag: boolean): string {
   return inBag ? "take out" : "put in bag";

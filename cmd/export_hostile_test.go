@@ -11,8 +11,7 @@ import (
 	"burk/testkit"
 )
 
-// TestExportHostile covers what review round 1 of m7 found: files that would
-// leave the game's assets folder or replace its own files, exports at once,
+// TestExportHostile covers hostile input: files that would leave the game's assets folder or replace its own files, exports at once,
 // and assets the index has no crc32 for.
 func TestExportHostile(t *testing.T) {
 	for _, entry := range []string{"..", "x/..", "d/."} {

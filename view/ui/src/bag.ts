@@ -20,6 +20,7 @@ export interface Bag {
   has(id: string): boolean;
   show(ids: string[]): void; // the ids now in the bag, shown everywhere
   toggle(id: string): void; // puts id in, or takes it out
+  togglePicked(ids: string[]): void; // puts them all in, or takes them all out (tray.ts togglePicked)
   takeOut(id: string): void;
   showVerb(a?: Asset | null): void; // on the pack page, for a (the selected asset when left out)
 }
@@ -38,6 +39,7 @@ export function createBag(opts: BagOptions, store: SelectionStore): Bag {
       page?.showBag(held.has(page.element.getAttribute("data-id") ?? ""));
     },
     toggle: (id) => bag.show(toggleSelection(store, id)),
+    togglePicked: (_ids) => {},
     takeOut: (id) => bag.show(removeFromSelection(store, id)),
     showVerb(a = opts.grid.selectedAsset): void {
       opts.packPage()?.showVerb(bagVerb(a !== null && held.has(a.id)));

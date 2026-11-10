@@ -403,7 +403,7 @@ func TestSearchTagAndPack(t *testing.T) {
 		for _, target := range []string{"/api/search?pack=assets%2Ftown%20pack.zip&limit=100", "/api/search?q=&pack=assets%2Ftown%20pack.zip&limit=100"} {
 			page := searchOf(t, ps.getOn(t, target))
 			if got := hitIDs(page); !slices.Equal(got, town) || page.Total != len(town) {
-				t.Errorf("%s: total %d, %q, want the town pack's %d, its nested zip's included (m7.2)", target, page.Total, got, len(town))
+				t.Errorf("%s: total %d, %q, want the town pack's %d, its nested zip's included", target, page.Total, got, len(town))
 			}
 		}
 	})

@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// TestExportDecided covers what m7's tests left open, as the orchestrator
-// decided in the roadmap entry.
+// TestExportDecided covers what the export's other tests leave open, as
+// the roadmap decided.
 func TestExportDecided(t *testing.T) {
 	exCredits := idOf("assets/sounds", "credits.txt")
 

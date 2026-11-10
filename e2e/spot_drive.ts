@@ -1,4 +1,4 @@
-// spot_drive.ts: the grid keeps its place (m15.10): each kind tab keeps its
+// spot_drive.ts: the grid keeps its place (decisions/0021): each kind tab keeps its
 // spot (its scroll and its selected slot) while the query is the same, a
 // tab switch carries the selected asset to the new tab when that tab holds
 // it, and back from an asset puts the focus on its slot. steered in the

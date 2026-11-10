@@ -1,4 +1,4 @@
-// the grid keeps its place (m15.10), on harness.ts's served root (gen's
+// the grid keeps its place (decisions/0021), on harness.ts's served root (gen's
 // grid.zip: 8,000 png, 1,500 wav, 500 ttf), driven by spot_drive.ts: each
 // tab keeps its spot (scroll and selection) while the query is the same, a
 // tab switch carries the selected asset when the new tab holds it, and back

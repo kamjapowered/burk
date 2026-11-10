@@ -434,6 +434,7 @@ function createBag(opts, store) {
       page?.showBag(held.has(page.element.getAttribute("data-id") ?? ""));
     },
     toggle: (id) => bag.show(toggleSelection(store, id)),
+    togglePicked: (_ids) => {},
     takeOut: (id) => bag.show(removeFromSelection(store, id)),
     showVerb(a = opts.grid.selectedAsset) {
       opts.packPage()?.showVerb(bagVerb(a !== null && held.has(a.id)));
@@ -1364,6 +1365,10 @@ function createGrid(opts) {
     get picks() {
       return picks;
     },
+    get picked() {
+      return [];
+    },
+    extend(_index) {},
     get selectedAsset() {
       return selected >= 0 && selected < hits.length ? hits[selected] : null;
     },
@@ -1763,6 +1768,7 @@ function createSide(opts) {
           drawBag(ids);
       });
     },
+    showPicked(_assets) {},
     showKeys(on) {
       results = on;
       drawKeys();

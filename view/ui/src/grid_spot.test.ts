@@ -1,4 +1,4 @@
-// a tab keeps its spot while the query is the same (m15.10): the tabs of one
+// a tab keeps its spot while the query is the same (decisions/0021): the tabs of one
 // query differ in their kind alone, and a tab holds the selected asset when
 // it is all or of the asset's kind.
 import { expect, test } from "bun:test";

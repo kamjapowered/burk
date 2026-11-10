@@ -1,5 +1,5 @@
 // every keycap in a keys legend is a button that does its key (design/ui.md,
-// m15.9), on harness.ts's served root, driven by keycap_drive.ts: the
+// decisions/0020), on harness.ts's served root, driven by keycap_drive.ts: the
 // search, the asset page, the pack page and the export screen. a keycap
 // inside a button (put in bag x) is that button's, and not checked here.
 // run by just e2e, which sets BURK_CHROME.

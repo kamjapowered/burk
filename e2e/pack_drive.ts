@@ -28,8 +28,8 @@
 //	                              filtered by it; input.tag-input sends what
 //	                              is typed on Enter
 //	  .nested                     an a[href] to /p/<key> per pack nested in it
-//	  .tile[data-id]              its assets and its nested zips', the m10
-//	                              grid: a click selects, Enter opens
+//	  .tile[data-id]              its assets and its nested zips', the
+//	                              grid's: a click selects, Enter opens
 //	.tag-mark[data-tag]           the search's tag mark, when the search
 //	                              has a tag: a click clears it
 //

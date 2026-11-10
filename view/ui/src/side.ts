@@ -18,6 +18,7 @@ export interface SideOptions {
   inBag?: (id: string) => boolean; // whether the bag holds id; never when left out
   pick?: (id: string) => boolean; // selects a bag slot's in the grid, saying whether it holds it; it never does when left out
   takeOut?: (id: string) => void; // takes a bag slot's out of the bag; no take out when left out
+  putPicked?: (assets: Asset[]) => void; // puts the picked in the bag, or takes them out
   follow: (path: string) => void; // an in-app link
   packInfo: (key: string) => Promise<PackInfo>; // the pack's name and licence
   asset: (id: string) => Promise<Asset>; // a bag slot's asset not seen yet
@@ -32,6 +33,10 @@ export interface Side {
   packOf(key: string): Promise<PackInfo | null>; // the pack's, asked once until forgotten; null when it failed
   showBag(ids: string[]): void; // the bag's ids, in the order put in
   showKeys(results: boolean): void; // whether the grid holds results
+  // showPicked is the grid's picked assets: two or more show section.picked
+  // in the chosen panel's place, "n picked" and put in bag (take out
+  // when the bag holds them all) on x; fewer give the place back.
+  showPicked(assets: Asset[]): void;
   // shown is the asset the chosen panel shows while the side is in the
   // page, the one its keys act on; null else.
   readonly shown: Asset | null;
@@ -49,6 +54,11 @@ export const RESULT_KEYS: [string, string][] = [
   ["space", "play"],
   ["x", "put in bag"],
 ];
+
+// pickedText is section.picked's heading: "3 picked".
+export function pickedText(_n: number): string {
+  return "";
+}
 
 // kindText is the selected asset's kind fact: the kind, with an image's
 // dimensions (image · 11 × 9) or an audio's length (audio · 0.4 s).
@@ -290,6 +300,7 @@ export function createSide(opts: SideOptions): Side {
         if (mine === bagging) drawBag(ids);
       });
     },
+    showPicked(_assets: Asset[]): void {},
     showKeys(on: boolean): void {
       results = on;
       drawKeys();

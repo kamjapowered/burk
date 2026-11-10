@@ -8,8 +8,8 @@ import (
 	"burk/domain/model"
 )
 
-// TestFindDecided covers the cases the brief leaves open, as decided in m1's
-// roadmap entry.
+// TestFindDecided covers the cases the brief leaves open, as the roadmap
+// decided.
 func TestFindDecided(t *testing.T) {
 	cases := []struct {
 		name string

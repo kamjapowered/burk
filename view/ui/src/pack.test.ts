@@ -25,7 +25,7 @@ describe("the pack page's url", () => {
   }
 
   test("the asset page's link to its pack is the pack page", () => {
-    // detail.ts links /p/${encodeURIComponent(a.pack)} (m12).
+    // detail.ts links /p/${encodeURIComponent(a.pack)}.
     const key = "assets/town pack.zip!/Extras (15ü).zip";
     expect(keyOfPackPath(`/p/${encodeURIComponent(key)}`)).toBe(key);
   });
