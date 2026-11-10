@@ -9,6 +9,7 @@ import {
   type RowRange, type Tiles, type Viewport,
 } from "./grid_layout";
 import { listenTile } from "./grid_mouse";
+import { createPicking } from "./grid_pick";
 import { hitAtIn, seekIn, type Reach, type Reaching } from "./grid_reach";
 import { markTile, renderTile } from "./tile";
 
@@ -65,6 +66,9 @@ export interface Grid extends Reaching {
   // extend picks the tiles from the anchor to index, index selected; with
   // no anchor it selects index alone.
   extend(index: number): void;
+  // collapse makes a range picked its selected tile alone, and says
+  // whether there was one (grid_pick.ts).
+  collapse(): boolean;
   // picks counts the selections made: select, selectID, a click, a key.
   readonly picks: number;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
@@ -103,10 +107,7 @@ export function createGrid(opts: GridOptions): Grid {
   let search = 0;
   let fetching: Promise<void> | null = null;
   let view: Viewport = { scrollTop: 0, width: 0, height: 0 };
-  let selected = -1;
-  // picks counts the selections made; seeking is true while seek fetches.
-  let picks = 0;
-  let seeking = false;
+  let seeking = false; // while seek fetches
   let drawnColumns = 0;
   const drawn = new Map<number, HTMLElement>();
 
@@ -116,8 +117,11 @@ export function createGrid(opts: GridOptions): Grid {
 
   const inBag = opts.inBag ?? (() => false);
 
-  function mark(el: HTMLElement, on: boolean, id: string): void {
-    markTile(el, on, inBag(id));
+  // the selection and the range picked; every picked tile is drawn selected.
+  const picking = createPicking({ hits: () => hits, marked: markAll, chosen: opts.chosen, picked: opts.picked });
+
+  function markAll(): void {
+    for (const [i, el] of drawn) markTile(el, picking.isPicked(i), inBag(hits[i].id));
   }
 
   function clear(): void {
@@ -150,8 +154,8 @@ export function createGrid(opts: GridOptions): Grid {
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
-      listenTile(el, i, select, (index) => opts.open(hits[index]));
-      if (i === selected) mark(el, true, hits[i].id);
+      listenTile(el, i, { select: picking.select, extend: picking.extend, open: (index) => opts.open(hits[index]) });
+      markTile(el, picking.isPicked(i), inBag(hits[i].id));
       rows.appendChild(el);
       drawn.set(i, el);
     }
@@ -172,23 +176,12 @@ export function createGrid(opts: GridOptions): Grid {
   // reveal scrolls the element to show the selected tile whole
   // (scrollToShow), drawing the rows it then shows.
   function reveal(): void {
-    const top = scrollToShow(selected, columns(), view.scrollTop, view.height, tiles);
+    const top = scrollToShow(picking.selected, columns(), view.scrollTop, view.height, tiles);
     if (top === view.scrollTop) return;
     // the scroll event this fires brings the update that fetches.
     element.scrollTop = top;
     view = { ...view, scrollTop: top };
     draw();
-  }
-
-  function select(index: number): void {
-    picks++;
-    const was = drawn.get(selected);
-    if (was !== undefined) mark(was, false, hits[selected].id);
-    const before = selected;
-    selected = index >= 0 && index < hits.length ? index : -1;
-    const now = drawn.get(selected);
-    if (now !== undefined) mark(now, true, hits[selected].id);
-    if (selected !== before) opts.chosen?.(selected < 0 ? null : hits[selected]);
   }
 
   // fetchNext fetches the page after cursor for the search shown now and
@@ -206,9 +199,8 @@ export function createGrid(opts: GridOptions): Grid {
       if (mine !== search) return;
       if (restart) clear();
       hits = restart ? got.hits.slice() : hits.concat(got.hits);
-      if (selected >= hits.length) selected = -1;
       // a restart may put another asset at the selected index.
-      if (restart) opts.chosen?.(selected < 0 ? null : hits[selected]);
+      if (restart) picking.restarted();
       total = got.total;
       opts.counted?.(total);
       // a page with no hits ends the search, whatever it says follows.
@@ -233,7 +225,7 @@ export function createGrid(opts: GridOptions): Grid {
       return true;
     },
     search: () => search,
-    picks: () => picks,
+    picks: () => picking.picks,
     seeking(on: boolean): void {
       seeking = on;
       if (on) showLoading(true);
@@ -259,17 +251,18 @@ export function createGrid(opts: GridOptions): Grid {
   return {
     element,
     get selected() {
-      return selected;
+      return picking.selected;
     },
     get picks() {
-      return picks;
+      return picking.picks;
     },
-    get picked(): Asset[] {
-      return [];
+    get picked() {
+      return picking.picked;
     },
-    extend(_index: number): void {},
+    extend: picking.extend,
+    collapse: picking.collapse,
     get selectedAsset() {
-      return selected >= 0 && selected < hits.length ? hits[selected] : null;
+      return hits[picking.selected] ?? null;
     },
     show(first: SearchResult, next: (after: string, limit: number) => Promise<SearchResult>): void {
       search++;
@@ -282,31 +275,30 @@ export function createGrid(opts: GridOptions): Grid {
       seeking = false;
       fetchPage = next;
       rows.style.height = `${totalHeight(Math.max(total, hits.length), columns(), tiles)}px`;
-      if (selected >= 0) opts.chosen?.(null);
-      selected = -1;
+      picking.drop();
     },
     update,
-    select,
+    select: picking.select,
     selectID(id: string): boolean {
       const index = indexOf(id);
-      select(index);
+      picking.select(index);
       if (index >= 0) reveal();
       return index >= 0;
     },
     seek: (id: string, going = () => true) => seekIn(reach, id, maxPage, going),
     indexOf,
     hitAt: (index: number) => hitAtIn(reach, index, page),
-    markBag(): void {
-      for (const [i, el] of drawn) mark(el, i === selected, hits[i].id);
-    },
-    key(key: string): boolean {
+    markBag: markAll,
+    key(key: string, extend = false): boolean {
+      const selected = picking.selected;
       if (key === "Enter") {
         if (selected < 0) return false;
         opts.open(hits[selected]);
         return true;
       }
+      if (key === "Escape") return picking.collapse();
       if (!ARROWS.has(key) || hits.length === 0) return false;
-      select(moveSelection(selected, key, columns(), hits.length));
+      (extend ? picking.extend : picking.select)(moveSelection(selected, key, columns(), hits.length));
       reveal();
       return true;
     },

@@ -57,8 +57,24 @@ export function toggleSelection(store: SelectionStore, id: string): string[] {
 // each it lacks goes in at its end, in the order given, the held ones
 // staying where they are; when it holds them all, they all come out
 // (removeFromSelection). it returns the selection after it.
-export function togglePicked(store: SelectionStore, _ids: string[]): string[] {
-  return selectedIDs(store);
+export function togglePicked(store: SelectionStore, ids: string[]): string[] {
+  const held = selectedIDs(store);
+  const holds = new Set(held);
+  const picked = [...new Set(ids)];
+  if (!picked.every((id) => holds.has(id))) {
+    const after = held.concat(picked.filter((id) => !holds.has(id)));
+    store.setItem(SELECTION_KEY, JSON.stringify(after));
+    return after;
+  }
+  const out = new Set(picked);
+  const after = held.filter((id) => !out.has(id));
+  store.setItem(SELECTION_KEY, JSON.stringify(after));
+  const folders = foldersOf(store);
+  if (picked.some((id) => id in folders)) {
+    for (const id of picked) delete folders[id];
+    store.setItem(FOLDERS_KEY, JSON.stringify(folders));
+  }
+  return after;
 }
 
 // bagVerb is what x does to an asset, as its button and the keys legend say.

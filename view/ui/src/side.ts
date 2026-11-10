@@ -1,14 +1,19 @@
 // side.ts: the search screen's side column, aside.side (decisions/0013,
-// design/ui.md): the selected asset while a slot is selected, the bag, and
-// the keys that work there. a bag slot is picked by a click (its slot in
+// design/ui.md): the selected asset while a slot is selected (chosen.ts),
+// or how many are picked (picked.ts), the bag, and the keys that work there. a bag slot is picked by a click (its slot in
 // the grid, or its asset in the chosen panel), opened by a double click,
 // and taken out by its corner's button.
 import { KINDS, type Asset, type PackInfo } from "./api";
 import { numberText } from "./bar";
-import { icon, keycap, keyRow, panel, type IconName } from "./components";
+import { renderChosen } from "./chosen";
+import { icon, keyRow, panel, type IconName } from "./components";
 import { h } from "./dom";
-import { baseName, durationText, thumbOf } from "./tile";
+import { pickedVerb, renderPicked } from "./picked";
+import { baseName, thumbOf } from "./tile";
 import { bagVerb } from "./tray";
+
+export { renderChosen } from "./chosen";
+export { pickedText } from "./picked";
 
 // SideOptions are what the side calls out to and reads from.
 export interface SideOptions {
@@ -55,66 +60,10 @@ export const RESULT_KEYS: [string, string][] = [
   ["x", "put in bag"],
 ];
 
-// pickedText is section.picked's heading: "3 picked".
-export function pickedText(_n: number): string {
-  return "";
-}
-
-// kindText is the selected asset's kind fact: the kind, with an image's
-// dimensions (image · 11 × 9) or an audio's length (audio · 0.4 s).
-export function kindText(a: Asset): string {
-  if (a.width !== undefined && a.height !== undefined) return `${a.kind} · ${a.width} × ${a.height}`;
-  if (a.duration_ms !== undefined) return `${a.kind} · ${durationText(a.duration_ms)}`;
-  return a.kind;
-}
-
-// licenceText is a pack's licence fact: its label, else its file's name,
-// "no licence file" when confirmed as none, "not confirmed" until it is.
-export function licenceText(p: PackInfo): string {
-  const l = p.licence;
-  if (l === null) return "not confirmed";
-  if (l.label !== undefined && l.label !== "") return l.label;
-  if (l.file !== undefined) return baseName(l.file);
-  return "no licence file";
-}
-
 // bagSlotCount is how many slots a bag of n shows: BAG_SLOTS, or whole rows
 // of five past it.
 export function bagSlotCount(n: number): number {
   return Math.max(BAG_SLOTS, Math.ceil(n / 5) * 5);
-}
-
-// action is a framed, pressable button with its key's keycap.
-function action(cls: string, text: string, key: string, run: () => void): HTMLElement {
-  return h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => run() }, text, keycap(key));
-}
-
-// renderChosen is the selected asset's panel, section.chosen[data-id]: its
-// name, dl.facts (kind, pack, licence; p null when the pack could not be
-// read), then its actions: an audio's play (stop while playing) on space,
-// anything else's open on enter, and put in bag (take out when inBag) on x.
-export function renderChosen(a: Asset, p: PackInfo | null, opts: Pick<SideOptions, "open" | "play" | "put">, playing: boolean, inBag = false): HTMLElement {
-  const facts = h("dl", { class: "facts" });
-  const rows: [string, string][] = [
-    ["kind", kindText(a)],
-    ["pack", p?.name ?? a.pack_name ?? a.pack],
-    ["licence", p === null ? "unknown" : licenceText(p)],
-  ];
-  for (const [term, value] of rows) facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
-  const section = panel(
-    "chosen",
-    baseName(a.path),
-    null,
-    facts,
-    h(
-      "div",
-      { class: "actions" },
-      a.kind === "audio" ? action("play", playing ? "stop" : "play", "space", () => opts.play(a)) : action("open", "open", "enter", () => opts.open(a)),
-      action("put-in-bag", bagVerb(inBag), "x", () => opts.put(a)),
-    ),
-  );
-  section.setAttribute("data-id", a.id);
-  return section;
 }
 
 // bagFace is what a bag slot shows of a: an image its thumbnail on the
@@ -144,6 +93,9 @@ export function createSide(opts: SideOptions): Side {
   let chosenPack: PackInfo | null = null;
   let playingID: string | null = null;
   let chosen: HTMLElement | null = null;
+  // many are the picked, shown in picked while two or more.
+  let many: Asset[] = [];
+  let picked: HTMLElement | null = null;
   // current is the asset the keys act on: the selected slot's, else the
   // chosen panel's, given at once while its pack is still read.
   let current: Asset | null = null;
@@ -161,7 +113,12 @@ export function createSide(opts: SideOptions): Side {
   const place = h("div", { class: "chosen-place", "aria-hidden": "true" });
 
   function draw(): void {
-    element.replaceChildren(chosen ?? place, bag, keys);
+    element.replaceChildren(picked ?? chosen ?? place, bag, keys);
+  }
+
+  function drawPicked(): void {
+    const these = many;
+    picked = these.length > 1 ? renderPicked(these, pickedVerb(these, inBag), () => opts.putPicked?.(these)) : null;
   }
 
   // drawChosen draws the chosen panel of the asset it shows again.
@@ -170,7 +127,7 @@ export function createSide(opts: SideOptions): Side {
   }
 
   function drawKeys(): void {
-    const x = bagVerb(current !== null && inBag(current.id));
+    const x = many.length > 1 ? pickedVerb(many, inBag) : bagVerb(current !== null && inBag(current.id));
     const rows = (results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]): [string, string] => [k, k === "x" ? x : d]);
     keys = panel("keys", "keys", null, ...rows.map(([k, d]) => keyRow(k, d)));
     draw();
@@ -292,6 +249,7 @@ export function createSide(opts: SideOptions): Side {
     showBag(ids: string[]): void {
       const mine = ++bagging;
       drawChosen();
+      drawPicked();
       drawBag(ids);
       drawKeys();
       const missing = ids.filter((id) => !known.has(id));
@@ -300,7 +258,11 @@ export function createSide(opts: SideOptions): Side {
         if (mine === bagging) drawBag(ids);
       });
     },
-    showPicked(_assets: Asset[]): void {},
+    showPicked(assets: Asset[]): void {
+      many = assets;
+      drawPicked();
+      drawKeys();
+    },
     showKeys(on: boolean): void {
       results = on;
       drawKeys();

@@ -42,6 +42,12 @@ export function pressKey(key: string): void {
   document.dispatchEvent(new KeyboardEvent("keydown", { key: KEY_OF[key] ?? key, bubbles: true, cancelable: true }));
 }
 
+// actionButton is a framed, pressable button with its key's keycap, after
+// its words: put in bag x.
+export function actionButton(cls: string, text: string, key: string, run: () => void): HTMLElement {
+  return h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => run() }, text, keycap(key));
+}
+
 // keyHint is a line naming a key with no keycap to press: div.key, its
 // keycap, then what the key does (elsewhere).
 export function keyHint(key: string, does: string): HTMLElement {

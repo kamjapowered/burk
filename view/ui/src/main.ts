@@ -10,13 +10,14 @@ import { assetOfPath, createStepper, type StepState } from "./asset_step";
 import { createBag } from "./bag";
 import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
 import { readAsset, renderAssetPage, type AssetPage } from "./detail";
-import { focusedKey, h } from "./dom";
+import { h } from "./dom";
 import { createFindTyping } from "./find_typing";
 import { createGrid, PAGE, viewOfGrid } from "./grid";
 import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
+import { listenScreenKeys } from "./screen_keys";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
 import { assetTitle, routeTitle, titled } from "./title";
@@ -34,13 +35,17 @@ function boot(): void {
   const inBag = (id: string) => bag.has(id);
   const player = createGridPlayer((id) => side.playing(id), say);
   const side = createSide({ open: openAsset, play: (a) => player.play(a), put: (a) => bag.toggle(a.id), inBag, follow, packInfo, asset,
-    pick: (id) => grid.selectID(id), takeOut: (id) => bag.takeOut(id) });
+    pick: (id) => grid.selectID(id), takeOut: (id) => bag.takeOut(id), putPicked: (as) => bag.togglePicked(as.map((a) => a.id)) });
   const grid = createGrid({
     open: openAsset,
     counted: (total) => results.counted(total),
     chosen: (a) => {
       side.choose(a);
       bag.showVerb(a);
+    },
+    picked: (as) => {
+      side.showPicked(as);
+      bag.showVerb();
     },
     inBag,
   });
@@ -120,9 +125,10 @@ function boot(): void {
   }
 
   // keptGrid says whether the grid holds this page's hits and may be shown
-  // as it was left: fresh is false (back from an asset).
+  // as it was left, a range picked collapsed: fresh is false (back from an asset).
   function keptGrid(fresh: boolean): boolean {
     if (fresh || gridPage === "" || gridPage !== here()) return false;
+    grid.collapse();
     spots.back(gridPage).catch(say);
     return true;
   }
@@ -243,42 +249,7 @@ function boot(): void {
     else follow("/");
   }
 
-  document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e)) return;
-    if (location.pathname.startsWith("/a/")) {
-      if (e.key === "Escape") back();
-      else if (!stepper.key(e.key) && (assetPage === null || !assetPage.key(e.key))) return;
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "/") {
-      e.preventDefault();
-      bar.words.focus();
-      return;
-    }
-    if (e.key === "Escape" && (location.pathname === "/export" || keyOfPackPath(location.pathname) !== null)) {
-      e.preventDefault();
-      back();
-      return;
-    }
-    if (location.pathname === "/export") return;
-    // the keys act on the selected slot, or on what the chosen panel shows
-    // with none selected: a bag slot the grid lacks.
-    const a = grid.selectedAsset ?? side.shown;
-    if (e.key === "x") {
-      if (a !== null) bag.toggle(a.id);
-      e.preventDefault();
-      return;
-    }
-    if (e.key === " " && a !== null && a.kind === "audio") {
-      e.preventDefault();
-      player.play(a);
-      return;
-    }
-    if (e.key === "Enter" && grid.selected < 0 && a !== null) openAsset(a);
-    else if (!grid.key(e.key)) return;
-    e.preventDefault();
-  });
+  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));

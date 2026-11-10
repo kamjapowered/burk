@@ -195,6 +195,9 @@ function pressKey(key) {
     document.activeElement.blur();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: KEY_OF[key] ?? key, bubbles: true, cancelable: true }));
 }
+function actionButton(cls, text, key, run) {
+  return h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => run() }, text, keycap(key));
+}
 function keyHint(key, does) {
   return h("div", { class: "key" }, keycap(key), h("span", { class: "key-does" }, does));
 }
@@ -362,6 +365,26 @@ function addToSelection(store, id) {
 function toggleSelection(store, id) {
   return selectedIDs(store).includes(id) ? removeFromSelection(store, id) : addToSelection(store, id);
 }
+function togglePicked(store, ids) {
+  const held = selectedIDs(store);
+  const holds = new Set(held);
+  const picked = [...new Set(ids)];
+  if (!picked.every((id) => holds.has(id))) {
+    const after = held.concat(picked.filter((id) => !holds.has(id)));
+    store.setItem(SELECTION_KEY, JSON.stringify(after));
+    return after;
+  }
+  const out = new Set(picked);
+  const after = held.filter((id) => !out.has(id));
+  store.setItem(SELECTION_KEY, JSON.stringify(after));
+  const folders = foldersOf(store);
+  if (picked.some((id) => (id in folders))) {
+    for (const id of picked)
+      delete folders[id];
+    store.setItem(FOLDERS_KEY, JSON.stringify(folders));
+  }
+  return after;
+}
 function bagVerb(inBag) {
   return inBag ? "take out" : "put in bag";
 }
@@ -419,6 +442,37 @@ function chooseGame(store, game) {
   store.setItem(GAME_KEY, game);
 }
 
+// view/ui/src/picked.ts
+function pickedText(n) {
+  return `${numberText(n)} picked`;
+}
+function pickedVerb(assets, inBag) {
+  return bagVerb(assets.length > 0 && assets.every((a) => inBag(a.id)));
+}
+function kindsText(assets) {
+  const counts = new Map;
+  for (const a of assets)
+    counts.set(a.kind, (counts.get(a.kind) ?? 0) + 1);
+  const order = [...KINDS, ...[...counts.keys()].filter((k) => !KINDS.includes(k))];
+  return order.flatMap((k) => counts.has(k) ? [`${numberText(counts.get(k) ?? 0)} ${k}`] : []).join(", ");
+}
+function packsText(assets) {
+  const keys = new Set(assets.map((a) => a.pack));
+  if (keys.size !== 1)
+    return `${numberText(keys.size)} packs`;
+  return assets[0].pack_name ?? assets[0].pack;
+}
+function renderPicked(assets, verb, put) {
+  const facts = h("dl", { class: "facts" });
+  const rows = [
+    ["kinds", kindsText(assets)],
+    ["packs", packsText(assets)]
+  ];
+  for (const [term, value] of rows)
+    facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
+  return panel("picked", pickedText(assets.length), null, facts, h("div", { class: "actions" }, actionButton("put-in-bag", verb, "x", put)));
+}
+
 // view/ui/src/bag.ts
 function createBag(opts, store) {
   let held = new Set;
@@ -434,10 +488,21 @@ function createBag(opts, store) {
       page?.showBag(held.has(page.element.getAttribute("data-id") ?? ""));
     },
     toggle: (id) => bag.show(toggleSelection(store, id)),
-    togglePicked: (_ids) => {},
+    togglePicked: (ids) => bag.show(togglePicked(store, ids)),
     takeOut: (id) => bag.show(removeFromSelection(store, id)),
     showVerb(a = opts.grid.selectedAsset) {
-      opts.packPage()?.showVerb(bagVerb(a !== null && held.has(a.id)));
+      const page = opts.packPage();
+      if (page === null)
+        return;
+      const many = opts.grid.picked;
+      if (many.length < 2) {
+        page.showPicked(null);
+        page.showVerb(bagVerb(a !== null && held.has(a.id)));
+        return;
+      }
+      const verb = pickedVerb(many, bag.has);
+      page.showPicked(renderPicked(many, verb, () => bag.togglePicked(many.map((p) => p.id))));
+      page.showVerb(verb);
     }
   };
   return bag;
@@ -973,6 +1038,7 @@ function createPackPage(p, all, opts) {
   const main = h("div", { class: "pack-main" }, tabs, h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, heading, message, opts.grid));
   const legend = panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d)));
   const side = h("aside", { class: "side" }, renderAbout(p, nestedPacks(p.key, all), message, opts.follow), renderLicence(p, message), legend);
+  let picked = null;
   const page = {
     key: p.key,
     element: h("section", { class: "pack", "data-key": p.key }, main, side),
@@ -982,6 +1048,12 @@ function createPackPage(p, all, opts) {
     },
     showVerb(verb) {
       setKeyDoes(legend, "x", verb);
+    },
+    showPicked(panel) {
+      picked?.remove();
+      picked = panel;
+      if (panel !== null)
+        side.prepend(panel);
     }
   };
   const counts = opts.counts ?? p.kinds;
@@ -1144,21 +1216,116 @@ function scrollToShow(index, columns, scrollTop, viewHeight, t) {
 
 // view/ui/src/grid_mouse.ts
 function modified(e) {
-  return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
+  return e.ctrlKey || e.metaKey || e.altKey || e.button > 0;
 }
-function listenTile(el, index, select, open) {
-  el.addEventListener("click", (e) => {
-    if (modified(e))
+function listenTile(el, index, mouse) {
+  el.addEventListener("mousedown", (e) => {
+    const m = e;
+    if (!m.shiftKey || modified(m))
       return;
     e.preventDefault();
-    select(index);
+    const held = document.activeElement;
+    if (held instanceof HTMLElement && !held.classList.contains("tile"))
+      held.blur();
+  });
+  el.addEventListener("click", (e) => {
+    const m = e;
+    if (modified(m))
+      return;
+    e.preventDefault();
+    if (m.shiftKey)
+      mouse.extend(index);
+    else
+      mouse.select(index);
   });
   el.addEventListener("dblclick", (e) => {
-    if (modified(e))
+    const m = e;
+    if (modified(m) || m.shiftKey)
       return;
-    select(index);
-    open(index);
+    mouse.select(index);
+    mouse.open(index);
   });
+}
+
+// view/ui/src/grid_pick.ts
+function createPicking(opts) {
+  let selected = -1;
+  let anchor = -1;
+  let picks = 0;
+  let told = [-1, -1];
+  const range = () => selected < 0 ? [-1, -1] : [Math.min(anchor, selected), Math.max(anchor, selected)];
+  const valid = (index) => index >= 0 && index < opts.hits().length;
+  function picked() {
+    const [lo, hi] = range();
+    return lo < 0 ? [] : opts.hits().slice(lo, hi + 1);
+  }
+  function settle(before, fresh = false) {
+    opts.marked();
+    if (selected !== before || fresh)
+      opts.chosen?.(selected < 0 ? null : opts.hits()[selected]);
+    const now = range();
+    if (now[0] === told[0] && now[1] === told[1] && (!fresh || now[0] < 0))
+      return;
+    told = now;
+    opts.picked?.(picked());
+  }
+  const picking = {
+    get selected() {
+      return selected;
+    },
+    get picks() {
+      return picks;
+    },
+    get picked() {
+      return picked();
+    },
+    isPicked(index) {
+      const [lo, hi] = range();
+      return lo >= 0 && index >= lo && index <= hi;
+    },
+    select(index) {
+      picks++;
+      const before = selected;
+      selected = valid(index) ? index : -1;
+      anchor = selected;
+      settle(before);
+    },
+    extend(index) {
+      if (selected < 0 || !valid(index)) {
+        picking.select(index);
+        return;
+      }
+      picks++;
+      const before = selected;
+      selected = index;
+      settle(before);
+    },
+    collapse() {
+      if (anchor === selected)
+        return false;
+      anchor = selected;
+      settle(selected);
+      return true;
+    },
+    drop() {
+      const before = selected;
+      selected = -1;
+      anchor = -1;
+      if (before >= 0)
+        opts.chosen?.(null);
+      if (told[0] < 0)
+        return;
+      told = [-1, -1];
+      opts.picked?.([]);
+    },
+    restarted() {
+      if (!valid(selected))
+        selected = -1;
+      anchor = selected;
+      settle(selected, true);
+    }
+  };
+  return picking;
 }
 
 // view/ui/src/grid_reach.ts
@@ -1213,8 +1380,6 @@ function createGrid(opts) {
   let search = 0;
   let fetching = null;
   let view = { scrollTop: 0, width: 0, height: 0 };
-  let selected = -1;
-  let picks = 0;
   let seeking = false;
   let drawnColumns = 0;
   const drawn = new Map;
@@ -1222,8 +1387,10 @@ function createGrid(opts) {
     return columnsFor(view.width, tiles);
   }
   const inBag = opts.inBag ?? (() => false);
-  function mark(el, on, id) {
-    markTile(el, on, inBag(id));
+  const picking = createPicking({ hits: () => hits, marked: markAll, chosen: opts.chosen, picked: opts.picked });
+  function markAll() {
+    for (const [i, el] of drawn)
+      markTile(el, picking.isPicked(i), inBag(hits[i].id));
   }
   function clear() {
     for (const el of drawn.values())
@@ -1254,9 +1421,8 @@ function createGrid(opts) {
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
-      listenTile(el, i, select, (index) => opts.open(hits[index]));
-      if (i === selected)
-        mark(el, true, hits[i].id);
+      listenTile(el, i, { select: picking.select, extend: picking.extend, open: (index) => opts.open(hits[index]) });
+      markTile(el, picking.isPicked(i), inBag(hits[i].id));
       rows.appendChild(el);
       drawn.set(i, el);
     }
@@ -1273,25 +1439,12 @@ function createGrid(opts) {
       rows.appendChild(loading);
   }
   function reveal() {
-    const top = scrollToShow(selected, columns(), view.scrollTop, view.height, tiles);
+    const top = scrollToShow(picking.selected, columns(), view.scrollTop, view.height, tiles);
     if (top === view.scrollTop)
       return;
     element.scrollTop = top;
     view = { ...view, scrollTop: top };
     draw();
-  }
-  function select(index) {
-    picks++;
-    const was = drawn.get(selected);
-    if (was !== undefined)
-      mark(was, false, hits[selected].id);
-    const before = selected;
-    selected = index >= 0 && index < hits.length ? index : -1;
-    const now = drawn.get(selected);
-    if (now !== undefined)
-      mark(now, true, hits[selected].id);
-    if (selected !== before)
-      opts.chosen?.(selected < 0 ? null : hits[selected]);
   }
   async function fetchNext(after, limit) {
     const mine = search;
@@ -1308,10 +1461,8 @@ function createGrid(opts) {
       if (restart)
         clear();
       hits = restart ? got.hits.slice() : hits.concat(got.hits);
-      if (selected >= hits.length)
-        selected = -1;
       if (restart)
-        opts.chosen?.(selected < 0 ? null : hits[selected]);
+        picking.restarted();
       total = got.total;
       opts.counted?.(total);
       cursor = got.hits.length > 0 ? got.next : undefined;
@@ -1333,7 +1484,7 @@ function createGrid(opts) {
       return true;
     },
     search: () => search,
-    picks: () => picks,
+    picks: () => picking.picks,
     seeking(on) {
       seeking = on;
       if (on)
@@ -1360,17 +1511,18 @@ function createGrid(opts) {
   return {
     element,
     get selected() {
-      return selected;
+      return picking.selected;
     },
     get picks() {
-      return picks;
+      return picking.picks;
     },
     get picked() {
-      return [];
+      return picking.picked;
     },
-    extend(_index) {},
+    extend: picking.extend,
+    collapse: picking.collapse,
     get selectedAsset() {
-      return selected >= 0 && selected < hits.length ? hits[selected] : null;
+      return hits[picking.selected] ?? null;
     },
     show(first, next) {
       search++;
@@ -1383,15 +1535,13 @@ function createGrid(opts) {
       seeking = false;
       fetchPage = next;
       rows.style.height = `${totalHeight(Math.max(total, hits.length), columns(), tiles)}px`;
-      if (selected >= 0)
-        opts.chosen?.(null);
-      selected = -1;
+      picking.drop();
     },
     update,
-    select,
+    select: picking.select,
     selectID(id) {
       const index = indexOf(id);
-      select(index);
+      picking.select(index);
       if (index >= 0)
         reveal();
       return index >= 0;
@@ -1399,20 +1549,20 @@ function createGrid(opts) {
     seek: (id, going = () => true) => seekIn(reach, id, maxPage, going),
     indexOf,
     hitAt: (index) => hitAtIn(reach, index, page),
-    markBag() {
-      for (const [i, el] of drawn)
-        mark(el, i === selected, hits[i].id);
-    },
-    key(key) {
+    markBag: markAll,
+    key(key, extend = false) {
+      const selected = picking.selected;
       if (key === "Enter") {
         if (selected < 0)
           return false;
         opts.open(hits[selected]);
         return true;
       }
+      if (key === "Escape")
+        return picking.collapse();
       if (!ARROWS.has(key) || hits.length === 0)
         return false;
-      select(moveSelection(selected, key, columns(), hits.length));
+      (extend ? picking.extend : picking.select)(moveSelection(selected, key, columns(), hits.length));
       reveal();
       return true;
     }
@@ -1533,6 +1683,57 @@ function createSpots(grid) {
   };
 }
 
+// view/ui/src/screen_keys.ts
+function listenScreenKeys(k) {
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
+      return;
+    if (answer(k, e))
+      e.preventDefault();
+  });
+}
+function answer(k, e) {
+  const { grid } = k;
+  if (location.pathname.startsWith("/a/")) {
+    if (e.key === "Escape")
+      k.back();
+    else if (!k.stepper.key(e.key) && k.assetPage()?.key(e.key) !== true)
+      return false;
+    return true;
+  }
+  if (e.key === "/") {
+    k.find.focus();
+    return true;
+  }
+  const leaves = location.pathname === "/export" || keyOfPackPath(location.pathname) !== null;
+  if (e.key === "Escape" && location.pathname !== "/export" && grid.key("Escape"))
+    return true;
+  if (e.key === "Escape" && leaves) {
+    k.back();
+    return true;
+  }
+  if (location.pathname === "/export")
+    return false;
+  const a = grid.selectedAsset ?? k.side.shown;
+  if (e.key === "x") {
+    const many = grid.picked;
+    if (many.length > 1)
+      k.bag.togglePicked(many.map((p) => p.id));
+    else if (a !== null)
+      k.bag.toggle(a.id);
+    return true;
+  }
+  if (e.key === " " && a !== null && a.kind === "audio") {
+    k.play(a);
+    return true;
+  }
+  if (e.key === "Enter" && grid.selected < 0 && a !== null) {
+    k.open(a);
+    return true;
+  }
+  return grid.key(e.key, e.shiftKey);
+}
+
 // view/ui/src/search.ts
 function createSearchPanel(opts) {
   const count = h("h2", { class: "count" });
@@ -1561,15 +1762,7 @@ function createSearchPanel(opts) {
   };
 }
 
-// view/ui/src/side.ts
-var BAG_SLOTS = 10;
-var RESULT_KEYS = [
-  ["/", "find"],
-  ["arrows", "move"],
-  ["enter", "open"],
-  ["space", "play"],
-  ["x", "put in bag"]
-];
+// view/ui/src/chosen.ts
 function kindText(a) {
   if (a.width !== undefined && a.height !== undefined)
     return `${a.kind} · ${a.width} × ${a.height}`;
@@ -1587,12 +1780,6 @@ function licenceText(p) {
     return baseName(l.file);
   return "no licence file";
 }
-function bagSlotCount(n) {
-  return Math.max(BAG_SLOTS, Math.ceil(n / 5) * 5);
-}
-function action(cls, text, key, run) {
-  return h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => run() }, text, keycap(key));
-}
 function renderChosen(a, p, opts, playing, inBag = false) {
   const facts = h("dl", { class: "facts" });
   const rows = [
@@ -1602,9 +1789,22 @@ function renderChosen(a, p, opts, playing, inBag = false) {
   ];
   for (const [term, value] of rows)
     facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
-  const section = panel("chosen", baseName(a.path), null, facts, h("div", { class: "actions" }, a.kind === "audio" ? action("play", playing ? "stop" : "play", "space", () => opts.play(a)) : action("open", "open", "enter", () => opts.open(a)), action("put-in-bag", bagVerb(inBag), "x", () => opts.put(a))));
+  const section = panel("chosen", baseName(a.path), null, facts, h("div", { class: "actions" }, a.kind === "audio" ? actionButton("play", playing ? "stop" : "play", "space", () => opts.play(a)) : actionButton("open", "open", "enter", () => opts.open(a)), actionButton("put-in-bag", bagVerb(inBag), "x", () => opts.put(a))));
   section.setAttribute("data-id", a.id);
   return section;
+}
+
+// view/ui/src/side.ts
+var BAG_SLOTS = 10;
+var RESULT_KEYS = [
+  ["/", "find"],
+  ["arrows", "move"],
+  ["enter", "open"],
+  ["space", "play"],
+  ["x", "put in bag"]
+];
+function bagSlotCount(n) {
+  return Math.max(BAG_SLOTS, Math.ceil(n / 5) * 5);
 }
 function bagFace(a) {
   if (a.kind === "image")
@@ -1628,6 +1828,8 @@ function createSide(opts) {
   let chosenPack = null;
   let playingID = null;
   let chosen = null;
+  let many = [];
+  let picked = null;
   let current = null;
   let results = false;
   let bag = h("section", {});
@@ -1637,14 +1839,18 @@ function createSide(opts) {
   let bagging = 0;
   const place = h("div", { class: "chosen-place", "aria-hidden": "true" });
   function draw() {
-    element.replaceChildren(chosen ?? place, bag, keys);
+    element.replaceChildren(picked ?? chosen ?? place, bag, keys);
+  }
+  function drawPicked() {
+    const these = many;
+    picked = these.length > 1 ? renderPicked(these, pickedVerb(these, inBag), () => opts.putPicked?.(these)) : null;
   }
   function drawChosen() {
     if (chosenAsset !== null)
       chosen = renderChosen(chosenAsset, chosenPack, opts, playingID === chosenAsset.id, inBag(chosenAsset.id));
   }
   function drawKeys() {
-    const x = bagVerb(current !== null && inBag(current.id));
+    const x = many.length > 1 ? pickedVerb(many, inBag) : bagVerb(current !== null && inBag(current.id));
     const rows = (results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]) => [k, k === "x" ? x : d]);
     keys = panel("keys", "keys", null, ...rows.map(([k, d]) => keyRow(k, d)));
     draw();
@@ -1756,6 +1962,7 @@ function createSide(opts) {
     showBag(ids) {
       const mine = ++bagging;
       drawChosen();
+      drawPicked();
       drawBag(ids);
       drawKeys();
       const missing = ids.filter((id) => !known.has(id));
@@ -1768,7 +1975,11 @@ function createSide(opts) {
           drawBag(ids);
       });
     },
-    showPicked(_assets) {},
+    showPicked(assets) {
+      many = assets;
+      drawPicked();
+      drawKeys();
+    },
     showKeys(on) {
       results = on;
       drawKeys();
@@ -2027,7 +2238,8 @@ function boot() {
     packInfo,
     asset,
     pick: (id) => grid.selectID(id),
-    takeOut: (id) => bag.takeOut(id)
+    takeOut: (id) => bag.takeOut(id),
+    putPicked: (as) => bag.togglePicked(as.map((a) => a.id))
   });
   const grid = createGrid({
     open: openAsset,
@@ -2035,6 +2247,10 @@ function boot() {
     chosen: (a) => {
       side.choose(a);
       bag.showVerb(a);
+    },
+    picked: (as) => {
+      side.showPicked(as);
+      bag.showVerb();
     },
     inBag
   });
@@ -2097,6 +2313,7 @@ function boot() {
   function keptGrid(fresh) {
     if (fresh || gridPage === "" || gridPage !== here())
       return false;
+    grid.collapse();
     spots.back(gridPage).catch(say);
     return true;
   }
@@ -2212,47 +2429,7 @@ function boot() {
     else
       follow("/");
   }
-  document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
-      return;
-    if (location.pathname.startsWith("/a/")) {
-      if (e.key === "Escape")
-        back();
-      else if (!stepper.key(e.key) && (assetPage === null || !assetPage.key(e.key)))
-        return;
-      e.preventDefault();
-      return;
-    }
-    if (e.key === "/") {
-      e.preventDefault();
-      bar.words.focus();
-      return;
-    }
-    if (e.key === "Escape" && (location.pathname === "/export" || keyOfPackPath(location.pathname) !== null)) {
-      e.preventDefault();
-      back();
-      return;
-    }
-    if (location.pathname === "/export")
-      return;
-    const a = grid.selectedAsset ?? side.shown;
-    if (e.key === "x") {
-      if (a !== null)
-        bag.toggle(a.id);
-      e.preventDefault();
-      return;
-    }
-    if (e.key === " " && a !== null && a.kind === "audio") {
-      e.preventDefault();
-      player.play(a);
-      return;
-    }
-    if (e.key === "Enter" && grid.selected < 0 && a !== null)
-      openAsset(a);
-    else if (!grid.key(e.key))
-      return;
-    e.preventDefault();
-  });
+  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));

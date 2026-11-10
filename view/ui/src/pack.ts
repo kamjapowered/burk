@@ -2,7 +2,7 @@
 // with the pack's counts over the main panel (a jar, its name, "n assets",
 // the error line, its grid), and the side: about (kind, size, what is
 // inside, its tags, the packs nested in it), the licence (pack_licence.ts),
-// the keys. the key travels as one escaped path segment, as
+// the keys; above them, while many are picked, picked.ts's panel. the key travels as one escaped path segment, as
 // /api/packs/<key> takes it; the tab's kind as ?kind=.
 import { KINDS, putPackTags, type Pack, type PackInfo } from "./api";
 import { numberText, renderTabs, RESULTS_ID, urlOfQuery } from "./bar";
@@ -88,6 +88,7 @@ export interface PackPage {
   readonly element: HTMLElement;
   showSearch(counts: Record<string, number>, total: number, kind: string | undefined): void;
   showVerb(verb: string): void; // what x does to the selected asset, on the keys' x row
+  showPicked(panel: HTMLElement | null): void; // section.picked (picked.ts) atop the side, or none
 }
 
 // renderPackPage is p's page, section.pack[data-key]: the tabs and the
@@ -110,6 +111,7 @@ export function createPackPage(p: PackInfo, all: Pack[], opts: PackPageOptions):
   );
   const legend = panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d)));
   const side = h("aside", { class: "side" }, renderAbout(p, nestedPacks(p.key, all), message, opts.follow), renderLicence(p, message), legend);
+  let picked: HTMLElement | null = null;
   const page: PackPage = {
     key: p.key,
     element: h("section", { class: "pack", "data-key": p.key }, main, side),
@@ -120,6 +122,11 @@ export function createPackPage(p: PackInfo, all: Pack[], opts: PackPageOptions):
     },
     showVerb(verb: string): void {
       setKeyDoes(legend, "x", verb);
+    },
+    showPicked(panel: HTMLElement | null): void {
+      picked?.remove();
+      picked = panel;
+      if (panel !== null) side.prepend(panel);
     },
   };
   const counts = opts.counts ?? p.kinds;

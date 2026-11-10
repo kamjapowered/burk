@@ -50,17 +50,24 @@ aside.side {
   color: var(--ink);
 }
 
-/* the chosen panel keeps one height, its place too while none is shown:
-   the bag under it never moves under the pointer. its facts keep to one
-   line, cut with an ellipsis. */
+/* the chosen panel keeps one height, its place too while none is shown,
+   and the picked panel in its place: the bag under it never moves under
+   the pointer. their facts keep to one line, cut with an ellipsis. on the
+   pack page, with no bag under it, the picked panel is as tall as it is. */
 .side > section.chosen,
+.side > section.picked,
 .side > .chosen-place {
   flex: none;
   height: 198px;
   overflow: hidden;
 }
 
-.side .chosen .fact dd {
+.pack .side > section.picked {
+  height: auto;
+}
+
+.side .chosen .fact dd,
+.side .picked .fact dd {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
