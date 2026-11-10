@@ -316,9 +316,10 @@ describe("renderTile", () => {
     return found[0].textContent;
   }
 
-  test("a div.tile carrying its id and index", () => {
+  test("an a.tile linking to its asset page, carrying its id and index", () => {
     const el = fake(renderTile(door, 41));
-    expect(el.tagName).toBe("div");
+    expect(el.tagName).toBe("a");
+    expect(el.getAttribute("href")).toBe(`/a/${door.id}`);
     expect(classes(el).includes("tile")).toBe(true);
     expect(el.getAttribute("data-id")).toBe(door.id);
     expect(el.getAttribute("data-index")).toBe("41");
