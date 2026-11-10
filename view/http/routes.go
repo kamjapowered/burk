@@ -100,7 +100,10 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := SearchResult{Total: page.Total, Hits: make([]Asset, 0, len(page.Hits)), Next: page.Next}
+	out := SearchResult{Total: page.Total, Counts: map[string]int{}, Hits: make([]Asset, 0, len(page.Hits)), Next: page.Next}
+	for _, k := range model.Kinds() {
+		out.Counts[string(k)] = page.Counts[k]
+	}
 	for _, h := range page.Hits {
 		a := assetOf(h.Asset)
 		a.PackName = h.PackName
@@ -110,7 +113,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 }
 
 // packs is GET /api/packs: every pack, nested zips included, by key, for
-// the pack filter.
+// the pack filter, each with its own asset count, for the bar.
 func (s *server) packs(w http.ResponseWriter, r *http.Request) {
 	if err := s.refresh(); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -123,7 +126,7 @@ func (s *server) packs(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]Pack, 0, len(packs))
 	for _, p := range packs {
-		out = append(out, Pack{Key: p.Key, Name: p.Name})
+		out = append(out, Pack{Key: p.Key, Name: p.Name, Assets: p.Assets})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

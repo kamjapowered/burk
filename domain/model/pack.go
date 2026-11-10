@@ -57,6 +57,8 @@ type Pack struct {
 // them are of each kind, and its licence.
 type PackInfo struct {
 	Pack
+	// Assets is always Pack.Assets, the one stored count, copied when the
+	// info is built: it is a fact of burk info that its renderers read here.
 	Assets     int
 	Kinds      map[Kind]int
 	Tags       []string // the owner's words for the pack itself, sorted

@@ -158,10 +158,7 @@ func (x *Index) packInfo(p model.Pack, tags map[string][]string) (model.PackInfo
 	if err != nil {
 		return model.PackInfo{}, err
 	}
-	info := model.PackInfo{Pack: p, Kinds: kinds, Tags: sortedWords(tags[p.Key], nil)}
-	for _, n := range kinds {
-		info.Assets += n
-	}
+	info := model.PackInfo{Pack: p, Assets: p.Assets, Kinds: kinds, Tags: sortedWords(tags[p.Key], nil)}
 	if err := x.addLicence(&info); err != nil {
 		return model.PackInfo{}, err
 	}

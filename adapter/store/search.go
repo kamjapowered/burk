@@ -15,11 +15,12 @@ import (
 const assetColumns = `a.id, a.locator, a.pack, a.path, a.kind, a.size, a.crc32, a.width, a.height, a.duration_ms`
 
 // Search returns the assets matching q, sorted by fts rank, then path, then
-// id, at most q.Limit of them, starting after q.After, and how many matched
-// in all. pages are keyset on that order: Next holds the last hit's rank,
-// path and id, and the index's generation, and is "" when no hit follows.
-// a cursor of another generation is model.ErrStaleCursor: a write since
-// moved every rank, so paging on would skip or repeat hits.
+// id, at most q.Limit of them, starting after q.After, how many matched in
+// all, and how many of each kind matched with q.Kind ignored. pages are
+// keyset on that order: Next holds the last hit's rank, path and id, and
+// the index's generation, and is "" when no hit follows. a cursor of
+// another generation is model.ErrStaleCursor: a write since moved every
+// rank, so paging on would skip or repeat hits.
 func (s *Store) Search(q model.Query) (model.Page, error) {
 	var page model.Page
 	gen, err := s.generation()
@@ -37,18 +38,18 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		}
 		after = &c
 	}
-	from, rank, where, args := searchWhere(q)
-	// with no filter, the count reads the fts index alone, without assets.
-	count := `SELECT count(*) FROM assets_fts WHERE assets_fts MATCH ?`
-	if len(args) > 1 || from != ftsFrom {
-		count = `SELECT count(*) FROM ` + from + ` WHERE ` + where
-	}
-	if err := s.db.QueryRow(count, args...).Scan(&page.Total); err != nil {
+	if page.Counts, err = s.searchCounts(q); err != nil {
 		return page, fmt.Errorf("search %s: %w", matchExpr(q), err)
+	}
+	for k, n := range page.Counts {
+		if q.Kind == "" || k == q.Kind {
+			page.Total += n
+		}
 	}
 	if page.Total == 0 {
 		return page, nil
 	}
+	from, rank, where, args := searchWhere(q)
 	keyset := ""
 	if after != nil {
 		keyset = `WHERE (r, path, id) > (?, ?, ?)`
@@ -90,6 +91,29 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 		return model.Page{}, staleCursor(q.After)
 	}
 	return page, nil
+}
+
+// searchCounts is how many assets match q, by kind, its kind ignored: one
+// grouped count over the match, so the total and every kind tab cost one
+// query. a kind none matched is absent.
+func (s *Store) searchCounts(q model.Query) (map[model.Kind]int, error) {
+	q.Kind = ""
+	from, _, where, args := searchWhere(q)
+	rows, err := s.db.Query(`SELECT a.kind, count(*) FROM `+from+` WHERE `+where+` GROUP BY a.kind`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[model.Kind]int{}
+	for rows.Next() {
+		var kind string
+		var n int
+		if err := rows.Scan(&kind, &n); err != nil {
+			return nil, err
+		}
+		counts[model.Kind(kind)] = n
+	}
+	return counts, rows.Err()
 }
 
 // generation is the index's generation now.
