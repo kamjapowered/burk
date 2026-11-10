@@ -9,6 +9,7 @@ import {
   type RowRange, type Tiles, type Viewport,
 } from "./grid_layout";
 import { listenTile } from "./grid_mouse";
+import { hitAtIn, seekIn, type Reach, type Reaching } from "./grid_reach";
 import { markTile, renderTile } from "./tile";
 
 export { durationText, renderTile } from "./tile";
@@ -30,8 +31,9 @@ export interface GridOptions {
   maxPage?: number; // MAX_PAGE when left out
 }
 
-// Grid is the grid of one search's results at a time.
-export interface Grid {
+// Grid is the grid of one search's results at a time; Reaching its walks
+// past the loaded pages.
+export interface Grid extends Reaching {
   // element is the scroller, class "grid": a child as tall as every row of the search, holding
   // the drawn rows' tiles and nothing else. a scroll past the loaded rows fetches the pages up to it.
   readonly element: HTMLElement;
@@ -57,10 +59,6 @@ export interface Grid {
   selectID(id: string): boolean;
   // picks counts the selections made: select, selectID, a click, a key.
   readonly picks: number;
-  // seek fetches maxPage hits at a time, saying loadingText, until one holds
-  // id, and says its index: -1 when none does, a search or selection came
-  // meanwhile, or going (when given) says to stop.
-  seek(id: string, going?: () => boolean): Promise<number>;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
   markBag(): void;
   // key handles an arrow (moveSelection, then scrollToShow the selected
@@ -213,6 +211,26 @@ export function createGrid(opts: GridOptions): Grid {
     }
   }
 
+  const indexOf = (id: string) => hits.findIndex((a) => a.id === id);
+
+  // reach is the grid as grid_reach.ts walks it past the loaded pages.
+  const reach: Reach = {
+    indexOf,
+    loaded: (index) => (index >= 0 && index < hits.length ? hits[index] : null),
+    async more(limit: number): Promise<boolean> {
+      if (cursor === undefined && fetching === null) return false;
+      await (fetching ?? (fetching = fetchNext(cursor ?? "", limit)));
+      return true;
+    },
+    search: () => search,
+    picks: () => picks,
+    seeking(on: boolean): void {
+      seeking = on;
+      if (on) showLoading(true);
+      else draw();
+    },
+  };
+
   async function update(v: Viewport): Promise<void> {
     view = v;
     const mine = search;
@@ -256,31 +274,14 @@ export function createGrid(opts: GridOptions): Grid {
     update,
     select,
     selectID(id: string): boolean {
-      const index = hits.findIndex((a) => a.id === id);
+      const index = indexOf(id);
       select(index);
       if (index >= 0) reveal();
       return index >= 0;
     },
-    async seek(id: string, going = () => true): Promise<number> {
-      const mine = search;
-      const before = picks;
-      try {
-        for (;;) {
-          const index = hits.findIndex((a) => a.id === id); // from 0: a stale cursor starts over
-          if (index >= 0) return index;
-          if (cursor === undefined && fetching === null) return -1;
-          seeking = true;
-          showLoading(true);
-          await (fetching ?? (fetching = fetchNext(cursor ?? "", maxPage)));
-          if (mine !== search || picks !== before || !going()) return -1;
-        }
-      } finally {
-        if (mine === search) {
-          seeking = false;
-          draw();
-        }
-      }
-    },
+    seek: (id: string, going = () => true) => seekIn(reach, id, maxPage, going),
+    indexOf,
+    hitAt: (index: number) => hitAtIn(reach, index, page),
     markBag(): void {
       for (const [i, el] of drawn) mark(el, i === selected, hits[i].id);
     },

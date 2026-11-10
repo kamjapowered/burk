@@ -6,7 +6,7 @@
 // /api/packs/<key> takes it; the tab's kind as ?kind=.
 import { KINDS, putPackTags, type Pack, type PackInfo } from "./api";
 import { numberText, renderTabs, RESULTS_ID, urlOfQuery } from "./bar";
-import { icon, keycap, keyRow, panel, sprite } from "./components";
+import { icon, keycap, keyRow, panel, setKeyDoes, sprite } from "./components";
 import { sizeText, tagWords } from "./detail";
 import { h } from "./dom";
 import { field } from "./header";
@@ -87,6 +87,7 @@ export interface PackPage {
   readonly key: string;
   readonly element: HTMLElement;
   showSearch(counts: Record<string, number>, total: number, kind: string | undefined): void;
+  showVerb(verb: string): void; // what x does to the selected asset, on the keys' x row
 }
 
 // renderPackPage is p's page, section.pack[data-key]: the tabs and the
@@ -107,13 +108,8 @@ export function createPackPage(p: PackInfo, all: Pack[], opts: PackPageOptions):
     tabs,
     h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, heading, message, opts.grid),
   );
-  const side = h(
-    "aside",
-    { class: "side" },
-    renderAbout(p, nestedPacks(p.key, all), message, opts.follow),
-    renderLicence(p, message),
-    panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d))),
-  );
+  const legend = panel("keys", "keys", null, ...PACK_KEYS.map(([k, d]) => keyRow(k, d)));
+  const side = h("aside", { class: "side" }, renderAbout(p, nestedPacks(p.key, all), message, opts.follow), renderLicence(p, message), legend);
   const page: PackPage = {
     key: p.key,
     element: h("section", { class: "pack", "data-key": p.key }, main, side),
@@ -121,6 +117,9 @@ export function createPackPage(p: PackInfo, all: Pack[], opts: PackPageOptions):
       // a tab switch pushes a history entry, as the search's tabs do.
       tabs.replaceChildren(renderTabs(counts, kind, (k) => opts.follow(packPath(p.key, k))));
       count.replaceChildren(assetsText(total));
+    },
+    showVerb(verb: string): void {
+      setKeyDoes(legend, "x", verb);
     },
   };
   const counts = opts.counts ?? p.kinds;

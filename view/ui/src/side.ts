@@ -8,12 +8,14 @@ import { numberText } from "./bar";
 import { icon, keycap, keyRow, panel, type IconName } from "./components";
 import { h } from "./dom";
 import { baseName, durationText, thumbOf } from "./tile";
+import { bagVerb } from "./tray";
 
 // SideOptions are what the side calls out to and reads from.
 export interface SideOptions {
   open: (a: Asset) => void; // the selected asset's open
   play: (a: Asset) => void; // an audio's play, or stop while it plays
-  put: (a: Asset) => void; // its put in bag
+  put: (a: Asset) => void; // its put in bag, or take out
+  inBag?: (id: string) => boolean; // whether the bag holds id; never when left out
   pick?: (id: string) => boolean; // selects a bag slot's in the grid, saying whether it holds it; it never does when left out
   takeOut?: (id: string) => void; // takes a bag slot's out of the bag; no take out when left out
   follow: (path: string) => void; // an in-app link
@@ -27,6 +29,7 @@ export interface Side {
   choose(a: Asset | null): void; // the selected slot's asset, or none
   playing(id: string | null): void; // the asset whose sound plays now, or none
   forgetPacks(): void; // the packs' names and licences are asked again
+  packOf(key: string): Promise<PackInfo | null>; // the pack's, asked once until forgotten; null when it failed
   showBag(ids: string[]): void; // the bag's ids, in the order put in
   showKeys(results: boolean): void; // whether the grid holds results
   // shown is the asset the chosen panel shows while the side is in the
@@ -38,7 +41,7 @@ export interface Side {
 export const BAG_SLOTS = 10;
 
 // RESULT_KEYS are the keys that work while the grid holds results; with
-// none, only / does.
+// none, only / does. x's row says bagVerb of the asset it acts on.
 export const RESULT_KEYS: [string, string][] = [
   ["/", "find"],
   ["arrows", "move"],
@@ -79,8 +82,8 @@ function action(cls: string, text: string, key: string, run: () => void): HTMLEl
 // renderChosen is the selected asset's panel, section.chosen[data-id]: its
 // name, dl.facts (kind, pack, licence; p null when the pack could not be
 // read), then its actions: an audio's play (stop while playing) on space,
-// anything else's open on enter, and put in bag on x.
-export function renderChosen(a: Asset, p: PackInfo | null, opts: Pick<SideOptions, "open" | "play" | "put">, playing: boolean): HTMLElement {
+// anything else's open on enter, and put in bag (take out when inBag) on x.
+export function renderChosen(a: Asset, p: PackInfo | null, opts: Pick<SideOptions, "open" | "play" | "put">, playing: boolean, inBag = false): HTMLElement {
   const facts = h("dl", { class: "facts" });
   const rows: [string, string][] = [
     ["kind", kindText(a)],
@@ -97,7 +100,7 @@ export function renderChosen(a: Asset, p: PackInfo | null, opts: Pick<SideOption
       "div",
       { class: "actions" },
       a.kind === "audio" ? action("play", playing ? "stop" : "play", "space", () => opts.play(a)) : action("open", "open", "enter", () => opts.open(a)),
-      action("put-in-bag", "put in bag", "x", () => opts.put(a)),
+      action("put-in-bag", bagVerb(inBag), "x", () => opts.put(a)),
     ),
   );
   section.setAttribute("data-id", a.id);
@@ -131,8 +134,13 @@ export function createSide(opts: SideOptions): Side {
   let chosenPack: PackInfo | null = null;
   let playingID: string | null = null;
   let chosen: HTMLElement | null = null;
+  // current is the asset the keys act on: the selected slot's, else the
+  // chosen panel's, given at once while its pack is still read.
+  let current: Asset | null = null;
+  let results = false;
   let bag = h("section", {});
   let keys = h("section", {});
+  const inBag = (id: string) => opts.inBag?.(id) === true;
   // choosing counts the choices: a pack that lands for an older one is dropped.
   let choosing = 0;
   let bagging = 0;
@@ -144,6 +152,18 @@ export function createSide(opts: SideOptions): Side {
 
   function draw(): void {
     element.replaceChildren(chosen ?? place, bag, keys);
+  }
+
+  // drawChosen draws the chosen panel of the asset it shows again.
+  function drawChosen(): void {
+    if (chosenAsset !== null) chosen = renderChosen(chosenAsset, chosenPack, opts, playingID === chosenAsset.id, inBag(chosenAsset.id));
+  }
+
+  function drawKeys(): void {
+    const x = bagVerb(current !== null && inBag(current.id));
+    const rows = (results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]): [string, string] => [k, k === "x" ? x : d]);
+    keys = panel("keys", "keys", null, ...rows.map(([k, d]) => keyRow(k, d)));
+    draw();
   }
 
   function openBagged(id: string): void {
@@ -219,6 +239,8 @@ export function createSide(opts: SideOptions): Side {
     },
     choose(a: Asset | null): void {
       const mine = ++choosing;
+      current = a;
+      drawKeys();
       if (a === null) {
         chosen = null;
         chosenAsset = null;
@@ -226,46 +248,51 @@ export function createSide(opts: SideOptions): Side {
         return;
       }
       known.set(a.id, a);
-      let read = packsRead.get(a.pack);
-      if (read === undefined) {
-        read = opts.packInfo(a.pack).then(
-          (p) => p,
-          () => {
-            packsRead.delete(a.pack);
-            return null;
-          },
-        );
-        packsRead.set(a.pack, read);
-      }
-      void read.then((p) => {
+      void side.packOf(a.pack).then((p) => {
         if (mine !== choosing) return;
         chosenAsset = a;
         chosenPack = p;
-        chosen = renderChosen(a, p, opts, playingID === a.id);
+        drawChosen();
         draw();
       });
     },
     playing(id: string | null): void {
       playingID = id;
       if (chosenAsset === null || chosenAsset.kind !== "audio") return;
-      chosen = renderChosen(chosenAsset, chosenPack, opts, playingID === chosenAsset.id);
+      drawChosen();
       draw();
+    },
+    packOf(key: string): Promise<PackInfo | null> {
+      let read = packsRead.get(key);
+      if (read === undefined) {
+        read = opts.packInfo(key).then(
+          (p) => p,
+          () => {
+            packsRead.delete(key);
+            return null;
+          },
+        );
+        packsRead.set(key, read);
+      }
+      return read;
     },
     forgetPacks(): void {
       packsRead.clear();
     },
     showBag(ids: string[]): void {
       const mine = ++bagging;
+      drawChosen();
       drawBag(ids);
+      drawKeys();
       const missing = ids.filter((id) => !known.has(id));
       if (missing.length === 0) return;
       void Promise.all(missing.map((id) => opts.asset(id).then((a) => known.set(a.id, a), () => undefined))).then(() => {
         if (mine === bagging) drawBag(ids);
       });
     },
-    showKeys(results: boolean): void {
-      keys = panel("keys", "keys", null, ...(results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]) => keyRow(k, d)));
-      draw();
+    showKeys(on: boolean): void {
+      results = on;
+      drawKeys();
     },
   };
   side.showBag([]);

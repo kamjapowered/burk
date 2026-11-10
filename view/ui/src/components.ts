@@ -32,7 +32,7 @@ export function keycap(key: string): HTMLElement {
 
 // KEY_OF is the KeyboardEvent key a legend's keycap stands for, when its
 // name is not that key; "arrows" does →, the next slot.
-const KEY_OF: Record<string, string> = { arrows: "ArrowRight", enter: "Enter", space: " ", esc: "Escape" };
+const KEY_OF: Record<string, string> = { arrows: "ArrowRight", "←": "ArrowLeft", "→": "ArrowRight", enter: "Enter", space: " ", esc: "Escape" };
 
 // pressKey does key as the keyboard does on the page: whatever holds the
 // focus (find, say) lets it go, then a keydown on the document, where the
@@ -62,6 +62,13 @@ export function keyRow(key: string, does: string): HTMLElement {
     onclick: () => pressKey(key),
   }, key);
   return h("div", { class: "key" }, cap, h("span", { class: "key-does" }, does));
+}
+
+// setKeyDoes says does on the row of key in the keys legend legend.
+export function setKeyDoes(legend: HTMLElement, key: string, does: string): void {
+  for (const row of legend.querySelectorAll(".key")) {
+    if (row.querySelector(".keycap")?.textContent === key) row.querySelector(".key-does")?.replaceChildren(does);
+  }
 }
 
 // panel is a framed section of the side or the main column: its class, an

@@ -1,8 +1,8 @@
 // tray.ts: the export's selection: the ids of the assets chosen for export,
 // kept in sessionStorage under SELECTION_KEY so a reload keeps them, each
-// one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). the grid's x,
-// the asset page and the pack page add to it; the export screen (/export,
-// tray_page.ts) reads it, plans it (tray_plan.ts) and exports it.
+// one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). x puts in or
+// takes out (toggleSelection) on every screen but the export one, which
+// (/export, tray_page.ts) reads it, plans it (tray_plan.ts) and exports it.
 export {
   canExport,
   CHOOSE_LINE,
@@ -50,12 +50,12 @@ export function addToSelection(store: SelectionStore, id: string): string[] {
 // toggleSelection puts id in the selection in store when it lacks it, else
 // takes it out (removeFromSelection), and returns the selection after it.
 export function toggleSelection(store: SelectionStore, id: string): string[] {
-  return selectedIDs(store);
+  return selectedIDs(store).includes(id) ? removeFromSelection(store, id) : addToSelection(store, id);
 }
 
 // bagVerb is what x does to an asset, as its button and the keys legend say.
 export function bagVerb(inBag: boolean): string {
-  return "";
+  return inBag ? "take out" : "put in bag";
 }
 
 // FOLDERS_KEY is where each selected asset's folder lives in sessionStorage:

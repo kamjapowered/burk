@@ -52,7 +52,8 @@ export interface Spots {
   // meanwhile wins. current says to is still the page shown.
   place(from: string, to: string, kind: string | undefined, current: () => boolean): Promise<void>;
   // back shows page's grid as it was left, the grid holding it still: its
-  // scroll, and the focus on its selected slot so the arrows go on from it.
+  // scroll, and the focus on its selected slot so the arrows go on from it;
+  // a selection moved since (asset_step.ts) is scrolled to as little as shows it.
   back(page: string): Promise<void>;
 }
 
@@ -114,8 +115,16 @@ export function createSpots(grid: Grid): Spots {
       if (mine === placing && current()) await grid.update(viewOfGrid(grid.element));
     },
     back(page: string): Promise<void> {
-      scroll(spots.get(page)?.scroll ?? 0);
+      const spot = spots.get(page) ?? { scroll: 0, id: "" };
+      scroll(spot.scroll);
       const drawn = grid.update(viewOfGrid(grid.element));
+      // ← and → on the asset page moved the selection: it is scrolled to,
+      // and the spot is where it ended.
+      const now = grid.selectedAsset;
+      if (now !== null && now.id !== spot.id) {
+        grid.selectID(now.id);
+        spots.set(page, { scroll: grid.element.scrollTop, id: now.id });
+      }
       grid.element.querySelector<HTMLElement>(".tile.selected")?.focus({ preventScroll: true });
       return drawn;
     },

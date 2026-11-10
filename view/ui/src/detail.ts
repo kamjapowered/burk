@@ -2,11 +2,13 @@
 // main panel (the file's name, the error line, the viewer of viewer.ts)
 // and the side (the pack with the asset's facts, put in bag, open pack;
 // its tags; the keys that work there).
-import { putTags, type Asset, type PackInfo } from "./api";
-import { icon, keycap, keyRow, panel, sprite } from "./components";
+import { asset, putTags, type Asset, type PackInfo } from "./api";
+import { STEP_KEYS } from "./asset_step";
+import { icon, keycap, keyRow, panel, setKeyDoes, sprite } from "./components";
 import { h } from "./dom";
 import { field } from "./header";
 import { baseName, durationText } from "./tile";
+import { bagVerb } from "./tray";
 import { viewerOf } from "./viewer";
 
 export { imageScale, scaleText } from "./scale";
@@ -50,10 +52,19 @@ export function tagWords(input: string): string[] {
   return input.split(/[\s,]+/).filter((w) => w !== "");
 }
 
+// readAsset reads the asset id and its pack (packOf, null when it failed):
+// beside it when hint, the asset as a grid holds it, names the pack, else after.
+export async function readAsset(id: string, hint: Asset | null, packOf: (key: string) => Promise<PackInfo | null>): Promise<[Asset, PackInfo | null]> {
+  const [a, hinted] = await Promise.all([asset(id), hint?.id === id ? packOf(hint.pack) : null]);
+  return [a, hinted !== null && hinted.key === a.pack ? hinted : await packOf(a.pack)];
+}
+
 // AssetPageOptions are what the asset page calls out to.
 export interface AssetPageOptions {
-  put: (id: string) => void; // put in bag
+  put: (id: string) => void; // put in bag, or take out
   follow: (path: string) => void; // an in-app link
+  inBag?: boolean; // whether the bag holds the asset now; false when left out
+  steps?: boolean; // whether ← and → step to the grid's other assets (asset_step.ts)
 }
 
 // AssetPage is section.asset, the keys it answers (x, space), and its
@@ -61,6 +72,8 @@ export interface AssetPageOptions {
 export interface AssetPage {
   readonly element: HTMLElement;
   key(key: string): boolean; // whether the page used key
+  showBag(inBag: boolean): void; // put in bag or take out, on the button and the x row
+  fail(text: string): void; // says text on the error line
   leave(): void;
 }
 
@@ -78,14 +91,12 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
     failed: (text) => message.replaceChildren(text),
   });
   const bagged = a.kind !== "archive";
-  const keys: [string, string][] = [...(viewer.toggle === null ? [] : [["space", "play"] as [string, string]]), ["x", "put in bag"], ["esc", "back"]];
-  const side = h(
-    "aside",
-    { class: "side" },
-    renderAssetPack(a, p, opts, bagged),
-    ...(bagged ? [renderTags(a, message)] : []),
-    panel("keys", "keys", null, ...(bagged ? keys : [["esc", "back"]]).map(([k, d]) => keyRow(k, d))),
-  );
+  const verb = bagVerb(opts.inBag === true);
+  const keys: [string, string][] = [...(viewer.toggle === null ? [] : [["space", "play"] as [string, string]]), ["x", verb], ["esc", "back"]];
+  const steps = opts.steps === true ? STEP_KEYS : [];
+  const legend = panel("keys", "keys", null, ...[...steps, ...(bagged ? keys : [["esc", "back"] as [string, string]])].map(([k, d]) => keyRow(k, d)));
+  const pack = renderAssetPack(a, p, opts, bagged, verb);
+  const side = h("aside", { class: "side" }, pack, ...(bagged ? [renderTags(a, message)] : []), legend);
   const element = h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, heading, message, viewer.element), side);
   return {
     element,
@@ -95,13 +106,20 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
       else return false;
       return true;
     },
+    showBag(inBag: boolean): void {
+      const verb = bagVerb(inBag);
+      pack.querySelector("button.put-in-bag")?.replaceChildren(verb, keycap("x"));
+      setKeyDoes(legend, "x", verb);
+    },
+    fail: (text: string) => message.replaceChildren(text),
     leave: viewer.leave,
   };
 }
 
 // renderAssetPack is the side's pack panel, section.asset-pack: the pack's
-// name beside a jar, a's facts, then put in bag (when bagged) and open pack.
-function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, bagged: boolean): HTMLElement {
+// name beside a jar, a's facts, then put in bag or take out (verb, when
+// bagged) and open pack.
+function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, bagged: boolean, verb: string): HTMLElement {
   const facts = h("dl", { class: "facts" });
   for (const [term, value] of assetFacts(a)) facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
   const href = `/p/${encodeURIComponent(a.pack)}`;
@@ -109,7 +127,7 @@ function renderAssetPack(a: Asset, p: PackInfo | null, opts: AssetPageOptions, b
     e.preventDefault();
     opts.follow(href);
   } }, "open pack");
-  const put = h("button", { type: "button", class: "put-in-bag button frame pressable primary", onclick: () => opts.put(a.id) }, "put in bag", keycap("x"));
+  const put = h("button", { type: "button", class: "put-in-bag button frame pressable primary", onclick: () => opts.put(a.id) }, verb, keycap("x"));
   const section = panel("asset-pack", p?.name ?? a.pack_name ?? a.pack, null, facts, h("div", { class: "actions" }, ...(bagged ? [put] : []), open));
   section.querySelector(".heading")?.prepend(sprite("jar"));
   return section;

@@ -2,41 +2,48 @@
 // /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; its grid the
 // search of the pack alone, ?kind= its tab), /export the export screen (tray_page.ts),
 // the bar (header.ts) on all. each tab keeps its spot (grid_spot.ts); back
-// from an asset, the grid is the one left. everything lives inside boot: bun bundles
+// from an asset, the grid is the one left, on the asset ← and → stepped to
+// (asset_step.ts). everything lives inside boot: bun bundles
 // top-level names as globals, where one such as status is window.status.
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
+import { assetOfPath, createStepper, type StepState } from "./asset_step";
+import { createBag } from "./bag";
 import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
-import { renderAssetPage, type AssetPage } from "./detail";
+import { readAsset, renderAssetPage, type AssetPage } from "./detail";
 import { focusedKey, h } from "./dom";
 import { createGrid, PAGE, viewOfGrid } from "./grid";
+import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
-import { addToSelection, removeFromSelection, selectedIDs } from "./tray";
+import { selectedIDs } from "./tray";
 import { loadTray, renderTrayPage } from "./tray_page";
 
 function boot(): void {
   const message = h("p", { class: "message" });
   const screen = h("main", {});
   const page = h("div", { class: "page" });
-  // player plays the selected audio slot on space: one <audio>, kept in the
-  // page so it plays on while the selection moves.
-  const player = h("audio", { class: "player", preload: "none" });
-  let bag = new Set<string>();
   // assetPage is the asset shown, null on any other screen.
   let assetPage: AssetPage | null = null;
   // packPage is the pack page last drawn; shown while its element is in the page.
   let packPage: PackPage | null = null;
-  const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset,
-    pick: (id) => grid.selectID(id), takeOut: (id) => bagged(removeFromSelection(sessionStorage, id)) });
+  const inBag = (id: string) => bag.has(id);
+  const player = createGridPlayer((id) => side.playing(id), say);
+  const side = createSide({ open: openAsset, play: (a) => player.play(a), put: (a) => bag.toggle(a.id), inBag, follow, packInfo, asset,
+    pick: (id) => grid.selectID(id), takeOut: (id) => bag.takeOut(id) });
   const grid = createGrid({
     open: openAsset,
     counted: (total) => results.counted(total),
-    chosen: (a) => side.choose(a),
-    inBag: (id) => bag.has(id),
+    chosen: (a) => {
+      side.choose(a);
+      bag.showVerb(a);
+    },
+    inBag,
   });
+  const bag = createBag({ counted: (n) => bar.countBag(n), side, grid, packPage: () => packPage, assetPage: () => assetPage }, sessionStorage);
+  const stepper = createStepper({ grid, gridPage: () => gridPage, show: () => route(false), failed: say });
   const spots = createSpots(grid);
   const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
   const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
@@ -66,38 +73,18 @@ function boot(): void {
     return location.pathname + location.search;
   }
 
+  // openAsset opens a's page, noting the grid it came from for its steps.
   function openAsset(a: Asset): void {
-    history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
+    const state: StepState = { grid: gridPage };
+    history.pushState(state, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
 
-  // bagged shows the bag's ids: the bar's counter, the side's bag, the slots' marks.
-  function bagged(ids: string[]): void {
-    bag = new Set(ids);
-    bar.countBag(ids.length);
-    side.showBag(ids);
-    grid.markBag();
-  }
-
-  // select puts id in the bag.
-  function select(id: string): void {
-    bagged(addToSelection(sessionStorage, id));
-  }
-
-  // play plays a's sound, or stops it when it is the one playing.
-  function play(a: Asset): void {
-    const src = `/raw/${encodeURIComponent(a.id)}`;
-    if (player.getAttribute("src") === src && !player.paused) {
-      player.pause();
-      player.currentTime = 0;
-      return;
-    }
-    player.setAttribute("src", src);
-    player.play().catch(say);
-  }
-
+  // say puts e on the error line: the asset page's while one is shown.
   function say(e: unknown): void {
-    message.replaceChildren(e instanceof Error ? e.message : String(e));
+    const text = e instanceof Error ? e.message : String(e);
+    if (assetPage !== null) assetPage.fail(text);
+    else message.replaceChildren(text);
   }
 
   function redraw(): void {
@@ -176,6 +163,7 @@ function boot(): void {
       else {
         packPage = createPackPage(info, all, { grid: grid.element, follow, counts, total, kind: q.kind });
         screen.replaceChildren(message, packPage.element);
+        bag.showVerb();
       }
       if (keptGrid(fresh)) return;
       await fillGrid(q, mine, false, first);
@@ -184,21 +172,26 @@ function boot(): void {
     }
   }
 
-  // showAsset shows the asset id and its pack, or the server's error.
+  // showAsset shows the asset id and its pack, or the server's error. the
+  // asset page shown (a step left it) stays until the next is read; the
+  // pack is asked beside the asset when the grid's selection names it.
   async function showAsset(id: string): Promise<void> {
     const mine = ++shown;
-    message.replaceChildren();
     showPackFilter({ q: "" });
-    page.replaceChildren(screen);
-    screen.replaceChildren(message);
+    if (screen.firstElementChild?.matches("section.asset") !== true) {
+      message.replaceChildren();
+      page.replaceChildren(screen);
+      screen.replaceChildren(message);
+    }
     try {
-      const a = await asset(id);
-      const p = await packInfo(a.pack).catch(() => null);
+      const [a, p] = await readAsset(id, grid.selectedAsset, (key) => side.packOf(key));
       if (mine !== shown) return;
-      assetPage = renderAssetPage(a, p, { put: select, follow });
+      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id) });
       screen.replaceChildren(assetPage.element);
     } catch (e) {
-      if (mine === shown) say(e);
+      if (mine !== shown) return;
+      screen.replaceChildren(message);
+      say(e);
     }
   }
 
@@ -212,7 +205,7 @@ function boot(): void {
     screen.replaceChildren(message);
     const tray = await loadTray(selectedIDs(sessionStorage), listing);
     if (mine !== shown) return;
-    screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: bagged, follow }));
+    screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }));
   }
 
   // route shows the screen of the url; fresh runs its search again even
@@ -221,9 +214,9 @@ function boot(): void {
     spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;
-    const asset = location.pathname.match(/^\/a\/([^/]+)$/);
+    const asset = assetOfPath(location.pathname);
     const pack = keyOfPackPath(location.pathname);
-    if (asset !== null) void showAsset(decodeURIComponent(asset[1]));
+    if (asset !== "") void showAsset(asset);
     else if (pack !== null) void showPack(pack, fresh);
     else if (location.pathname === "/export") void showTray();
     else showSearch(fresh);
@@ -240,7 +233,7 @@ function boot(): void {
     if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e)) return;
     if (location.pathname.startsWith("/a/")) {
       if (e.key === "Escape") back();
-      else if (assetPage === null || !assetPage.key(e.key)) return;
+      else if (!stepper.key(e.key) && (assetPage === null || !assetPage.key(e.key))) return;
       e.preventDefault();
       return;
     }
@@ -259,28 +252,25 @@ function boot(): void {
     // with none selected: a bag slot the grid lacks.
     const a = grid.selectedAsset ?? side.shown;
     if (e.key === "x") {
-      if (a !== null) select(a.id);
+      if (a !== null) bag.toggle(a.id);
       e.preventDefault();
       return;
     }
     if (e.key === " " && a !== null && a.kind === "audio") {
       e.preventDefault();
-      play(a);
+      player.play(a);
       return;
     }
     if (e.key === "Enter" && grid.selected < 0 && a !== null) openAsset(a);
     else if (!grid.key(e.key)) return;
     e.preventDefault();
   });
-  // the side's play turns to stop while the player plays.
-  const playingID = () => (player.paused ? null : decodeURIComponent((player.getAttribute("src") ?? "").replace(/^\/raw\//, "")));
-  for (const type of ["play", "pause", "ended"]) player.addEventListener(type, () => side.playing(playingID()));
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
 
-  document.body.replaceChildren(bar.element, page, player);
-  bagged(selectedIDs(sessionStorage));
+  document.body.replaceChildren(bar.element, page, player.element);
+  bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/") bar.words.focus();
   listing
