@@ -192,6 +192,13 @@ dd {
   cursor: inherit;
 }
 
+/* a legend's keycap is a button that presses its key: the keycap's look,
+   none of the browser's. */
+button.keycap.frame {
+  margin: 0;
+  cursor: pointer;
+}
+
 .button.frame {
   display: inline-flex;
   align-items: center;

@@ -81,14 +81,16 @@ function bagMark(): HTMLElement {
   return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
 }
 
-// renderTile is the slot of a, the index-th hit: a div.tile carrying
-// data-id, data-index and data-kind, its .face.frame, and a .name under it
-// holding the file's name, not its folders.
+// renderTile is the slot of a, the index-th hit: an a.tile linking to its
+// asset page, so the browser opens it in a new tab on ctrl, cmd or middle
+// click, carrying data-id, data-index and data-kind, its .face.frame, and a
+// .name under it holding the file's name, not its folders. it is out of the
+// tab order (tabindex -1): arrows move through the grid, tab past it.
 export function renderTile(a: Asset, index: number, inBag = false): HTMLElement {
   const name = baseName(a.path);
   const el = h(
-    "div",
-    { class: "tile", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path },
+    "a",
+    { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path },
     h("div", { class: "face frame" }, ...faceOf(a, name)),
     h("div", { class: "name" }, name),
   );

@@ -120,7 +120,8 @@ function focusedKey(e) {
   const t = e.target;
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)
     return true;
-  return (e.key === " " || e.key === "Enter") && (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement);
+  const link = t instanceof HTMLAnchorElement && !t.classList.contains("tile");
+  return (e.key === " " || e.key === "Enter") && (t instanceof HTMLButtonElement || link);
 }
 
 // view/ui/src/components.ts
@@ -133,8 +134,24 @@ function sprite(name) {
 function keycap(key) {
   return h("span", { class: "keycap frame pressable" }, key);
 }
-function keyRow(key, does) {
+var KEY_OF = { arrows: "ArrowRight", enter: "Enter", space: " ", esc: "Escape" };
+function pressKey(key) {
+  if (document.activeElement instanceof HTMLElement)
+    document.activeElement.blur();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: KEY_OF[key] ?? key, bubbles: true, cancelable: true }));
+}
+function keyHint(key, does) {
   return h("div", { class: "key" }, keycap(key), h("span", { class: "key-does" }, does));
+}
+function keyRow(key, does) {
+  const cap = h("button", {
+    type: "button",
+    class: "keycap frame pressable",
+    tabindex: "-1",
+    onmousedown: (e) => e.preventDefault(),
+    onclick: () => pressKey(key)
+  }, key);
+  return h("div", { class: "key" }, cap, h("span", { class: "key-does" }, does));
 }
 function panel(cls, heading, aside, ...children) {
   const head = h("div", { class: "heading" }, h("h2", {}, heading));
@@ -336,7 +353,7 @@ function bagMark() {
 }
 function renderTile(a, index, inBag = false) {
   const name = baseName(a.path);
-  const el = h("div", { class: "tile", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
+  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
   if (inBag)
     markTile(el, false, true);
   return el;
@@ -671,7 +688,13 @@ function createGrid(opts) {
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
       const index = i;
-      el.addEventListener("click", () => select(index));
+      el.addEventListener("click", (e) => clickTile(e, index));
+      el.addEventListener("dblclick", (e) => {
+        if (modified(e))
+          return;
+        select(index);
+        opts.open(hits[index]);
+      });
       if (i === selected)
         mark(el, true, hits[i].id);
       rows.appendChild(el);
@@ -688,6 +711,23 @@ function createGrid(opts) {
     loading.style.top = `${view.scrollTop}px`;
     if (loading.parentNode === null)
       rows.appendChild(loading);
+  }
+  function modified(e) {
+    return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
+  }
+  function clickTile(e, index) {
+    if (modified(e))
+      return;
+    e.preventDefault();
+    select(index);
+  }
+  function reveal() {
+    const top = scrollToShow(selected, columns(), view.scrollTop, view.height, tiles);
+    if (top === view.scrollTop)
+      return;
+    element.scrollTop = top;
+    view = { ...view, scrollTop: top };
+    draw();
   }
   function select(index) {
     const was = drawn.get(selected);
@@ -768,6 +808,13 @@ function createGrid(opts) {
     },
     update,
     select,
+    selectID(id) {
+      const index = hits.findIndex((a) => a.id === id);
+      select(index);
+      if (index >= 0)
+        reveal();
+      return index >= 0;
+    },
     markBag() {
       for (const [i, el] of drawn)
         mark(el, i === selected, hits[i].id);
@@ -781,14 +828,8 @@ function createGrid(opts) {
       }
       if (!ARROWS.has(key) || hits.length === 0)
         return false;
-      const cols = columns();
-      select(moveSelection(selected, key, cols, hits.length));
-      const top = scrollToShow(selected, cols, view.scrollTop, view.height, tiles);
-      if (top !== view.scrollTop) {
-        element.scrollTop = top;
-        view = { ...view, scrollTop: top };
-        draw();
-      }
+      select(moveSelection(selected, key, columns(), hits.length));
+      reveal();
       return true;
     }
   };
@@ -1073,22 +1114,73 @@ function createSide(opts) {
   let keys = h("section", {});
   let choosing = 0;
   let bagging = 0;
+  const place = h("div", { class: "chosen-place", "aria-hidden": "true" });
   function draw() {
-    element.replaceChildren(...chosen === null ? [] : [chosen], bag, keys);
+    element.replaceChildren(chosen ?? place, bag, keys);
   }
+  function openBagged(id) {
+    const a = known.get(id);
+    if (a !== undefined)
+      opts.open(a);
+    else
+      opts.follow(`/a/${encodeURIComponent(id)}`);
+  }
+  function pickBagged(id) {
+    if (opts.pick?.(id) === true)
+      return;
+    const a = known.get(id);
+    if (a !== undefined)
+      side.choose(a);
+  }
+  function takeOutAt(e, id, index, takeOut) {
+    e.stopPropagation();
+    if (e.detail > 1)
+      return;
+    takeOut(id);
+    if (e.detail !== 0)
+      return;
+    (takeOuts[Math.min(index, takeOuts.length - 1)] ?? bagHeading).focus();
+  }
+  function heldSlot(id, index) {
+    const el = bagSlot(id, known.get(id));
+    el.addEventListener("click", () => pickBagged(id));
+    el.addEventListener("dblclick", () => openBagged(id));
+    const takeOut = opts.takeOut;
+    if (takeOut === undefined)
+      return el;
+    const out = h("button", {
+      type: "button",
+      class: "take-out",
+      title: "take out",
+      "aria-label": "take out",
+      onclick: (e) => takeOutAt(e, id, index, takeOut),
+      ondblclick: (e) => e.stopPropagation()
+    }, h("span", { class: "take-out-face" }, icon("remove")));
+    el.append(out);
+    takeOuts.push(out);
+    return el;
+  }
+  let takeOuts = [];
+  let bagHeading = h("h2", {});
   function drawBag(ids) {
+    takeOuts = [];
     const slots = [];
     for (let i = 0;i < bagSlotCount(ids.length); i++)
-      slots.push(bagSlot(i < ids.length ? ids[i] : null, known.get(ids[i])));
+      slots.push(i < ids.length ? heldSlot(ids[i], i) : bagSlot(null, undefined));
     const go = h("a", { class: "export-link button frame pressable primary", href: "/export", onclick: (e) => {
       e.preventDefault();
       opts.follow("/export");
     } }, "export to a game");
-    bag = panel("bag", "bag", h("span", { class: "bag-count" }, numberText(ids.length)), h("div", { class: "bag-grid" }, ...slots), go);
+    bagHeading = h("h2", { tabindex: "-1" }, "bag");
+    const head = h("div", { class: "heading" }, bagHeading, h("span", { class: "bag-count" }, numberText(ids.length)));
+    bag = h("section", { class: "bag frame" }, head, h("div", { class: "bag-grid" }, ...slots), go);
     draw();
   }
   const side = {
     element,
+    get shown() {
+      return element.isConnected && chosen !== null ? chosenAsset : null;
+    },
     choose(a) {
       const mine = ++choosing;
       if (a === null) {
@@ -1409,7 +1501,7 @@ function renderTrayPage(tray, opts) {
       count.remove();
     else
       count.replaceChildren(filesText(n));
-    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyRow("x", "put in bag")) : itemList);
+    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyHint("x", "put in bag")) : itemList);
   };
   const folders = foldersOf(store);
   for (const item of items) {
@@ -1448,7 +1540,16 @@ function boot() {
   let bag = new Set;
   let assetPage = null;
   let packPage = null;
-  const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
+  const side = createSide({
+    open: openAsset,
+    play,
+    put: (a) => select(a.id),
+    follow,
+    packInfo,
+    asset,
+    pick: (id) => grid.selectID(id),
+    takeOut: (id) => bagged(removeFromSelection(sessionStorage, id))
+  });
   const grid = createGrid({
     open: openAsset,
     counted: (total) => results.counted(total),
@@ -1650,7 +1751,7 @@ function boot() {
     }
     if (location.pathname === "/export")
       return;
-    const a = grid.selectedAsset;
+    const a = grid.selectedAsset ?? side.shown;
     if (e.key === "x") {
       if (a !== null)
         select(a.id);
@@ -1662,8 +1763,11 @@ function boot() {
       play(a);
       return;
     }
-    if (grid.key(e.key))
-      e.preventDefault();
+    if (e.key === "Enter" && grid.selected < 0 && a !== null)
+      openAsset(a);
+    else if (!grid.key(e.key))
+      return;
+    e.preventDefault();
   });
   const playingID = () => player.paused ? null : decodeURIComponent((player.getAttribute("src") ?? "").replace(/^\/raw\//, ""));
   for (const type of ["play", "pause", "ended"])

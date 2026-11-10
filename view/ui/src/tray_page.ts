@@ -4,7 +4,7 @@
 // (its counts, its one line, export) and the keys. every change asks a dry
 // run of POST /api/export; export runs only while the plan has no conflict.
 import { asset, exportPlan, games, type ExportPlan, type Games, type Pack } from "./api";
-import { keyRow, panel } from "./components";
+import { keyHint, keyRow, panel } from "./components";
 import { h } from "./dom";
 import { field } from "./header";
 import { chooseGame, chosenGame, foldersOf, removeFromSelection, selectedIDs, setFolder, type SelectionStore } from "./tray";
@@ -152,7 +152,7 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
     const n = rows.size;
     if (n === 0) count.remove();
     else count.replaceChildren(filesText(n));
-    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyRow("x", "put in bag")) : itemList);
+    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyHint("x", "put in bag")) : itemList);
   };
   const folders = foldersOf(store);
   for (const item of items) {

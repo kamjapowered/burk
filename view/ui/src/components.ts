@@ -30,10 +30,38 @@ export function keycap(key: string): HTMLElement {
   return h("span", { class: "keycap frame pressable" }, key);
 }
 
-// keyRow is one line of a keys legend: div.key, its keycap, then what the
-// key does.
-export function keyRow(key: string, does: string): HTMLElement {
+// KEY_OF is the KeyboardEvent key a legend's keycap stands for, when its
+// name is not that key; "arrows" does →, the next slot.
+const KEY_OF: Record<string, string> = { arrows: "ArrowRight", enter: "Enter", space: " ", esc: "Escape" };
+
+// pressKey does key as the keyboard does on the page: whatever holds the
+// focus (find, say) lets it go, then a keydown on the document, where the
+// screen's keys are answered, so a keycap and its key cannot differ.
+export function pressKey(key: string): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: KEY_OF[key] ?? key, bubbles: true, cancelable: true }));
+}
+
+// keyHint is a line naming a key with no keycap to press: div.key, its
+// keycap, then what the key does (elsewhere).
+export function keyHint(key: string, does: string): HTMLElement {
   return h("div", { class: "key" }, keycap(key), h("span", { class: "key-does" }, does));
+}
+
+// keyRow is one line of a keys legend: div.key, its keycap a
+// button.keycap that presses the key, then what the key does. the button
+// never takes the focus (tabindex -1, its mousedown's default prevented):
+// focused, a later enter or space would press it again. the keyboard has
+// the keys themselves.
+export function keyRow(key: string, does: string): HTMLElement {
+  const cap = h("button", {
+    type: "button",
+    class: "keycap frame pressable",
+    tabindex: "-1",
+    onmousedown: (e: Event) => e.preventDefault(),
+    onclick: () => pressKey(key),
+  }, key);
+  return h("div", { class: "key" }, cap, h("span", { class: "key-does" }, does));
 }
 
 // panel is a framed section of the side or the main column: its class, an

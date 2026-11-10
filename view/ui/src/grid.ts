@@ -18,7 +18,7 @@ export {
 
 // GridOptions are what a grid calls out to.
 export interface GridOptions {
-  open: (a: Asset) => void; // enter on the selected tile
+  open: (a: Asset) => void; // enter on the selected tile, or a double click on one
   counted?: (total: number) => void; // a fetched page's total, which a restart may change
   chosen?: (a: Asset | null) => void; // the selected tile's asset, each time the selection changes
   inBag?: (id: string) => boolean; // whether a tile carries the bag's mark; none when left out
@@ -56,6 +56,9 @@ export interface Grid {
   update(view: Viewport): Promise<void>;
   // select selects the tile at index (class "selected", aria-selected).
   select(index: number): void;
+  // selectID selects the loaded tile holding id, scrolled into view, and
+  // says whether one does; when none does, the selection is dropped.
+  selectID(id: string): boolean;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
   markBag(): void;
   // key handles an arrow (moveSelection, then scrolls the element to show
@@ -71,7 +74,8 @@ export function viewOfGrid(el: HTMLElement): Viewport {
   return { scrollTop: el.scrollTop, width: rows instanceof HTMLElement ? rows.clientWidth : el.clientWidth, height: el.clientHeight };
 }
 
-// createGrid returns an empty grid. a click on a tile selects it.
+// createGrid returns an empty grid. a click on a tile selects it, a double
+// click opens it.
 export function createGrid(opts: GridOptions): Grid {
   const tiles = opts.tiles ?? TILES;
   const overscan = opts.overscan ?? OVERSCAN;
@@ -136,7 +140,12 @@ export function createGrid(opts: GridOptions): Grid {
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
       const index = i;
-      el.addEventListener("click", () => select(index));
+      el.addEventListener("click", (e) => clickTile(e as MouseEvent, index));
+      el.addEventListener("dblclick", (e) => {
+        if (modified(e as MouseEvent)) return;
+        select(index);
+        opts.open(hits[index]);
+      });
       if (i === selected) mark(el, true, hits[i].id);
       rows.appendChild(el);
       drawn.set(i, el);
@@ -153,6 +162,32 @@ export function createGrid(opts: GridOptions): Grid {
     loading.textContent = loadingText(hits.length, total);
     loading.style.top = `${view.scrollTop}px`;
     if (loading.parentNode === null) rows.appendChild(loading);
+  }
+
+  // modified says a click or double click is the browser's: a modifier
+  // held, or a button other than the primary.
+  function modified(e: MouseEvent): boolean {
+    return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
+  }
+
+  // clickTile selects the tile at index on a plain click, the link not
+  // followed; a click with a modifier, or another button, is the browser's:
+  // ctrl or cmd (and middle, an auxclick) opens the link in a new tab.
+  function clickTile(e: MouseEvent, index: number): void {
+    if (modified(e)) return;
+    e.preventDefault();
+    select(index);
+  }
+
+  // reveal scrolls the element to show the selected tile whole
+  // (scrollToShow), drawing the rows it then shows.
+  function reveal(): void {
+    const top = scrollToShow(selected, columns(), view.scrollTop, view.height, tiles);
+    if (top === view.scrollTop) return;
+    // the scroll event this fires brings the update that fetches.
+    element.scrollTop = top;
+    view = { ...view, scrollTop: top };
+    draw();
   }
 
   function select(index: number): void {
@@ -232,6 +267,12 @@ export function createGrid(opts: GridOptions): Grid {
     },
     update,
     select,
+    selectID(id: string): boolean {
+      const index = hits.findIndex((a) => a.id === id);
+      select(index);
+      if (index >= 0) reveal();
+      return index >= 0;
+    },
     markBag(): void {
       for (const [i, el] of drawn) mark(el, i === selected, hits[i].id);
     },
@@ -242,15 +283,8 @@ export function createGrid(opts: GridOptions): Grid {
         return true;
       }
       if (!ARROWS.has(key) || hits.length === 0) return false;
-      const cols = columns();
-      select(moveSelection(selected, key, cols, hits.length));
-      const top = scrollToShow(selected, cols, view.scrollTop, view.height, tiles);
-      if (top !== view.scrollTop) {
-        // the scroll event this fires brings the update that fetches.
-        element.scrollTop = top;
-        view = { ...view, scrollTop: top };
-        draw();
-      }
+      select(moveSelection(selected, key, columns(), hits.length));
+      reveal();
       return true;
     },
   };

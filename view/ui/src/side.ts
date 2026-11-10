@@ -1,6 +1,8 @@
 // side.ts: the search screen's side column, aside.side (decisions/0013,
 // design/ui.md): the selected asset while a slot is selected, the bag, and
-// the keys that work there.
+// the keys that work there. a bag slot is picked by a click (its slot in
+// the grid, or its asset in the chosen panel), opened by a double click,
+// and taken out by its corner's button.
 import { KINDS, type Asset, type PackInfo } from "./api";
 import { numberText } from "./bar";
 import { icon, keycap, keyRow, panel, type IconName } from "./components";
@@ -12,6 +14,8 @@ export interface SideOptions {
   open: (a: Asset) => void; // the selected asset's open
   play: (a: Asset) => void; // an audio's play, or stop while it plays
   put: (a: Asset) => void; // its put in bag
+  pick?: (id: string) => boolean; // selects a bag slot's in the grid, saying whether it holds it; it never does when left out
+  takeOut?: (id: string) => void; // takes a bag slot's out of the bag; no take out when left out
   follow: (path: string) => void; // an in-app link
   packInfo: (key: string) => Promise<PackInfo>; // the pack's name and licence
   asset: (id: string) => Promise<Asset>; // a bag slot's asset not seen yet
@@ -25,6 +29,9 @@ export interface Side {
   forgetPacks(): void; // the packs' names and licences are asked again
   showBag(ids: string[]): void; // the bag's ids, in the order put in
   showKeys(results: boolean): void; // whether the grid holds results
+  // shown is the asset the chosen panel shows while the side is in the
+  // page, the one its keys act on; null else.
+  readonly shown: Asset | null;
 }
 
 // BAG_SLOTS is how many slots the bag shows at least: two rows of five.
@@ -130,23 +137,86 @@ export function createSide(opts: SideOptions): Side {
   let choosing = 0;
   let bagging = 0;
 
+  // place holds the chosen panel's place while none is shown, as tall as
+  // it (side.css): the bag under it never moves, so a double click's second
+  // press lands on the slot the first one picked.
+  const place = h("div", { class: "chosen-place", "aria-hidden": "true" });
+
   function draw(): void {
-    element.replaceChildren(...(chosen === null ? [] : [chosen]), bag, keys);
+    element.replaceChildren(chosen ?? place, bag, keys);
   }
 
+  function openBagged(id: string): void {
+    const a = known.get(id);
+    if (a !== undefined) opts.open(a);
+    else opts.follow(`/a/${encodeURIComponent(id)}`);
+  }
+
+  // pickBagged shows id: its slot selected in the grid when the grid
+  // holds it, else its asset in the chosen panel, no slot selected.
+  function pickBagged(id: string): void {
+    if (opts.pick?.(id) === true) return;
+    const a = known.get(id);
+    if (a !== undefined) side.choose(a);
+  }
+
+  // takeOutAt takes out the index-th held slot's id. from the keyboard
+  // (a click of detail 0) the focus moves to the take out now in its place,
+  // else the one before it, else the bag's heading; a mouse's second click
+  // (a double click) takes out nothing more.
+  function takeOutAt(e: MouseEvent, id: string, index: number, takeOut: (id: string) => void): void {
+    e.stopPropagation();
+    if (e.detail > 1) return;
+    takeOut(id);
+    if (e.detail !== 0) return;
+    (takeOuts[Math.min(index, takeOuts.length - 1)] ?? bagHeading).focus();
+  }
+
+  // heldSlot is the index-th held slot, id's, with its listeners and its
+  // take out, a button in the corner, always shown.
+  function heldSlot(id: string, index: number): HTMLElement {
+    const el = bagSlot(id, known.get(id));
+    el.addEventListener("click", () => pickBagged(id));
+    el.addEventListener("dblclick", () => openBagged(id));
+    const takeOut = opts.takeOut;
+    if (takeOut === undefined) return el;
+    const out = h("button", {
+      type: "button",
+      class: "take-out",
+      title: "take out",
+      "aria-label": "take out",
+      onclick: (e: Event) => takeOutAt(e as MouseEvent, id, index, takeOut),
+      ondblclick: (e: Event) => e.stopPropagation(),
+    }, h("span", { class: "take-out-face" }, icon("remove")));
+    el.append(out);
+    takeOuts.push(out);
+    return el;
+  }
+
+  // takeOuts are the bag's take outs, in order; bagHeading its h2, which
+  // takes the focus when a take out leaves no other.
+  let takeOuts: HTMLElement[] = [];
+  let bagHeading = h("h2", {});
+
   function drawBag(ids: string[]): void {
+    takeOuts = [];
     const slots: HTMLElement[] = [];
-    for (let i = 0; i < bagSlotCount(ids.length); i++) slots.push(bagSlot(i < ids.length ? ids[i] : null, known.get(ids[i])));
+    for (let i = 0; i < bagSlotCount(ids.length); i++) slots.push(i < ids.length ? heldSlot(ids[i], i) : bagSlot(null, undefined));
     const go = h("a", { class: "export-link button frame pressable primary", href: "/export", onclick: (e: Event) => {
       e.preventDefault();
       opts.follow("/export");
     } }, "export to a game");
-    bag = panel("bag", "bag", h("span", { class: "bag-count" }, numberText(ids.length)), h("div", { class: "bag-grid" }, ...slots), go);
+    bagHeading = h("h2", { tabindex: "-1" }, "bag");
+    const head = h("div", { class: "heading" }, bagHeading, h("span", { class: "bag-count" }, numberText(ids.length)));
+    bag = h("section", { class: "bag frame" }, head, h("div", { class: "bag-grid" }, ...slots), go);
     draw();
   }
 
   const side: Side = {
     element,
+    get shown() {
+      return element.isConnected && chosen !== null ? chosenAsset : null;
+    },
     choose(a: Asset | null): void {
       const mine = ++choosing;
       if (a === null) {

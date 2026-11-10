@@ -13,7 +13,7 @@ import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
-import { addToSelection, selectedIDs } from "./tray";
+import { addToSelection, removeFromSelection, selectedIDs } from "./tray";
 import { loadTray, renderTrayPage } from "./tray_page";
 
 function boot(): void {
@@ -28,7 +28,8 @@ function boot(): void {
   let assetPage: AssetPage | null = null;
   // packPage is the pack page last drawn; shown while its element is in the page.
   let packPage: PackPage | null = null;
-  const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
+  const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset,
+    pick: (id) => grid.selectID(id), takeOut: (id) => bagged(removeFromSelection(sessionStorage, id)) });
   const grid = createGrid({
     open: openAsset,
     counted: (total) => results.counted(total),
@@ -254,7 +255,9 @@ function boot(): void {
       return;
     }
     if (location.pathname === "/export") return;
-    const a = grid.selectedAsset;
+    // the keys act on the selected slot, or on what the chosen panel shows
+    // with none selected: a bag slot the grid lacks.
+    const a = grid.selectedAsset ?? side.shown;
     if (e.key === "x") {
       if (a !== null) select(a.id);
       e.preventDefault();
@@ -265,7 +268,9 @@ function boot(): void {
       play(a);
       return;
     }
-    if (grid.key(e.key)) e.preventDefault();
+    if (e.key === "Enter" && grid.selected < 0 && a !== null) openAsset(a);
+    else if (!grid.key(e.key)) return;
+    e.preventDefault();
   });
   // the side's play turns to stop while the player plays.
   const playingID = () => (player.paused ? null : decodeURIComponent((player.getAttribute("src") ?? "").replace(/^\/raw\//, "")));
