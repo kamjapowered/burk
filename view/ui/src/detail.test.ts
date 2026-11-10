@@ -1,8 +1,9 @@
-// the asset page's pure parts: the image's whole-number scale, the facts as
-// burk info prints them, and the words of the tag field.
+// the asset page's pure parts: the image's whole-number scale and how the
+// heading writes it, the pack's facts and sizes as the side writes them,
+// and the words of the tag field.
 import { describe, expect, test } from "bun:test";
 import type { Asset } from "./api";
-import { factsOf, imageScale, tagWords } from "./detail";
+import { assetFacts, imageScale, scaleText, sizeText, tagWords } from "./detail";
 
 describe("imageScale", () => {
   const cases: [string, [number, number, number, number], number][] = [
@@ -35,50 +36,83 @@ describe("imageScale", () => {
   });
 });
 
-describe("factsOf", () => {
+describe("assetFacts", () => {
   const image: Asset = {
     id: "k7q2m4xw9d", kind: "image", pack: "assets/kenney.zip", path: "2D assets/Tiles/door_open.png",
-    size: 1234, crc32: "0a1b2c3d", width: 64, height: 64, tags: ["door", "ui"],
+    size: 412, crc32: "0a1b2c3d", width: 11, height: 9, tags: ["door", "ui"],
   };
   const sound: Asset = {
     id: "3f8hq1z0ab", kind: "audio", pack: "assets/kevin-macleod", path: "Footsteps/footstep_grass.ogg",
-    size: 20480, duration_ms: 420,
+    size: 6349, duration_ms: 420,
   };
 
-  test("an image's facts are burk info's lines, in its order, without the tags", () => {
-    expect(factsOf(image)).toEqual([
-      ["id", "k7q2m4xw9d"],
-      ["kind", "image"],
-      ["pack", "assets/kenney.zip"],
+  test("an image's facts are its path, kind and extension, size, dimensions and id, in that order", () => {
+    expect(assetFacts(image)).toEqual([
       ["path", "2D assets/Tiles/door_open.png"],
-      ["size", "1234"],
-      ["crc32", "0a1b2c3d"],
-      ["dimensions", "64x64"],
+      ["kind", "image · png"],
+      ["size", "412 B"],
+      ["dimensions", "11 × 9"],
+      ["id", "k7q2m4xw9d"],
     ]);
   });
 
-  test("a sound's length is in seconds as burk info prints it, what is unknown left out", () => {
-    expect(factsOf(sound)).toEqual([
-      ["id", "3f8hq1z0ab"],
-      ["kind", "audio"],
-      ["pack", "assets/kevin-macleod"],
+  test("a sound's length is its duration, as a slot writes it", () => {
+    expect(assetFacts(sound)).toEqual([
       ["path", "Footsteps/footstep_grass.ogg"],
-      ["size", "20480"],
-      ["duration", "0.42s"],
+      ["kind", "audio · ogg"],
+      ["size", "6.2 KB"],
+      ["duration", "0.4 s"],
+      ["id", "3f8hq1z0ab"],
+    ]);
+    expect(assetFacts({ ...sound, duration_ms: 600_000 }).find(([k]) => k === "duration")?.[1]).toBe("10:00");
+  });
+
+  test("what is unknown is left out; a file with no extension shows its kind alone", () => {
+    const file: Asset = { id: "f0f0f0f0f0", kind: "other", pack: "assets/fonts", path: "Docs/README", size: 900 };
+    expect(assetFacts(file)).toEqual([
+      ["path", "Docs/README"],
+      ["kind", "other"],
+      ["size", "900 B"],
+      ["id", "f0f0f0f0f0"],
     ]);
   });
 
-  test("a length prints its milliseconds with no float noise", () => {
-    const d = (ms: number) => factsOf({ ...sound, duration_ms: ms }).find(([k]) => k === "duration")?.[1];
-    expect(d(3970)).toBe("3.97s");
-    expect(d(1000)).toBe("1s");
-    expect(d(125_500)).toBe("125.5s");
+  test("the extension is lower case", () => {
+    expect(assetFacts({ ...image, path: "Tiles/DOOR.PNG" }).find(([k]) => k === "kind")?.[1]).toBe("image · png");
   });
+});
 
-  test("a font with neither size in pixels nor length has only the first facts", () => {
-    const font: Asset = { id: "f0f0f0f0f0", kind: "font", pack: "assets/fonts", path: "blocky.ttf", size: 900 };
-    expect(factsOf(font).map(([k]) => k)).toEqual(["id", "kind", "pack", "path", "size"]);
-  });
+describe("sizeText", () => {
+  const cases: [string, number, string][] = [
+    ["under 1 KB in bytes", 412, "412 B"],
+    ["nothing is 0 B", 0, "0 B"],
+    ["1024 bytes are 1.0 KB", 1024, "1.0 KB"],
+    ["one decimal under 10", 6349, "6.2 KB"],
+    ["whole from 10", 18_432, "18 KB"],
+    ["16,044 bytes round to 16 KB", 16_044, "16 KB"],
+    ["MB past 1024 KB", 3_250_586, "3.1 MB"],
+    ["a 10 min wav", 9_600_044, "9.2 MB"],
+    ["GB past 1024 MB", 2 * 1024 ** 3, "2.0 GB"],
+  ];
+  for (const [name, bytes, want] of cases) {
+    test(name, () => {
+      expect(sizeText(bytes)).toBe(want);
+    });
+  }
+});
+
+describe("scaleText", () => {
+  const cases: [string, number, string][] = [
+    ["a whole scale", 36, "×36"],
+    ["drawn as it is", 1, "×1"],
+    ["shrunk: two decimals at most", 0.5, "×0.5"],
+    ["shrunk by a long fraction", 1000 / 1536, "×0.65"],
+  ];
+  for (const [name, k, want] of cases) {
+    test(name, () => {
+      expect(scaleText(k)).toBe(want);
+    });
+  }
 });
 
 describe("tagWords", () => {

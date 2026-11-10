@@ -13,7 +13,7 @@
 //	header a[href="/export"]         opens the tray: the bag's counter
 //	.tile[data-id]                   a grid's tile: a click selects it, x adds
 //	                                 the selected tile's asset to the selection
-//	section.asset button.add-export  the asset page's "add to export"; x on
+//	section.asset button.put-in-bag  the asset page's "put in bag"; x on
 //	                                 the asset page adds it too
 //	section.tray                     the tray, at /export
 //	  select.game-picker             the games of /api/games, an option each
@@ -223,7 +223,7 @@ async function trayScenario(page: Page): Promise<Trayed> {
   await pickTile(page, "door_open.png");
   counts.push(await counted(page, 1));
   await page.goto(`${url}/a/${ids.footstep}`);
-  await page.locator("section.asset button.add-export").click();
+  await page.locator("section.asset button.put-in-bag").click();
   counts.push(await counted(page, 2));
   await page.goto(`${url}/a/${ids.rain}`);
   await page.waitForSelector(`section.asset[data-id="${ids.rain}"] dl.facts dd`);
@@ -293,10 +293,10 @@ async function conflictScenario(page: Page): Promise<Conflicted> {
     townRoof: await idOf("roof", "assets/town pack.zip", "Tiles/roof.png"),
   };
   await page.goto(`${url}/a/${ids.kenneyRoof}`);
-  await page.locator("section.asset button.add-export").click();
+  await page.locator("section.asset button.put-in-bag").click();
   await counted(page, 1);
   await page.goto(`${url}/a/${ids.townRoof}`);
-  await page.locator("section.asset button.add-export").click();
+  await page.locator("section.asset button.put-in-bag").click();
   await counted(page, 2);
   await openTray(page, 2);
   await chooseGame(page, "other");

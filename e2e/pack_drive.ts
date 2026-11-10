@@ -103,7 +103,7 @@ export interface Tagged {
   assetPath: string; // location.pathname once its tile is opened
   assetTags: string[]; // section.asset's .tag[data-tag] words
   assetTagButtons: number; // buttons inside its medieval tag: none, it is the pack's
-  packLink: string; // section.asset a.pack-link's href
+  packLink: string; // section.asset a.open-pack's href
   backPath: string; // location.pathname after the browser's back
   backKey: string; // section.pack's data-key then
   backTags: string[];
@@ -318,7 +318,7 @@ async function tags(page: Page): Promise<Tagged> {
   await page.waitForSelector('section.asset .tags .tag[data-tag="medieval"]');
   out.assetTags = await words(page, "section.asset");
   out.assetTagButtons = await page.locator('section.asset .tags .tag[data-tag="medieval"] button').count();
-  out.packLink = (await page.locator("section.asset a.pack-link").getAttribute("href")) ?? "";
+  out.packLink = (await page.locator("section.asset a.open-pack").getAttribute("href")) ?? "";
   await shot(page, "tags-asset");
 
   await page.goBack();
@@ -328,7 +328,7 @@ async function tags(page: Page): Promise<Tagged> {
   out.backTags = await words(page, "section.pack");
 
   await openTile(page, roof);
-  await page.locator("section.asset a.pack-link").click();
+  await page.locator("section.asset a.open-pack").click();
   await shownPack(page, townKey);
   out.linkedKey = await packKey(page);
   await page.goBack();

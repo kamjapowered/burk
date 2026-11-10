@@ -66,15 +66,14 @@ test("an image larger than a whole-number scale allows is drawn as it is or shru
   expect(r.stone.rendering).toBe("pixelated");
 }, 30_000);
 
-test("an image's facts are burk info's", () => {
+test("an image's facts are its pack's: path, kind, size, dimensions, id", () => {
   const r = scenario<Imaged>("image");
-  expect(r.doorFacts.map(([k]) => k)).toEqual(["id", "kind", "pack", "path", "size", "crc32", "dimensions"]);
-  expect(fact(r.doorFacts, "kind")).toBe("image");
-  expect(fact(r.doorFacts, "pack")).toBe("assets/kenney.zip");
+  expect(r.doorFacts.map(([k]) => k)).toEqual(["path", "kind", "size", "dimensions", "id"]);
+  expect(fact(r.doorFacts, "kind")).toBe("image · png");
   expect(fact(r.doorFacts, "path")).toBe("Sprites/door_open.png");
-  expect(/^[0-9]+$/.test(fact(r.doorFacts, "size") ?? "")).toBe(true);
-  expect(/^[0-9a-f]{8}$/.test(fact(r.doorFacts, "crc32") ?? "")).toBe(true);
-  expect(fact(r.doorFacts, "dimensions")).toBe("16x16");
+  expect(/^[0-9]+ B$|^[0-9.]+ KB$/.test(fact(r.doorFacts, "size") ?? "")).toBe(true);
+  expect(/^[0-9a-z]{10}$/.test(fact(r.doorFacts, "id") ?? "")).toBe(true);
+  expect(fact(r.doorFacts, "dimensions")).toBe("16 × 16");
 }, 30_000);
 
 test("an svg is only ever an <img> of /raw, never inline, an <object> or an <iframe>", () => {
@@ -91,7 +90,7 @@ test("an svg is only ever an <img> of /raw, never inline, an <object> or an <ifr
 test("audio plays and seeks: a seek asks /raw for a range, answered 206", () => {
   const r = scenario<Played>("audio");
   expect(r.src.startsWith("/raw/")).toBe(true);
-  expect(r.controls).toBe(true);
+  expect(r.controls).toBe(false);
   expect(Math.round(r.duration)).toBe(600);
   expect(r.playedTo > 0).toBe(true);
   expect(r.playing).toBe(true);
@@ -102,7 +101,7 @@ test("audio plays and seeks: a seek asks /raw for a range, answered 206", () => 
   });
   expect(ranged.length > 0).toBe(true);
   expect(ranged.every((a) => a.status === 206)).toBe(true);
-  expect(fact(r.facts, "duration")).toBe("600s");
+  expect(fact(r.facts, "duration")).toBe("10:00");
 }, 30_000);
 
 test("a font is shown as sample text through FontFace, from /raw, at three sizes", () => {
@@ -121,18 +120,17 @@ test("a font is shown as sample text through FontFace, from /raw, at three sizes
   for (const want of ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"]) {
     expect(all.includes(want)).toBe(true);
   }
-  expect(r.facts.map(([k]) => k)).toEqual(["id", "kind", "pack", "path", "size", "crc32"]);
+  expect(r.facts.map(([k]) => k)).toEqual(["path", "kind", "size", "id"]);
 }, 30_000);
 
-test("a font's sample line is editable, at each of the three sizes", () => {
+test("a font's sample line is editable", () => {
   const r = scenario<Fonted>("font");
   const typed = r.edited.filter((s) => s.text === "burk sample");
-  expect(typed.length >= 3).toBe(true);
-  expect(new Set(typed.map((s) => s.size)).size >= 3).toBe(true);
+  expect(typed.length).toBe(1);
   for (const s of typed) expect(s.ratio > 1.9).toBe(true);
 }, 30_000);
 
-test("add to export puts the asset in the session's selection, once, with a visible count", () => {
+test("put in bag puts the asset in the session's selection, once, with a visible count", () => {
   const r = scenario<Exported>("export");
   expect(r.afterOne.includes("1")).toBe(true);
   expect(JSON.parse(r.storedOne)).toEqual([r.door]);

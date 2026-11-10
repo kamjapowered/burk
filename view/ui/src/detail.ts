@@ -33,6 +33,27 @@ export function factsOf(a: Asset): [string, string][] {
   return out;
 }
 
+// assetFacts are a's facts as the side's pack panel lists them: path, kind
+// with its extension (image · png), size (sizeText), dimensions (11 × 9) or
+// duration (durationText) when known, and id.
+export function assetFacts(a: Asset): [string, string][] {
+  void a;
+  return [];
+}
+
+// sizeText is a size as the side writes it: bytes under 1 KB (412 B), then
+// KB, MB, GB of 1024, one decimal under 10 (6.2 KB), whole from 10 (18 KB).
+export function sizeText(bytes: number): string {
+  void bytes;
+  return "";
+}
+
+// scaleText is an image's scale as its heading writes it: ×36, ×1, ×0.65.
+export function scaleText(k: number): string {
+  void k;
+  return "";
+}
+
 // tagWords are the words typed into the tag field: split at spaces and
 // commas, empty ones dropped, otherwise as typed. the server checks each
 // and names the one it refuses.

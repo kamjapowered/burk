@@ -8,12 +8,12 @@
 // the page, as the scenarios read it:
 //
 //	section.asset[data-id=<id>]   the screen of the asset <id>
-//	  .preview                    its preview: an <img> of /raw/<id>, an
-//	                              <audio controls> of /raw/<id>, or a font's
+//	  .viewer                     its viewer: an <img> of /raw/<id>, an
+//	                              <audio> of /raw/<id>, or a font's
 //	                              .font-sample lines and its input.sample-input
-//	  dl.facts                    burk info's facts: a dt (its name) and a dd
+//	  dl.facts                    its pack's facts: a dt (its name) and a dd
 //	                              (its value) each
-//	  button.add-export           adds the asset to the export's selection
+//	  button.put-in-bag           puts the asset in the bag
 //	  .tags                       its tags: a .tag[data-tag=<word>] each, a
 //	                              button inside it removes the word, and an
 //	                              input.tag-input sends what is typed on Enter
@@ -28,7 +28,7 @@
 //	audio   Audio/theme_long.wav (10 min): played, then sought to 90 %
 //	font    Fonts/blocky.ttf (family Blocky, every glyph two ems wide), then
 //	        "burk sample" typed into its sample
-//	export  "add to export" on door_open.png, twice, then on door.svg, then
+//	export  "put in bag" on door_open.png, twice, then on door.svg, then
 //	        a reload, then the grid
 //	tags    on Sprites/doorway.png: "cozy UI" added, "two-words" refused,
 //	        ui removed, then a reload
@@ -83,7 +83,7 @@ export interface Ranged {
 // Played is the audio scenario's report.
 export interface Played {
   src: string; // the audio's src, as a path
-  controls: boolean;
+  controls: boolean; // the <audio>'s own controls: the viewer draws its own
   duration: number;
   playedTo: number; // currentTime after playing a while
   playing: boolean; // not paused then
@@ -212,16 +212,16 @@ async function inline(page: Page): Promise<Inline> {
   }));
 }
 
-// shown waits for the preview's <img> to load and measures it.
+// shown waits for the viewer's <img> to load and measures it.
 async function shown(page: Page): Promise<Shown> {
   await page.waitForFunction(() => {
-    const img = document.querySelector("section.asset .preview img");
+    const img = document.querySelector("section.asset .viewer img");
     return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0;
   });
   // a layout pass after the load: the page may size the image once it knows it.
   await page.waitForTimeout(100);
   return page.evaluate(() => {
-    const img = document.querySelector("section.asset .preview img") as HTMLImageElement;
+    const img = document.querySelector("section.asset .viewer img") as HTMLImageElement;
     const box = img.getBoundingClientRect();
     let checker = "";
     for (let at: Element | null = img; at !== null && checker === ""; at = at.parentElement) {
@@ -279,9 +279,9 @@ async function audio(page: Page): Promise<Played> {
   const id = await idOf("theme_long", "Audio/theme_long.wav");
   const seen = rawAnswers(page, id);
   await open(page, id);
-  await page.waitForSelector("section.asset .preview audio");
+  await page.waitForSelector("section.asset .viewer audio", { state: "attached" });
   const head = await page.evaluate(async () => {
-    const a = document.querySelector("section.asset .preview audio") as HTMLAudioElement;
+    const a = document.querySelector("section.asset .viewer audio") as HTMLAudioElement;
     if (a.readyState < 1) await new Promise((ok) => a.addEventListener("loadedmetadata", ok, { once: true }));
     await a.play();
     const start = performance.now();
@@ -298,7 +298,7 @@ async function audio(page: Page): Promise<Played> {
   const before = [...seen];
   const target = head.duration * 0.9;
   const seekedTo = await page.evaluate(async (to) => {
-    const a = document.querySelector("section.asset .preview audio") as HTMLAudioElement;
+    const a = document.querySelector("section.asset .viewer audio") as HTMLAudioElement;
     const sought = new Promise((ok) => a.addEventListener("seeked", ok, { once: true }));
     a.currentTime = to;
     await sought;
@@ -350,7 +350,7 @@ async function exported(page: Page): Promise<Exported> {
   const door = await idOf("door_open", "Sprites/door_open.png");
   const svg = await idOf("door", "Vector/door.svg");
   await open(page, door);
-  const add = page.locator("section.asset button.add-export");
+  const add = page.locator("section.asset button.put-in-bag");
   await add.click();
   await page.waitForFunction(() => /(^|\D)1(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
   const afterOne = await count(page);
@@ -359,7 +359,7 @@ async function exported(page: Page): Promise<Exported> {
   await page.waitForTimeout(100);
   const afterTwice = await count(page);
   await open(page, svg);
-  await page.locator("section.asset button.add-export").click();
+  await page.locator("section.asset button.put-in-bag").click();
   await page.waitForFunction(() => /(^|\D)2(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
   const afterOther = await count(page);
   const storedTwo = await stored(page);

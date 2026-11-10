@@ -1,6 +1,6 @@
 // the asset page's preview in the dom, against the fake document
 // (testdata/fake_document.ts): an image and an svg are only ever an <img>
-// of /raw/<id>, a sound an <audio controls>.
+// of /raw/<id>, a sound an <audio> without the browser's controls.
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Asset } from "./api";
 import { previewOf } from "./detail";
@@ -42,13 +42,13 @@ describe("previewOf", () => {
     });
   }
 
-  test("a sound is an <audio controls> of /raw/<id>", () => {
+  test("a sound is an <audio> of /raw/<id>, without the browser's controls: the viewer draws its own", () => {
     const a = asset("s1s2s3s4s5", "audio", "Audio/rain.wav", { duration_ms: 1000 });
     const root = fake(previewOf(a));
     const audios = tagged(root, "audio");
     expect(audios).toHaveLength(1);
     expect(audios[0].getAttribute("src")).toBe(`/raw/${a.id}`);
-    expect(audios[0].getAttribute("controls")).not.toBeNull();
+    expect(audios[0].getAttribute("controls")).toBeNull();
     expect(tagged(root, "img")).toEqual([]);
   });
 
