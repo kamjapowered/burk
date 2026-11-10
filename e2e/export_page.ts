@@ -38,7 +38,10 @@
 //	                                   line (choose a game, the conflict's,
 //	                                   a refusal, done: then also .done);
 //	                                   button.export-run.button.frame.pressable
-//	                                   "export", .primary while enabled
+//	                                   "export", .primary while enabled;
+//	                                   once an export is done, also
+//	                                   button.empty-bag.button.frame.pressable
+//	                                   "empty the bag", and only then
 //	    section.keys.frame             h2 "keys", a .key per key
 import type { Page } from "playwright-core@1.56.1";
 
@@ -75,6 +78,7 @@ export interface Screen {
     line: string;
     done: boolean; // .tray-message.done
     run: { text: string; enabled: boolean; primary: boolean; pressable: boolean } | null;
+    emptyBag: { text: string; pressable: boolean } | null; // button.empty-bag
   } | null; // aside.side section.plan.frame
   keys: [string, string][]; // aside.side section.keys
   sideSections: string[]; // the class lists' first word of aside.side's sections, in order
@@ -95,6 +99,7 @@ export async function screenOf(page: Page): Promise<Screen> {
     const picker = s?.querySelector("select.game-picker");
     const plan = s?.querySelector("aside.side section.plan.frame");
     const run = plan?.querySelector("button.export-run");
+    const emptyBag = plan?.querySelector("button.empty-bag");
     const empty = main?.querySelector(".tray-empty");
     const line = plan?.querySelector(".tray-message");
     return {
@@ -140,6 +145,10 @@ export async function screenOf(page: Page): Promise<Screen> {
           primary: run.classList.contains("primary"),
           pressable: ["button", "frame", "pressable"].every((c) => run.classList.contains(c)),
         } : null,
+        emptyBag: emptyBag == null ? null : {
+          text: text(emptyBag),
+          pressable: ["button", "frame", "pressable"].every((c) => emptyBag.classList.contains(c)),
+        },
       },
       keys: keysIn(s?.querySelector("aside.side section.keys.frame")),
       sideSections: [...(s?.querySelectorAll("aside.side > section") ?? [])].map((e) => e.classList[0] ?? ""),

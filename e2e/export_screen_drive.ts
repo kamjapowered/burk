@@ -15,7 +15,8 @@
 //	states  per mode: the empty bag (the mode's game chosen), choose a game
 //	        (the bag filled, no game), the plan with a conflict (the game
 //	        chosen), ready (the gem's folder set to gems), done (export
-//	        run); a screenshot of each into <frames dir>
+//	        run); a screenshot of each into <frames dir>; then empty the
+//	        bag pressed
 //	keys    the screen opened from a search by the bag's counter, then esc;
 //	        loaded directly, then esc
 import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
@@ -32,6 +33,16 @@ export interface States {
   conflict: Screen;
   ready: Screen;
   done: Screen;
+  emptied: Emptied | null; // after empty the bag; null when done showed none
+}
+
+// Emptied is the screen after empty the bag, and the bag as kept.
+export interface Emptied {
+  screen: Screen;
+  bag: string; // the bar's bag counter
+  selection: string | null; // sessionStorage burk.selection
+  folders: string | null; // burk.folders
+  game: string | null; // burk.game
 }
 
 // Shot is one frame's screenshot.
@@ -141,8 +152,22 @@ async function modeStates(browser: Browser, mode: "light" | "dark", shots: Shot[
   const done = await screenOf(page);
   shots.push(await shoot(page, frame("done")));
 
+  let emptied: Emptied | null = null;
+  const emptyBag = page.locator("section.tray aside.side section.plan button.empty-bag");
+  if ((await emptyBag.count()) > 0) {
+    await emptyBag.click();
+    await page.waitForSelector("section.tray .tray-empty");
+    const kept = await page.evaluate(() => ({
+      bag: (document.querySelector('header.bar [data-counter="bag"] .counter-n')?.textContent ?? "").trim(),
+      selection: sessionStorage.getItem("burk.selection"),
+      folders: sessionStorage.getItem("burk.folders"),
+      game: sessionStorage.getItem("burk.game"),
+    }));
+    emptied = { screen: await screenOf(page), ...kept };
+  }
+
   await context.close();
-  return { game, ids, empty, choose, conflict, ready, done };
+  return { game, ids, empty, choose, conflict, ready, done, emptied };
 }
 
 async function statesScenario(browser: Browser): Promise<Stated> {

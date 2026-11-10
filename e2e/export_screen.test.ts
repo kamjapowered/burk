@@ -170,6 +170,28 @@ test("done wrote the temp game: the packs' bytes, burk.json lists them, the file
   }
 }, 120_000);
 
+test("after an export is done, empty the bag: only then shown; it empties the bag, the game kept", () => {
+  for (const s of both()) {
+    for (const screen of [s.empty, s.choose, s.conflict, s.ready]) expect(screen.plan?.emptyBag).toBeNull();
+    expect(s.done.plan?.emptyBag).toEqual({ text: "empty the bag", pressable: true });
+    const e = s.emptied;
+    expect(e).not.toBeNull();
+    if (e === null) continue;
+    expect(e.bag).toBe("0");
+    expect(JSON.parse(e.selection ?? "[]")).toEqual([]);
+    expect(JSON.parse(e.folders ?? "{}")).toEqual({});
+    expect(e.game).toBe(s.game);
+    expect(e.screen.path).toBe("/export");
+    expect(e.screen.rows).toEqual([]);
+    expect(e.screen.count).toBeNull();
+    expect(e.screen.empty?.text.startsWith("the bag is empty")).toBe(true);
+    expect(e.screen.plan?.facts).toEqual([]);
+    expect(e.screen.plan?.line).toBe("");
+    expect(e.screen.plan?.run?.enabled).toBe(false);
+    expect(e.screen.plan?.emptyBag).toBeNull();
+  }
+}, 120_000);
+
 test("the empty bag: the bag is empty, the x key; no rows, no plan counted, export disabled", () => {
   for (const s of both()) {
     const e = s.empty;

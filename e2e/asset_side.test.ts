@@ -6,8 +6,9 @@
 // writes a screenshot per asset frame, light and dark, under e2e/shots/ for
 // the reviewer to set beside figma. run by just e2e, which sets BURK_CHROME.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Copy, Report as CopyReport } from "./asset_copy_drive";
 import type { Bagged, Packed, Report, Shotted, Side } from "./asset_side_drive";
 import { drive, serve, type Served } from "./harness";
 
@@ -150,6 +151,49 @@ test("a file not indexed has no put in bag, no tags, only esc in its keys, and x
   expect(b.pkgBefore).toBe("1");
   expect(b.pkgAfterX).toBe("1");
   expect(b.pkgStored).toBe(b.stored);
+}, 60_000);
+
+let copied: Copy | null = null;
+
+function copy(): Copy {
+  if (served === null) throw new Error("burk serve did not start");
+  copied ??= drive<CopyReport>(served, "asset_copy_drive.ts", "copy").result;
+  expect(copied).not.toBeNull();
+  return copied as Copy;
+}
+
+// the line an agent runs: the chosen game (burk.game), or <game> while none
+// is; --to <folder> for a kind with no folder of its own.
+test("the asset page copies its id and its burk export line for an agent", () => {
+  const r = copy();
+  expect(r.idControl).toEqual({ text: "copy id", pressable: true, afterFacts: true });
+  expect(r.exportControl).toEqual({ text: "copy export", pressable: true, afterFacts: true });
+  expect(r.id).toEqual({ pressed: "copied", clipboard: r.ids.gem, later: "copy id" });
+  expect(r.noGame).toEqual({ pressed: "copied", clipboard: `burk export <game> ${r.ids.gem}`, later: "copy export" });
+  expect(r.demo).toEqual({ pressed: "copied", clipboard: `burk export demo ${r.ids.gem}`, later: "copy export" });
+  expect(r.wav?.clipboard).toBe(`burk export demo ${r.ids.wav}`);
+  expect(r.flp?.clipboard).toBe(`burk export demo ${r.ids.flp} --to <folder>`);
+  expect(r.pkgId).toEqual({ text: "copy id", pressable: true, afterFacts: true });
+  expect(r.pkgExport).toBeNull();
+}, 60_000);
+
+test("the copied export line runs: burk exports the asset into the temp game demo", async () => {
+  const r = copy();
+  if (served === null) throw new Error("burk serve did not start");
+  const s = served;
+  for (const [line, id, file] of [
+    [r.demo?.clipboard ?? "", r.ids.gem, "images/pickup_gem_blue.png"],
+    [r.wav?.clipboard ?? "", r.ids.wav, "audio/rain.wav"],
+  ]) {
+    const [cmd, ...args] = line.split(" ");
+    expect(cmd).toBe("burk");
+    expect(args[1]).toBe("demo");
+    s.cli(args);
+    const got = join(s.games, "demo", "assets", file);
+    expect(existsSync(got)).toBe(true);
+    const raw = new Uint8Array(await (await fetch(`${s.url}/raw/${id}`)).arrayBuffer());
+    expect(new Uint8Array(readFileSync(got))).toEqual(raw);
+  }
 }, 60_000);
 
 // pngSize reads a png's width and height from its ihdr.
