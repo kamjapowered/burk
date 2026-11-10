@@ -9,8 +9,8 @@
 //
 //	scroll  /?q=cell, then the grid (.grid, the scroller) scrolled to its
 //	        bottom again and again until the last tile is in the dom
-//	chips   a search for cell, then the audio chip, the audio chip again, and
-//	        a load of /?q=cell&kind=font
+//	chips   a search for cell, then the audio tab, the all tab, and a load
+//	        of /?q=cell&kind=font
 //	pack    a search for wav, then the pack filter set to assets/sounds
 //	keys    /?q=cell: a click on the first tile, the arrows, /, enter, escape
 //	thumbs  /?q=stone, /?q=door and /?q=cell, each until every tile's image
@@ -30,11 +30,11 @@ export interface Scrolled {
 // Chipped is the chips scenario's report.
 export interface Chipped {
   all: string; // the count of q=cell
-  audio: string; // the count once the audio chip is clicked
+  audio: string; // the count once the audio tab is clicked
   audioURL: string; // location.search then
-  audioPressed: string[]; // the data-kind of every chip aria-pressed="true" then
+  audioPressed: string[]; // the data-kind of every tab aria-selected="true" then
   audioNames: string[]; // the .name of every tile then
-  again: string; // the count once the audio chip is clicked again
+  again: string; // the count once the all tab is clicked
   againURL: string;
   loaded: string; // the count of a load of /?q=cell&kind=font
   loadedPressed: string[];
@@ -94,11 +94,12 @@ const [url, scenario] = process.argv.slice(2);
 const report: Report = { errors: [], failure: "", result: null };
 const shots = process.env.BURK_E2E_SHOTS ?? "";
 
-// countIs waits until the .count's text holds n as a whole number.
+// countIs waits until the .count's text holds n as a whole number, its
+// thousands grouped with a comma as the screen writes it (10,000).
 async function countIs(page: Page, n: number): Promise<string> {
   await page.waitForFunction(
-    (want) => new RegExp(`(^|\\D)${want}(\\D|$)`).test(document.querySelector(".count")?.textContent ?? ""),
-    n,
+    (want) => new RegExp(`(^|[^\\d,])${want}([^\\d,]|$)`).test(document.querySelector(".count")?.textContent ?? ""),
+    n.toLocaleString("en-US"),
     { timeout: 5_000 },
   );
   return (await page.locator(".count").textContent()) ?? "";
@@ -118,7 +119,7 @@ async function selectedBox(page: Page): Promise<{ x: number; y: number }> {
 }
 
 async function pressedChips(page: Page): Promise<string[]> {
-  return page.locator('button.chip[aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-kind") ?? ""));
+  return page.locator('button.tab[aria-selected="true"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-kind") ?? ""));
 }
 
 async function names(page: Page): Promise<string[]> {
@@ -168,14 +169,14 @@ async function scroll(page: Page): Promise<Scrolled> {
 async function chips(page: Page): Promise<Chipped> {
   await page.goto(url + "/");
   const all = await searchFor(page, "cell", 10_000);
-  await page.locator('button.chip[data-kind="audio"]').click();
+  await page.locator('button.tab[data-kind="audio"]').click();
   const audio = await countIs(page, 1_500);
   await page.waitForFunction(() => [...document.querySelectorAll(".tile .name")].every((e) => (e.textContent ?? "").endsWith(".wav")));
   await shot(page, "audio");
   const audioURL = await page.evaluate(() => location.search);
   const audioPressed = await pressedChips(page);
   const audioNames = await names(page);
-  await page.locator('button.chip[data-kind="audio"]').click();
+  await page.locator('button.tab[data-kind="all"]').click();
   const again = await countIs(page, 10_000);
   const againURL = await page.evaluate(() => location.search);
   await page.goto(url + "/?q=cell&kind=font");

@@ -135,19 +135,18 @@ test("back from the asset returns to the pack page; the asset links its pack pag
   expect(r.escapePath).toBe(`/p/${encodeURIComponent(townKey)}`);
 }, 30_000);
 
-test("a pack's tag opens the search filtered by it: a pressed tag chip in the bar, &tag= in the url", () => {
+test("a pack's tag opens the search filtered by it: its tag mark, &tag= in the url", () => {
   const r = scenario<Chipped>("chip");
   const params = new URLSearchParams(r.tagURL.slice(r.tagURL.indexOf("?")));
   expect(r.tagURL.startsWith("/?")).toBe(true);
   expect(params.get("tag")).toBe("medieval");
   expect(params.get("q") ?? "").toBe("");
   expect(r.chip).toEqual(["medieval"]);
-  expect(r.chipPressed).toEqual(["true"]);
   expect(r.tagHits.length).toBe(6);
   expect(r.tiles).toEqual(r.tagHits);
 }, 30_000);
 
-test("the tag chip filters the words searched like --tag, and a click clears it", () => {
+test("the tag mark filters the words searched like --tag, and a click clears it", () => {
   const r = scenario<Chipped>("chip");
   const roof = new URLSearchParams(r.roofURL.slice(r.roofURL.indexOf("?")));
   expect(roof.get("q")).toBe("roof");
@@ -161,7 +160,7 @@ test("the tag chip filters the words searched like --tag, and a click clears it"
   expect(r.clearedTiles).toEqual(r.roofHits);
 }, 30_000);
 
-test("a url with a tag loads with its chip and its filtered grid", () => {
+test("a url with a tag loads with its mark and its filtered grid", () => {
   const r = scenario<Chipped>("chip");
   expect(r.loadedChip).toEqual(["medieval"]);
   expect(r.loadedTiles).toEqual([r.townRoof]);

@@ -18,7 +18,7 @@
 //	                              button inside it removes the word, and an
 //	                              input.tag-input sends what is typed on Enter
 //	  .message                    what went wrong, the server's error
-//	header .selection-count       how many assets the selection holds
+//	header [data-counter="bag"] .counter-n  how many assets the bag holds
 //
 // scenarios, on gen's root:
 //
@@ -115,7 +115,7 @@ export interface Fonted {
 export interface Exported {
   door: string; // door_open.png's id
   svg: string; // door.svg's id
-  afterOne: string; // header .selection-count's text after one add
+  afterOne: string; // the bar's bag counter after one add
   storedOne: string; // sessionStorage["burk.selection"] then
   afterTwice: string; // after adding the same asset again
   afterOther: string; // after adding door.svg
@@ -339,7 +339,7 @@ async function font(page: Page): Promise<Fonted> {
 }
 
 async function count(page: Page): Promise<string> {
-  return ((await page.locator("header .selection-count").textContent()) ?? "").trim();
+  return ((await page.locator('header [data-counter="bag"] .counter-n').textContent()) ?? "").trim();
 }
 
 async function stored(page: Page): Promise<string> {
@@ -352,7 +352,7 @@ async function exported(page: Page): Promise<Exported> {
   await open(page, door);
   const add = page.locator("section.asset button.add-export");
   await add.click();
-  await page.waitForFunction(() => /(^|\D)1(\D|$)/.test(document.querySelector("header .selection-count")?.textContent ?? ""));
+  await page.waitForFunction(() => /(^|\D)1(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
   const afterOne = await count(page);
   const storedOne = await stored(page);
   await add.click();
@@ -360,7 +360,7 @@ async function exported(page: Page): Promise<Exported> {
   const afterTwice = await count(page);
   await open(page, svg);
   await page.locator("section.asset button.add-export").click();
-  await page.waitForFunction(() => /(^|\D)2(\D|$)/.test(document.querySelector("header .selection-count")?.textContent ?? ""));
+  await page.waitForFunction(() => /(^|\D)2(\D|$)/.test(document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? ""));
   const afterOther = await count(page);
   const storedTwo = await stored(page);
   await page.reload();

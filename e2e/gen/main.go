@@ -55,10 +55,18 @@ func main() {
 //	             order; Tiles/cobble.png, Tiles/roof.png (16×16), and
 //	             Extras (15\x81).zip, its name in cp437 (Extras (15ü).zip):
 //	             Tiles/well.png (16×16), CREDITS.txt
+//	pickup.zip   the search screen's pack, every kind once or more:
+//	             Sprites/pickup_coin.png, pickup_heart.png,
+//	             pickup_chest.png (16×16), pickup_gem_blue.png (11×9),
+//	             Audio/pickup_coin_01.ogg (0.4 s), Fonts/pickup_pixel.ttf
+//	             (family Pickup), Models/pickup_crate.glb,
+//	             pickup_extra.unitypackage, Audio/pickup_sfx.flp,
+//	             License.txt: its candidate
 //	grid.zip     Cells/cell_00000.png … the grid's 10,000: 8,000 png (8×8),
 //	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
-// "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
+// "pickup" finds pickup.zip's 10 (its name matches License.txt too): 4
+// image, 1 each of audio, font, model and archive, 2 other. "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
 // zip's blip.wav; "stone" the two textures; "cell" grid.zip's 10,000,
 // "wav" its 1,500 and 4 more; "roof" kenney's and the town pack's.
 func write(t testing.TB, dir string) {
@@ -79,6 +87,18 @@ func write(t testing.TB, dir string) {
 		testkit.File{Path: "Sprites/roof.png", Data: testkit.PNG(t, 16, 16)},
 		testkit.File{Path: "License.txt", Data: []byte("CC0, kenney.nl")},
 		testkit.File{Path: "Docs/readme.md", Data: []byte("# kenney")},
+	)
+	testkit.WriteZip(t, filepath.Join(dir, "pickup.zip"),
+		testkit.File{Path: "Sprites/pickup_coin.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Sprites/pickup_heart.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Sprites/pickup_gem_blue.png", Data: testkit.PNG(t, 11, 9)},
+		testkit.File{Path: "Sprites/pickup_chest.png", Data: testkit.PNG(t, 16, 16)},
+		testkit.File{Path: "Audio/pickup_coin_01.ogg", Data: testkit.OggVorbis(44100, 1, 17640)},
+		testkit.File{Path: "Fonts/pickup_pixel.ttf", Data: testkit.TTF("Pickup")},
+		testkit.File{Path: "Models/pickup_crate.glb", Data: []byte("glTF\x02\x00\x00\x00not a real model")},
+		testkit.Placeholder("pickup_extra.unitypackage"),
+		testkit.File{Path: "Audio/pickup_sfx.flp", Data: []byte("FLhd not a real project")},
+		testkit.File{Path: "License.txt", Data: []byte("CC0")},
 	)
 	testkit.WriteFiles(t, filepath.Join(dir, "sounds"),
 		testkit.File{Path: "rain.wav", Data: testkit.WAV(8000, 1, 16, 8000)})

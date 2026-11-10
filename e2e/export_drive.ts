@@ -8,8 +8,9 @@
 // <games> is the config's games folder, read (never written) to see what a
 // dry run left there. the page, as the scenarios read it:
 //
-//	header .selection-count          how many assets the selection holds
-//	header a[href="/export"]         opens the tray
+//	header [data-counter="bag"] .counter-n
+//	                                 how many assets the bag holds
+//	header a[href="/export"]         opens the tray: the bag's counter
 //	.tile[data-id]                   a grid's tile: a click selects it, x adds
 //	                                 the selected tile's asset to the selection
 //	section.asset button.add-export  the asset page's "add to export"; x on
@@ -58,7 +59,7 @@ export interface Item {
 // Tray is the tray as the page shows it.
 export interface Tray {
   path: string; // location.pathname
-  count: string; // header .selection-count
+  count: string; // the bar's bag counter
   game: string; // select.game-picker's value
   games: string[]; // its options' values, "" left out
   items: Item[];
@@ -69,8 +70,8 @@ export interface Tray {
 // Trayed is the tray scenario's report.
 export interface Trayed {
   ids: { door: string; footstep: string; rain: string; cobble: string };
-  counts: string[]; // header .selection-count after each add
-  reloaded: string; // header .selection-count after a reload of the pack page
+  counts: string[]; // the bar's bag counter after each add
+  reloaded: string; // the bar's bag counter after a reload of the pack page
   stored: string; // sessionStorage's burk.selection then
   opened: Tray; // the tray once opened, no game chosen
   planned: Tray; // once demo is chosen and its plan shown
@@ -123,13 +124,13 @@ function listed(dir: string): string[] {
 }
 
 async function count(page: Page): Promise<string> {
-  return ((await page.locator("header .selection-count").textContent()) ?? "").trim();
+  return ((await page.locator('header [data-counter="bag"] .counter-n').textContent()) ?? "").trim();
 }
 
-// counted waits until the header counts n to export, and returns its text.
+// counted waits until the bar's bag counts n, and returns its text.
 async function counted(page: Page, n: number): Promise<string> {
   await page.waitForFunction(
-    (n) => (document.querySelector("header .selection-count")?.textContent ?? "").includes(`${n} to export`),
+    (n) => (document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? "").trim() === String(n),
     n,
   );
   return count(page);
@@ -143,7 +144,7 @@ async function tray(page: Page): Promise<Tray> {
     const run = document.querySelector("section.tray button.export-run");
     return {
       path: location.pathname,
-      count: text(document.querySelector("header .selection-count")),
+      count: text(document.querySelector('header [data-counter="bag"] .counter-n')),
       game: picker instanceof HTMLSelectElement ? picker.value : "",
       games: picker instanceof HTMLSelectElement ? [...picker.options].map((o) => o.value).filter((v) => v !== "") : [],
       items: [...document.querySelectorAll("section.tray .tray-item[data-id]")].map((el) => {

@@ -31,7 +31,7 @@ test("10k assets scroll to the end with under 500 tiles in the dom", () => {
   expect(r.clashes).toEqual([]);
 }, 60_000);
 
-test("a kind chip filters the grid, keeps it in the url, and clears again", () => {
+test("a kind tab filters the grid, keeps it in the url, and the all tab clears it", () => {
   const r = scenario<Chipped>("chips");
   expect(new URLSearchParams(r.audioURL).get("kind")).toBe("audio");
   expect(new URLSearchParams(r.audioURL).get("q")).toBe("cell");
@@ -41,7 +41,7 @@ test("a kind chip filters the grid, keeps it in the url, and clears again", () =
   expect(new URLSearchParams(r.againURL).get("kind")).toBeNull();
 }, 30_000);
 
-test("a url with a kind loads with its chip pressed and its words in the bar", () => {
+test("a url with a kind loads with its tab selected and its words in the bar", () => {
   const r = scenario<Chipped>("chips");
   expect(r.loadedPressed).toEqual(["font"]);
   expect(r.loadedWords).toBe("cell");

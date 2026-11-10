@@ -5,3 +5,6 @@ docs/
 
 # build output
 /burk
+
+# the browser checks' screenshots of the figma frames, for the reviewer
+/e2e/shots/

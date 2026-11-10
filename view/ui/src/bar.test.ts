@@ -1,8 +1,8 @@
-// the search bar: its search in the url, the count, the kind chips and the
-// pack filter, against the fake document (testdata/fake_document.ts).
+// the search screen's bar and panel: the search in the url, its words, the
+// kind tabs and the pack filter, against the fake document (testdata/fake_document.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { KINDS, type Pack, type SearchQuery } from "./api";
-import { countText, queryOfURL, renderChips, renderPackFilter, urlOfQuery } from "./bar";
+import { foundText, nothingText, numberText, queryOfURL, renderPackFilter, renderTabs, startText, urlOfQuery } from "./bar";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
 beforeEach(() => {
@@ -59,56 +59,85 @@ describe("the search in the url", () => {
   }
 });
 
-describe("countText", () => {
-  test("says how many matched", () => {
-    expect(countText(357)).toBe("357 assets");
-    expect(countText(0)).toBe("0 assets");
+describe("the words of the search screen", () => {
+  test("numberText groups thousands with a comma, as the bar's counters do", () => {
+    expect(numberText(118037)).toBe("118,037");
+    expect(numberText(10000)).toBe("10,000");
+    expect(numberText(39)).toBe("39");
+    expect(numberText(0)).toBe("0");
   });
 
-  test("one is an asset", () => {
-    expect(countText(1)).toBe("1 asset");
+  test("foundText is the heading: n found", () => {
+    expect(foundText(28)).toBe("28 found");
+    expect(foundText(0)).toBe("0 found");
+    expect(foundText(12345)).toBe("12,345 found");
+  });
+
+  test("startText is the start screen's line: search n assets in m packs", () => {
+    expect(startText(118037, 39)).toBe("search 118,037 assets in 39 packs");
+    expect(startText(1, 1)).toBe("search 1 asset in 1 pack");
+  });
+
+  test("nothingText says what matched nothing, the words quoted", () => {
+    expect(nothingText("pickpu")).toBe("nothing matches “pickpu”");
   });
 });
 
-describe("the kind chips", () => {
-  function chips(root: FakeElement): FakeElement[] {
-    return elements(root).filter((e) => e.tagName === "button" && classes(e).includes("chip"));
+describe("the kind tabs", () => {
+  const counts = { image: 19, audio: 5, font: 1, model: 1, archive: 1, other: 1 };
+
+  function tabs(root: FakeElement): FakeElement[] {
+    return elements(root).filter((e) => e.tagName === "button" && classes(e).includes("tab"));
   }
 
-  test("a chip per kind, in the index's order", () => {
-    const got = chips(fake(renderChips(undefined, () => {})));
-    expect(got.map((c) => c.getAttribute("data-kind"))).toEqual([...KINDS]);
-    expect(got.map((c) => c.textContent)).toEqual([...KINDS]);
+  function part(tab: FakeElement, name: string): string {
+    return elements(tab).find((e) => classes(e).includes(name))?.textContent ?? "";
+  }
+
+  test("a tablist of tabs: all, then each kind in the index's order", () => {
+    const root = fake(renderTabs(counts, undefined, () => {}));
+    expect(root.getAttribute("role")).toBe("tablist");
+    expect(classes(root).includes("tabs")).toBe(true);
+    const got = tabs(root);
+    expect(got.map((t) => t.getAttribute("data-kind"))).toEqual(["all", ...KINDS]);
+    expect(got.map((t) => part(t, "tab-label"))).toEqual(["all", ...KINDS]);
+    expect(got.map((t) => t.getAttribute("role"))).toEqual(got.map(() => "tab"));
+    expect(got.every((t) => classes(t).includes("frame"))).toBe(true);
   });
 
-  test("none selected: every chip unpressed", () => {
-    const got = chips(fake(renderChips(undefined, () => {})));
-    expect(got.map((c) => c.getAttribute("aria-pressed"))).toEqual(KINDS.map(() => "false"));
+  test("each tab shows its kind's count; all their sum", () => {
+    const got = tabs(fake(renderTabs(counts, "audio", () => {})));
+    expect(got.map((t) => part(t, "tab-count"))).toEqual(["28", "19", "5", "1", "1", "1", "1"]);
   });
 
-  test("the selected kind's chip is pressed, only it", () => {
-    const got = chips(fake(renderChips("audio", () => {})));
-    expect(got.filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.getAttribute("data-kind"))).toEqual(["audio"]);
+  test("a kind the counts leave out counts 0", () => {
+    const got = tabs(fake(renderTabs({}, undefined, () => {})));
+    expect(got.map((t) => part(t, "tab-count"))).toEqual(["0", "0", "0", "0", "0", "0", "0"]);
   });
 
-  test("a click on a chip picks its kind", () => {
+  test("no kind: the all tab is selected and on, only it", () => {
+    const got = tabs(fake(renderTabs(counts, undefined, () => {})));
+    expect(got.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false", "false", "false", "false"]);
+    expect(got.filter((t) => classes(t).includes("tab-on")).map((t) => t.getAttribute("data-kind"))).toEqual(["all"]);
+  });
+
+  test("a kind: its tab is selected and on, only it", () => {
+    const got = tabs(fake(renderTabs(counts, "font", () => {})));
+    expect(got.filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.getAttribute("data-kind"))).toEqual(["font"]);
+    expect(got.filter((t) => classes(t).includes("tab-on")).map((t) => t.getAttribute("data-kind"))).toEqual(["font"]);
+  });
+
+  test("a click on a kind's tab picks it", () => {
     const picked: (string | undefined)[] = [];
-    const got = chips(fake(renderChips(undefined, (k) => picked.push(k))));
-    fire(got[KINDS.indexOf("font")], "click");
-    expect(picked).toEqual(["font"]);
-  });
-
-  test("a click on another chip picks that kind instead", () => {
-    const picked: (string | undefined)[] = [];
-    const got = chips(fake(renderChips("image", (k) => picked.push(k))));
-    fire(got[KINDS.indexOf("audio")], "click");
+    const got = tabs(fake(renderTabs(counts, undefined, (k) => picked.push(k))));
+    fire(got[1 + KINDS.indexOf("audio")], "click");
     expect(picked).toEqual(["audio"]);
   });
 
-  test("a click on the selected chip picks none", () => {
+  test("a click on the all tab picks none", () => {
     const picked: (string | undefined)[] = [];
-    const got = chips(fake(renderChips("image", (k) => picked.push(k))));
-    fire(got[KINDS.indexOf("image")], "click");
+    const got = tabs(fake(renderTabs(counts, "image", (k) => picked.push(k))));
+    fire(got[0], "click");
     expect(picked).toEqual([undefined]);
   });
 });
@@ -134,9 +163,10 @@ describe("the pack filter", () => {
     return o.getAttribute("selected") !== null || Reflect.get(o, "selected") === true;
   }
 
-  test("every pack first, then an option per pack: its key and name", () => {
+  test("all packs first, then an option per pack: its key and name", () => {
     const got = options(fake(renderPackFilter(listed, undefined, () => {})));
     expect(got.map((o) => o.getAttribute("value"))).toEqual(["", ...listed.map((p) => p.key)]);
+    expect(got[0].textContent).toBe("all packs");
     expect(got.slice(1).map((o) => o.textContent)).toEqual(listed.map((p) => p.name));
   });
 

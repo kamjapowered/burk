@@ -1,8 +1,8 @@
-// the search bar's tag: in the url like kind and pack (&tag=), and its chip,
+// the search's tag: in the url like kind and pack (&tag=), and its mark,
 // against the fake document (testdata/fake_document.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { SearchQuery } from "./api";
-import { queryOfURL, renderTagChip, urlOfQuery } from "./bar";
+import { queryOfURL, renderTagMark, urlOfQuery } from "./bar";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
 beforeEach(() => {
@@ -50,33 +50,34 @@ describe("the tag in the url", () => {
   }
 });
 
-describe("the tag chip", () => {
-  function chips(root: FakeElement): FakeElement[] {
-    return elements(root).filter((e) => e.tagName === "button" && classes(e).includes("tag-chip"));
+describe("the tag mark", () => {
+  function marks(root: FakeElement): FakeElement[] {
+    return elements(root).filter((e) => e.tagName === "button" && classes(e).includes("tag-mark"));
   }
 
-  test("a set tag is one pressed chip carrying it", () => {
-    const got = chips(fake(renderTagChip("medieval", () => {})));
+  test("a set tag is one framed mark carrying it", () => {
+    const got = marks(fake(renderTagMark("medieval", () => {})));
     expect(got).toHaveLength(1);
     expect(got[0].getAttribute("data-tag")).toBe("medieval");
-    expect(got[0].getAttribute("aria-pressed")).toBe("true");
-    expect(classes(got[0]).includes("chip")).toBe(true);
+    expect(classes(got[0]).includes("mark")).toBe(true);
+    expect(classes(got[0]).includes("frame")).toBe(true);
     expect((got[0].textContent ?? "").includes("medieval")).toBe(true);
   });
 
-  test("no tag, no chip", () => {
-    expect(chips(fake(renderTagChip(undefined, () => {})))).toHaveLength(0);
+  test("no tag, no mark", () => {
+    expect(marks(fake(renderTagMark(undefined, () => {})))).toHaveLength(0);
+    expect(marks(fake(renderTagMark("", () => {})))).toHaveLength(0);
   });
 
-  test("a click on the chip clears the tag", () => {
+  test("a click on the mark removes the tag", () => {
     let cleared = 0;
-    const got = chips(fake(renderTagChip("medieval", () => cleared++)));
+    const got = marks(fake(renderTagMark("medieval", () => cleared++)));
     fire(got[0], "click");
     expect(cleared).toBe(1);
   });
 
   test("a tag is text, never html", () => {
-    const root = fake(renderTagChip(`<img src=x onerror="alert(1)">`, () => {}));
+    const root = fake(renderTagMark(`<img src=x onerror="alert(1)">`, () => {}));
     expect(elements(root).some((e) => e.tagName === "img")).toBe(false);
   });
 });

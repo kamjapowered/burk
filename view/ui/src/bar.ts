@@ -106,3 +106,50 @@ export function renderPackFilter(packs: Pack[], selected: string | undefined, pi
   );
   return select;
 }
+
+// numberText is a number as the screen writes it: thousands grouped with a
+// comma (118,037).
+export function numberText(n: number): string {
+  void n;
+  return "";
+}
+
+// foundText is the panel's heading over the grid: "n found".
+export function foundText(total: number): string {
+  void total;
+  return "";
+}
+
+// startText is the start screen's line: "search n assets in m packs".
+export function startText(assets: number, packs: number): string {
+  void assets;
+  void packs;
+  return "";
+}
+
+// nothingText is nothing found's line: nothing matches “q”.
+export function nothingText(q: string): string {
+  void q;
+  return "";
+}
+
+// renderTabs is the kind tabs: a .tabs[role=tablist] of button.tab.frame
+// [role=tab], data-kind all then each kind of KINDS, each a .tab-label and
+// a .tab-count (its kind's count, all their sum); the selected one (all
+// when no kind) aria-selected="true" and .tab-on. a click on a kind's tab
+// picks it; on the all tab, none (undefined).
+export function renderTabs(counts: Record<string, number>, selected: string | undefined, pick: (kind: string | undefined) => void): HTMLElement {
+  void counts;
+  void selected;
+  void pick;
+  return h("div", {});
+}
+
+// renderTagMark is the tag filter as a removable mark: when tag is set, a
+// button.mark.frame.tag-mark carrying data-tag, its text the word and ×; a
+// click removes the tag. with no tag, an empty element.
+export function renderTagMark(tag: string | undefined, clear: () => void): HTMLElement {
+  void tag;
+  void clear;
+  return h("span", {});
+}

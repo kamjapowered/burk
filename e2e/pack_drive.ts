@@ -29,7 +29,7 @@
 //	  .nested                     an a[href] to /p/<key> per pack nested in it
 //	  .tile[data-id]              its assets and its nested zips', the m10
 //	                              grid: a click selects, Enter opens
-//	header .tag-chip[data-tag]    the search bar's tag chip, when the search
+//	.tag-mark[data-tag]           the search's tag mark, when the search
 //	                              has a tag: a click clears it
 //
 // scenarios, on gen's root: "town pack.zip" (Licence.md, Docs/credits.txt,
@@ -115,18 +115,17 @@ export interface Tagged {
 // Chipped is the chip scenario's report.
 export interface Chipped {
   tagURL: string; // location.pathname + search after the pack tag's a.tag-search
-  chip: string[]; // header .tag-chip data-tags then
-  chipPressed: string[]; // their aria-pressed
+  chip: string[]; // .tag-mark data-tags then
   tiles: string[]; // the .tile[data-id] ids, sorted
   tagHits: string[]; // /api/search?tag=medieval's hit ids, sorted
   roofURL: string; // after "roof" and Enter in the bar
   roofTiles: string[];
   townRoof: string; // the town's roof.png id
   clearedURL: string; // after a click on the chip
-  clearedChips: number; // header .tag-chip elements then
+  clearedChips: number; // .tag-mark elements then
   clearedTiles: string[];
   roofHits: string[]; // /api/search?q=roof's hit ids, sorted
-  loadedChip: string[]; // header .tag-chip data-tags on /?q=roof&tag=medieval loaded
+  loadedChip: string[]; // .tag-mark data-tags on /?q=roof&tag=medieval loaded
   loadedTiles: string[];
 }
 
@@ -345,7 +344,7 @@ async function tags(page: Page): Promise<Tagged> {
 }
 
 async function chipTags(page: Page): Promise<string[]> {
-  return page.locator("header .tag-chip").evaluateAll((els) => els.map((e) => e.getAttribute("data-tag") ?? ""));
+  return page.locator(".tag-mark").evaluateAll((els) => els.map((e) => e.getAttribute("data-tag") ?? ""));
 }
 
 // tilesFor waits for the grid to show n tiles and returns their ids.
@@ -367,11 +366,10 @@ async function chip(page: Page): Promise<Chipped> {
   await openPack(page, townKey);
   await page.locator('section.pack .tags .tag[data-tag="medieval"] a.tag-search').click();
   await page.waitForFunction(() => location.pathname === "/");
-  await page.waitForSelector('header .tag-chip[data-tag="medieval"]');
+  await page.waitForSelector('.tag-mark[data-tag="medieval"]');
   const out: Chipped = {
     tagURL: await page.evaluate(() => location.pathname + location.search),
     chip: await chipTags(page),
-    chipPressed: await page.locator("header .tag-chip").evaluateAll((els) => els.map((e) => e.getAttribute("aria-pressed") ?? "")),
     tiles: await tilesFor(page, tagHits.length),
     tagHits, roofURL: "", roofTiles: [], townRoof, clearedURL: "", clearedChips: -1, clearedTiles: [], roofHits,
     loadedChip: [], loadedTiles: [],
@@ -383,14 +381,14 @@ async function chip(page: Page): Promise<Chipped> {
   await page.waitForFunction(() => new URLSearchParams(location.search).get("q") === "roof");
   out.roofURL = await page.evaluate(() => location.pathname + location.search);
   out.roofTiles = await tilesFor(page, 1);
-  await page.locator('header .tag-chip[data-tag="medieval"]').click();
+  await page.locator('.tag-mark[data-tag="medieval"]').click();
   await page.waitForFunction(() => !new URLSearchParams(location.search).has("tag"));
   out.clearedURL = await page.evaluate(() => location.pathname + location.search);
-  out.clearedChips = await page.locator("header .tag-chip").count();
+  out.clearedChips = await page.locator(".tag-mark").count();
   out.clearedTiles = await tilesFor(page, roofHits.length);
   await shot(page, "chip-cleared");
   await page.goto(`${url}/?q=roof&tag=medieval`);
-  await page.waitForSelector('header .tag-chip[data-tag="medieval"]');
+  await page.waitForSelector('.tag-mark[data-tag="medieval"]');
   out.loadedChip = await chipTags(page);
   out.loadedTiles = await tilesFor(page, 1);
   return out;

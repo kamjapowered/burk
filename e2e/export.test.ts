@@ -44,14 +44,14 @@ function manifest(): string[] {
   return doc.files.map((f) => `${f.file} ${f.pack} ${f.path}`);
 }
 
-test("x adds the selected tile or asset, the asset page's button too, each counted in the header", () => {
+test("x adds the selected tile or asset, the asset page's button too, each counted in the bar's bag", () => {
   const r = scenario<Trayed>("tray");
-  expect(r.counts).toEqual(["1 to export", "2 to export", "3 to export", "4 to export"]);
+  expect(r.counts).toEqual(["1", "2", "3", "4"]);
 }, 60_000);
 
 test("the selection survives a reload", () => {
   const r = scenario<Trayed>("tray");
-  expect(r.reloaded).toBe("4 to export");
+  expect(r.reloaded).toBe("4");
   expect(JSON.parse(r.stored)).toEqual([r.ids.door, r.ids.footstep, r.ids.rain, r.ids.cobble]);
 }, 60_000);
 
@@ -91,7 +91,7 @@ test("a dry run writes nothing: the games folder is as it was while the plan is 
 test("an item is removed from the tray and the selection", () => {
   const r = scenario<Trayed>("tray");
   expect(r.removed.items.map((i) => i.id)).toEqual([r.ids.door, r.ids.footstep, r.ids.cobble]);
-  expect(r.removed.count).toBe("3 to export");
+  expect(r.removed.count).toBe("3");
 }, 60_000);
 
 test("a target folder of a reserved name or one climbing out is refused, said on the page, and blocks the export", () => {

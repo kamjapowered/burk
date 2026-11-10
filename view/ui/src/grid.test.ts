@@ -20,10 +20,8 @@ import {
 const t: Tiles = { width: 100, height: 120, gap: 10 };
 
 describe("the tiles", () => {
-  test("a tile is 128 px wide and 160 tall with its name, as design/ui.md says", () => {
-    expect(TILES.width).toBe(128);
-    expect(TILES.height).toBe(160);
-    expect(TILES.gap >= 0).toBe(true);
+  test("a slot is 128 px wide and 152 tall with its 24 px name, 16 apart, as decisions/0013 says", () => {
+    expect(TILES).toEqual({ width: 128, height: 152, gap: 16 });
   });
 
   test("some rows are drawn beyond the view, and pages fetched ahead of it", () => {
