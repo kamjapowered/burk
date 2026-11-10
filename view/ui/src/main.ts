@@ -105,7 +105,7 @@ function boot(): void {
   // the grid asks for the pages after it as it scrolls.
   async function fillGrid(q: SearchQuery, mine: number): Promise<void> {
     if (!searchable(q)) {
-      grid.show({ total: 0, hits: [] }, () => Promise.reject(new Error("no search")));
+      grid.show({ total: 0, counts: {}, hits: [] }, () => Promise.reject(new Error("no search")));
       gridPage = "";
       count.replaceChildren();
       return;

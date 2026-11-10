@@ -110,7 +110,7 @@ func writeCollection(t *testing.T, dir string) []wantPack {
 		}
 		return model.Pack{Key: key, Name: pname, Kind: kind, Path: path, Size: size}
 	}
-	return []wantPack{
+	packs := []wantPack{
 		{pk("", name, model.PackLoose, sizeOf(loose...)), loose},
 		{pk("kenney.zip", "kenney", model.PackZip, kenneySize), kenney},
 		{pk("kenney.zip!/2D assets/Foo Bar.zip", "Foo Bar", model.PackZip, int64(len(fooZip))), foo},
@@ -118,6 +118,12 @@ func writeCollection(t *testing.T, dir string) []wantPack {
 		{pk("kevin-macleod", "kevin-macleod", model.PackFolder, sizeOf(folder...)), folder},
 		{pk("kevin-macleod/bonus/extra.zip", "extra", model.PackZip, extraSize), extra},
 	}
+	// a pack's assets are its own files, folder entries left out: a zip
+	// nested in it counts its own.
+	for i := range packs {
+		packs[i].pack.Assets = len(wantAssets(packs[i]))
+	}
+	return packs
 }
 
 // wantAssets is what the index must hold for w: one row per file, folder

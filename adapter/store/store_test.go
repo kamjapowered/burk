@@ -244,6 +244,7 @@ func TestReplacePack(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Packs: %v", err)
 		}
+		bigger.Assets = 1 // the count of the assets written, not the field's
 		if want := []model.Pack{bigger}; !reflect.DeepEqual(packs, want) {
 			t.Errorf("Packs = %+v, want %+v", packs, want)
 		}

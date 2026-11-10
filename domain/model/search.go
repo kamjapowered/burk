@@ -26,11 +26,13 @@ type Hit struct {
 }
 
 // Page is what a search returns: its hits, how many assets matched in all,
-// and where the page after it starts.
+// how many of each kind matched with the query's kind ignored, and where
+// the page after it starts.
 type Page struct {
-	Hits  []Hit
-	Total int
-	Next  string // the cursor of the page after this one, opaque; "" when this is the last
+	Hits   []Hit
+	Total  int
+	Counts map[Kind]int // by kind, every filter but the kind applied; a kind none matched is absent
+	Next   string       // the cursor of the page after this one, opaque; "" when this is the last
 }
 
 // ErrStaleCursor is a search's error when its After came from a page of the

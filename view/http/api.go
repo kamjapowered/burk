@@ -30,19 +30,23 @@ type PackTag struct {
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many
-// assets matched in all, and the cursor that asks for the next page as
-// after=; left out on the last page.
+// assets matched in all, how many of each kind matched with kind= ignored
+// (every kind, 0 included: the kind tabs), and the cursor that asks for the
+// next page as after=; left out on the last page.
 type SearchResult struct {
-	Total int     `json:"total"`
-	Hits  []Asset `json:"hits"`
-	Next  string  `json:"next,omitempty"`
+	Total  int            `json:"total"`
+	Counts map[string]int `json:"counts"`
+	Hits   []Asset        `json:"hits"`
+	Next   string         `json:"next,omitempty"`
 }
 
-// Pack is a pack, in /api/packs: its key, what --pack and pack= take, and
-// its name.
+// Pack is a pack, in /api/packs: its key, what --pack and pack= take, its
+// name, and how many assets it holds itself (a zip nested in it counts its
+// own): the bar's coins are their sum, its jars the packs.
 type Pack struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Assets int    `json:"assets"`
 }
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.

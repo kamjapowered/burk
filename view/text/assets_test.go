@@ -33,9 +33,11 @@ var sampleModel = model.Asset{
 	Kind: model.KindModel, Size: 5000, CRC32: 0xfeedbeef, HasCRC32: true,
 }
 
-// samplePage holds three hits of five: an image, a sound, a model.
+// samplePage holds three hits of five: an image, a sound, a model. its
+// counts leave out the kinds none matched.
 var samplePage = model.Page{
-	Total: 5,
+	Total:  5,
+	Counts: map[model.Kind]int{model.KindImage: 2, model.KindAudio: 1, model.KindModel: 2},
 	Hits: []model.Hit{
 		{Asset: sampleImage, PackName: "kenney-game-assets-all-in-1-3-7-0"},
 		{Asset: sampleSound, PackName: "kevin-macleod"},
@@ -87,7 +89,7 @@ func TestSearchAndInfo(t *testing.T) {
 	}{
 		{"search_prints_one_line_per_hit_id_kind_meta_pack_name_path_then_how_many_more",
 			func(b *bytes.Buffer) error { return Search(b, samplePage) }, "search.txt"},
-		{"search_json_is_one_document_with_the_total_and_the_hits",
+		{"search_json_is_one_document_with_the_total_the_counts_of_every_kind_and_the_hits",
 			func(b *bytes.Buffer) error { return SearchJSON(b, samplePage) }, "search.json"},
 		{"info_of_an_image_prints_one_fact_per_line_crc32_and_size_in_pixels_included",
 			func(b *bytes.Buffer) error { return Asset(b, model.AssetInfo{Asset: sampleImage}) }, "info_image.txt"},
@@ -155,6 +157,26 @@ func TestSearchEmpty(t *testing.T) {
 		}
 		if doc.Total == nil || *doc.Total != 0 || doc.Hits == nil {
 			t.Errorf("SearchJSON of no hits printed %q, want \"total\": 0 and \"hits\": []", got.String())
+		}
+	})
+	t.Run("no_hits_in_json_counts_every_kind_0_not_null", func(t *testing.T) {
+		var got bytes.Buffer
+		if err := SearchJSON(&got, model.Page{}); err != nil {
+			t.Fatalf("SearchJSON: %v", err)
+		}
+		var doc struct {
+			Counts map[string]*int `json:"counts"`
+		}
+		if err := json.Unmarshal(got.Bytes(), &doc); err != nil {
+			t.Fatalf("SearchJSON of no hits printed %q: %v", got.String(), err)
+		}
+		if len(doc.Counts) != len(model.Kinds()) {
+			t.Errorf("SearchJSON of no hits printed %q, want \"counts\" holding the %d kinds", got.String(), len(model.Kinds()))
+		}
+		for _, k := range model.Kinds() {
+			if n := doc.Counts[string(k)]; n == nil || *n != 0 {
+				t.Errorf("SearchJSON of no hits printed %q, want \"counts\" with %q: 0", got.String(), k)
+			}
 		}
 	})
 	t.Run("a_pack_with_no_assets_prints_assets_0", func(t *testing.T) {

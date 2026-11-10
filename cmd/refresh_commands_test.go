@@ -64,7 +64,7 @@ func TestEveryCommandRefreshes(t *testing.T) {
 			t.Fatalf("burk index: %v", err)
 		}
 		size := testkit.WriteZip(t, filepath.Join(root, "new.zip"), testkit.File{Path: "n.png", Data: []byte("n")})
-		want = append(want, fmt.Sprintf("assets/new.zip  new  zip  %d", size))
+		want = append(want, fmt.Sprintf("assets/new.zip  new  zip  %d  1", size))
 		slices.Sort(want)
 		out, err := run(t, "packs", "--root", root)
 		if err != nil {

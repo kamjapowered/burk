@@ -29,18 +29,23 @@ export interface PackTag {
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many
-// assets matched in all, and the cursor that asks for the next page as
-// after=; left out on the last page.
+// assets matched in all, how many of each kind matched with kind= ignored
+// (every kind, 0 included: the kind tabs), and the cursor that asks for the
+// next page as after=; left out on the last page.
 export interface SearchResult {
   total: number;
+  counts: Record<string, number>;
   hits: Asset[];
   next?: string;
 }
 
-// Pack is a pack, in /api/packs: its key, what pack= takes, and its name.
+// Pack is a pack, in /api/packs: its key, what pack= takes, its name, and
+// how many assets it holds itself (a zip nested in it counts its own): the
+// bar's coins are their sum, its jars the packs.
 export interface Pack {
   key: string;
   name: string;
+  assets: number;
 }
 
 // TagEdit is PUT /api/tags's request: burk tag <id> <word>... on the asset

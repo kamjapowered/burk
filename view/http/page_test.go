@@ -164,7 +164,7 @@ func TestSearchPagesRoute(t *testing.T) {
 }
 
 // TestPacksRoute: GET /api/packs lists every pack, nested zips included,
-// by key, for the pack filter.
+// by key, for the pack filter, each with its own asset count: the bar.
 func TestPacksRoute(t *testing.T) {
 	s := newServed(t, nil)
 	w := get(t, s.h, "/api/packs")
@@ -175,7 +175,7 @@ func TestPacksRoute(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &packs); err != nil {
 		t.Fatalf("not a list of Pack: %v: %s", err, w.Body)
 	}
-	want := []httpview.Pack{{Key: kenneyKey, Name: "kenney"}, {Key: extraKey, Name: "extra"}, {Key: soundsKey, Name: "sounds"}}
+	want := []httpview.Pack{{Key: kenneyKey, Name: "kenney", Assets: 7}, {Key: extraKey, Name: "extra", Assets: 1}, {Key: soundsKey, Name: "sounds", Assets: 1}}
 	if !slices.Equal(packs, want) {
 		t.Errorf("GET /api/packs: %+v, want %+v, sorted by key", packs, want)
 	}

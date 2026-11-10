@@ -35,12 +35,12 @@ function staleSearch(): { asked: string[]; next: (after: string) => Promise<Sear
   const asked: string[] = [];
   const answers: Record<string, () => Promise<SearchResult>> = {
     c1: () => Promise.reject(new StaleCursor("after c1: stale cursor")),
-    "": () => Promise.resolve({ total: 305, hits: hits(0, 100, "b"), next: "d1" }),
-    d1: () => Promise.resolve({ total: 305, hits: hits(100, 200, "b"), next: "d2" }),
+    "": () => Promise.resolve({ total: 305, counts: {}, hits: hits(0, 100, "b"), next: "d1" }),
+    d1: () => Promise.resolve({ total: 305, counts: {}, hits: hits(100, 200, "b"), next: "d2" }),
   };
   return {
     asked,
-    first: { total: 300, hits: hits(0, 100, "a"), next: "c1" },
+    first: { total: 300, counts: {}, hits: hits(0, 100, "a"), next: "c1" },
     next: (after) => {
       asked.push(after);
       const answer = answers[after];
@@ -77,7 +77,7 @@ describe("a stale cursor", () => {
   test("another error is no restart: the update fails with it", async () => {
     const g = createGrid({ open: () => {}, tiles: { width: 100, height: 120, gap: 10 }, overscan: 1, ahead: 2 });
     const asked: string[] = [];
-    g.show({ total: 300, hits: hits(0, 100, "a"), next: "c1" }, (after) => {
+    g.show({ total: 300, counts: {}, hits: hits(0, 100, "a"), next: "c1" }, (after) => {
       asked.push(after);
       return Promise.reject(new Error("the index is gone"));
     });

@@ -1,5 +1,13 @@
 {
   "total": 5,
+  "counts": {
+    "archive": 0,
+    "audio": 1,
+    "font": 0,
+    "image": 2,
+    "model": 2,
+    "other": 0
+  },
   "hits": [
     {
       "id": "k7q2m4xw9d",

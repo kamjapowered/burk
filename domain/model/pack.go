@@ -47,6 +47,10 @@ type Pack struct {
 	Kind PackKind
 	Path string // slash-separated, inside the root; "" for the loose pack
 	Size int64  // bytes: the zip, or the files a folder or the loose pack holds
+	// Assets is how many assets the pack holds itself, as the index read
+	// them: a zip nested in it counts its own. a refresh writes the count
+	// from the assets it is given, never from this field.
+	Assets int
 }
 
 // PackInfo is what burk knows of a pack: the pack, its assets, how many of

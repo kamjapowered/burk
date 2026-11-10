@@ -115,9 +115,9 @@ describe("the kind chips", () => {
 
 describe("the pack filter", () => {
   const listed: Pack[] = [
-    { key: "assets/kenney.zip", name: "kenney" },
-    { key: "assets/kenney.zip!/Nested/extra.zip", name: "extra" },
-    { key: "assets/sounds", name: "sounds" },
+    { key: "assets/kenney.zip", name: "kenney", assets: 7 },
+    { key: "assets/kenney.zip!/Nested/extra.zip", name: "extra", assets: 1 },
+    { key: "assets/sounds", name: "sounds", assets: 1 },
   ];
 
   function select(root: FakeElement): FakeElement {
@@ -162,7 +162,7 @@ describe("the pack filter", () => {
   });
 
   test("a pack name is text, never html", () => {
-    const evil: Pack[] = [{ key: "assets/x.zip", name: `<img src=x onerror="alert(1)">` }];
+    const evil: Pack[] = [{ key: "assets/x.zip", name: `<img src=x onerror="alert(1)">`, assets: 0 }];
     const root = fake(renderPackFilter(evil, undefined, () => {}));
     expect(options(root)[1].textContent).toBe(evil[0].name);
     expect(elements(root).some((e) => e.tagName === "img")).toBe(false);

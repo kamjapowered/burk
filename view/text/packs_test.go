@@ -13,11 +13,11 @@ import (
 // samplePacks has one pack of each kind, a key with spaces, and a zip nested
 // in a zip.
 var samplePacks = []model.Pack{
-	{Key: "assets", Name: "assets", Kind: model.PackLoose, Path: "", Size: 31},
-	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip", Name: "kenney-game-assets-all-in-1-3-7-0", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip", Size: 541203456},
-	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Name: "Foo", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Size: 2048},
-	{Key: "assets/kevin-macleod", Name: "kevin-macleod", Kind: model.PackFolder, Path: "kevin-macleod", Size: 8812},
-	{Key: "assets/kevin-macleod/2D assets/Foo Bar.zip", Name: "Foo Bar", Kind: model.PackZip, Path: "kevin-macleod/2D assets/Foo Bar.zip", Size: 1024},
+	{Key: "assets", Name: "assets", Kind: model.PackLoose, Path: "", Size: 31, Assets: 3},
+	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip", Name: "kenney-game-assets-all-in-1-3-7-0", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip", Size: 541203456, Assets: 93371},
+	{Key: "assets/kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Name: "Foo", Kind: model.PackZip, Path: "kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Foo.zip", Size: 2048, Assets: 12},
+	{Key: "assets/kevin-macleod", Name: "kevin-macleod", Kind: model.PackFolder, Path: "kevin-macleod", Size: 8812, Assets: 2},
+	{Key: "assets/kevin-macleod/2D assets/Foo Bar.zip", Name: "Foo Bar", Kind: model.PackZip, Path: "kevin-macleod/2D assets/Foo Bar.zip", Size: 1024, Assets: 0},
 }
 
 // TestPacks compares burk packs' output with the golden files in testdata/.
@@ -28,9 +28,9 @@ func TestPacks(t *testing.T) {
 		render func(*bytes.Buffer, []model.Pack) error
 		golden string
 	}{
-		{"plain_text_is_key_name_kind_size_two_spaces_apart",
+		{"plain_text_is_key_name_kind_size_assets_two_spaces_apart",
 			func(b *bytes.Buffer, p []model.Pack) error { return Packs(b, p) }, "packs.txt"},
-		{"json_is_one_document_with_key_name_kind_size",
+		{"json_is_one_document_with_key_name_kind_size_assets",
 			func(b *bytes.Buffer, p []model.Pack) error { return PacksJSON(b, p) }, "packs.json"},
 	}
 	for _, c := range cases {

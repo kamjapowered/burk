@@ -73,14 +73,14 @@ function newGrid(open: (a: Asset) => void = () => {}): Grid {
 describe("only the visible rows are in the dom", () => {
   test("at the top: the rows in view and one more", () => {
     const g = newGrid();
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     void g.update(view(0));
     expect(drawn(g)).toEqual(range(0, 12));
   });
 
   test("scrolled: the rows in view and one on each side, none above or below", async () => {
     const g = newGrid();
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     await g.update(view(0));
     await g.update(view(1300));
     expect(drawn(g)).toEqual(range(36, 52));
@@ -88,7 +88,7 @@ describe("only the visible rows are in the dom", () => {
 
   test("however far it scrolls, never more tiles than the drawn rows hold", async () => {
     const g = newGrid();
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     for (let top = 0; top <= 3300; top += 97) {
       await g.update(view(top));
       const d = drawn(g);
@@ -100,7 +100,7 @@ describe("only the visible rows are in the dom", () => {
 
   test("each tile carries its hit's id", async () => {
     const g = newGrid();
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     await g.update(view(1300));
     expect(drawn(g).length > 0).toBe(true);
     for (const i of drawn(g)) expect(tile(g, i).getAttribute("data-id")).toBe(`a${i}`);
@@ -108,7 +108,7 @@ describe("only the visible rows are in the dom", () => {
 
   test("fewer hits than the view holds: one tile each", async () => {
     const g = newGrid();
-    g.show({ total: 3, hits: hits(0, 3) }, none);
+    g.show({ total: 3, counts: {}, hits: hits(0, 3) }, none);
     await g.update(view(0));
     expect(drawn(g)).toEqual([0, 1, 2]);
   });
@@ -116,7 +116,7 @@ describe("only the visible rows are in the dom", () => {
 
 describe("pages are fetched near the loaded end", () => {
   // 300 matched; 100 loaded are 25 rows of 4.
-  const first: SearchResult = { total: 300, hits: hits(0, 100), next: "c1" };
+  const first: SearchResult = { total: 300, counts: {}, hits: hits(0, 100), next: "c1" };
 
   test("not while the view is far from the loaded end", async () => {
     const g = newGrid();
@@ -130,7 +130,7 @@ describe("pages are fetched near the loaded end", () => {
 
   test("near it: the page after the first page's next, once", async () => {
     const g = newGrid();
-    const p = pages({ c1: { total: 300, hits: hits(100, 200), next: "c2" } });
+    const p = pages({ c1: { total: 300, counts: {}, hits: hits(100, 200), next: "c2" } });
     g.show(first, p.next);
     await g.update(view(21 * 130));
     expect(p.asked).toEqual(["c1"]);
@@ -138,7 +138,7 @@ describe("pages are fetched near the loaded end", () => {
 
   test("the fetched page's tiles are drawn as the view reaches them", async () => {
     const g = newGrid();
-    const p = pages({ c1: { total: 300, hits: hits(100, 200), next: "c2" } });
+    const p = pages({ c1: { total: 300, counts: {}, hits: hits(100, 200), next: "c2" } });
     g.show(first, p.next);
     await g.update(view(21 * 130));
     await g.update(view(26 * 130));
@@ -149,8 +149,8 @@ describe("pages are fetched near the loaded end", () => {
   test("each page asks with the next of the page before", async () => {
     const g = newGrid();
     const p = pages({
-      c1: { total: 300, hits: hits(100, 200), next: "c2" },
-      c2: { total: 300, hits: hits(200, 300) },
+      c1: { total: 300, counts: {}, hits: hits(100, 200), next: "c2" },
+      c2: { total: 300, counts: {}, hits: hits(200, 300) },
     });
     g.show(first, p.next);
     await g.update(view(21 * 130));
@@ -162,7 +162,7 @@ describe("pages are fetched near the loaded end", () => {
 
   test("two updates at once fetch one page", async () => {
     const g = newGrid();
-    const p = pages({ c1: { total: 300, hits: hits(100, 200), next: "c2" } });
+    const p = pages({ c1: { total: 300, counts: {}, hits: hits(100, 200), next: "c2" } });
     g.show(first, p.next);
     await Promise.all([g.update(view(21 * 130)), g.update(view(22 * 130))]);
     expect(p.asked).toEqual(["c1"]);
@@ -171,7 +171,7 @@ describe("pages are fetched near the loaded end", () => {
   test("the last page fetches nothing, scrolled to the end", async () => {
     const g = newGrid();
     const p = pages({});
-    g.show({ total: 100, hits: hits(0, 100) }, p.next);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, p.next);
     await g.update(view(24 * 130));
     expect(p.asked).toEqual([]);
     expect(drawn(g).at(-1)).toBe(99);
@@ -181,10 +181,10 @@ describe("pages are fetched near the loaded end", () => {
 describe("show starts over", () => {
   test("the old search's tiles and selection are gone", async () => {
     const g = newGrid();
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     await g.update(view(0));
     g.select(3);
-    g.show({ total: 5, hits: hits(0, 5, "b") }, none);
+    g.show({ total: 5, counts: {}, hits: hits(0, 5, "b") }, none);
     await g.update(view(0));
     expect(g.selected).toBe(-1);
     expect(tileEls(g).map((e) => e.getAttribute("data-id"))).toEqual(["b0", "b1", "b2", "b3", "b4"]);
@@ -196,10 +196,10 @@ describe("show starts over", () => {
     const late = new Promise<SearchResult>((resolve) => {
       land = resolve;
     });
-    g.show({ total: 300, hits: hits(0, 100), next: "c1" }, () => late);
+    g.show({ total: 300, counts: {}, hits: hits(0, 100), next: "c1" }, () => late);
     const fetching = g.update(view(21 * 130));
-    g.show({ total: 5, hits: hits(0, 5, "b") }, none);
-    land({ total: 300, hits: hits(100, 200), next: "c2" });
+    g.show({ total: 5, counts: {}, hits: hits(0, 5, "b") }, none);
+    land({ total: 300, counts: {}, hits: hits(100, 200), next: "c2" });
     await fetching;
     await g.update(view(0));
     expect(tileEls(g).map((e) => e.getAttribute("data-id"))).toEqual(["b0", "b1", "b2", "b3", "b4"]);
@@ -209,7 +209,7 @@ describe("show starts over", () => {
 describe("selection and the keys", () => {
   function shown(open: (a: Asset) => void = () => {}): Grid {
     const g = newGrid(open);
-    g.show({ total: 100, hits: hits(0, 100) }, none);
+    g.show({ total: 100, counts: {}, hits: hits(0, 100) }, none);
     void g.update(view(0));
     return g;
   }

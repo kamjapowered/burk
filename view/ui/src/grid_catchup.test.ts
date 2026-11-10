@@ -49,7 +49,7 @@ function cells(s = "a", held = false) {
     asked.push({ after, limit });
     const from = Number(after.slice(1));
     const to = Math.min(TOTAL, from + limit);
-    const page: SearchResult = { total: TOTAL, hits: hits(from, to, s), next: to < TOTAL ? `c${to}` : undefined };
+    const page: SearchResult = { total: TOTAL, counts: {}, hits: hits(from, to, s), next: to < TOTAL ? `c${to}` : undefined };
     if (!held) return Promise.resolve(page);
     return new Promise((ok) => waiting.push(() => ok(page)));
   };
@@ -57,7 +57,7 @@ function cells(s = "a", held = false) {
   return { asked, next, release };
 }
 
-const first = (s = "a"): SearchResult => ({ total: TOTAL, hits: hits(0, 100, s), next: "c100" });
+const first = (s = "a"): SearchResult => ({ total: TOTAL, counts: {}, hits: hits(0, 100, s), next: "c100" });
 
 // tick lets the promises queued so far run.
 const tick = () => new Promise((ok) => setTimeout(ok, 0));
@@ -113,7 +113,7 @@ describe("a far jump", () => {
     await tick();
     expect(a.asked).toHaveLength(1);
     const b = cells("b");
-    g.show({ total: 3, hits: hits(0, 3, "b") }, b.next);
+    g.show({ total: 3, counts: {}, hits: hits(0, 3, "b") }, b.next);
     expect(byClass(g, "grid-loading")).toEqual([]);
     a.release();
     await done;

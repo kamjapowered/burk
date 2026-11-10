@@ -40,8 +40,9 @@ func writeConfig(t *testing.T, home, json string) {
 	}
 }
 
-// writeRoot builds a root at dir: a loose file, a zip, and a folder holding a
-// file and a zip of its own. it returns the expected `burk packs` lines.
+// writeRoot builds a root at dir: a loose file, a zip, and a folder holding
+// two files and a zip of its own. it returns the expected `burk packs`
+// lines: key, name, kind, size, assets.
 func writeRoot(t *testing.T, dir string) []string {
 	t.Helper()
 	name := filepath.Base(dir)
@@ -54,10 +55,10 @@ func writeRoot(t *testing.T, dir string) []string {
 	inner := testkit.WriteZip(t, filepath.Join(dir, "kevin-macleod", "bonus", "extra.zip"),
 		testkit.File{Path: "extra.ogg", Data: []byte("more ogg")})
 	return []string{
-		fmt.Sprintf("%s  %s  loose  %d", name, name, loose),
-		fmt.Sprintf("%s/kevin-macleod  kevin-macleod  folder  %d", name, folder),
-		fmt.Sprintf("%s/kevin-macleod/bonus/extra.zip  extra  zip  %d", name, inner),
-		fmt.Sprintf("%s/psx-nature.zip  psx-nature  zip  %d", name, top),
+		fmt.Sprintf("%s  %s  loose  %d  1", name, name, loose),
+		fmt.Sprintf("%s/kevin-macleod  kevin-macleod  folder  %d  2", name, folder),
+		fmt.Sprintf("%s/kevin-macleod/bonus/extra.zip  extra  zip  %d  1", name, inner),
+		fmt.Sprintf("%s/psx-nature.zip  psx-nature  zip  %d  1", name, top),
 	}
 }
 
@@ -163,7 +164,7 @@ func TestConfig(t *testing.T) {
 }
 
 func TestPacksCommand(t *testing.T) {
-	t.Run("packs_prints_key_name_kind_size", func(t *testing.T) {
+	t.Run("packs_prints_key_name_kind_size_assets", func(t *testing.T) {
 		home := isolate(t)
 		want := writeRoot(t, filepath.Join(home, "assets"))
 		out, err := run(t, "packs", "--root", filepath.Join(home, "assets"))
@@ -183,10 +184,11 @@ func TestPacksCommand(t *testing.T) {
 		}
 		var doc struct {
 			Packs []struct {
-				Key  string `json:"key"`
-				Name string `json:"name"`
-				Kind string `json:"kind"`
-				Size int64  `json:"size"`
+				Key    string `json:"key"`
+				Name   string `json:"name"`
+				Kind   string `json:"kind"`
+				Size   int64  `json:"size"`
+				Assets int    `json:"assets"`
 			} `json:"packs"`
 		}
 		if err := json.Unmarshal([]byte(out), &doc); err != nil {
@@ -194,7 +196,7 @@ func TestPacksCommand(t *testing.T) {
 		}
 		var got []string
 		for _, p := range doc.Packs {
-			got = append(got, fmt.Sprintf("%s  %s  %s  %d", p.Key, p.Name, p.Kind, p.Size))
+			got = append(got, fmt.Sprintf("%s  %s  %s  %d  %d", p.Key, p.Name, p.Kind, p.Size, p.Assets))
 		}
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("burk packs --json held\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -225,9 +227,9 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// packLine is a pack as burk packs prints it: key, name, kind, size.
-func packLine(key, name, kind string, size int64) string {
-	return fmt.Sprintf("%s  %s  %s  %d", key, name, kind, size)
+// packLine is a pack as burk packs prints it: key, name, kind, size, assets.
+func packLine(key, name, kind string, size int64, assets int) string {
+	return fmt.Sprintf("%s  %s  %s  %d  %d", key, name, kind, size, assets)
 }
 
 // packsJSON runs burk packs --json with args and returns its packs as lines.
@@ -239,10 +241,11 @@ func packsJSON(t *testing.T, args ...string) []string {
 	}
 	var doc struct {
 		Packs []struct {
-			Key  string `json:"key"`
-			Name string `json:"name"`
-			Kind string `json:"kind"`
-			Size int64  `json:"size"`
+			Key    string `json:"key"`
+			Name   string `json:"name"`
+			Kind   string `json:"kind"`
+			Size   int64  `json:"size"`
+			Assets int    `json:"assets"`
 		} `json:"packs"`
 	}
 	if err := json.Unmarshal([]byte(out), &doc); err != nil {
@@ -250,7 +253,7 @@ func packsJSON(t *testing.T, args ...string) []string {
 	}
 	var got []string
 	for _, p := range doc.Packs {
-		got = append(got, packLine(p.Key, p.Name, p.Kind, p.Size))
+		got = append(got, packLine(p.Key, p.Name, p.Kind, p.Size, p.Assets))
 	}
 	return got
 }
@@ -271,7 +274,7 @@ func TestNestedPacks(t *testing.T) {
 		home = isolate(t)
 		root = filepath.Join(home, "assets")
 		for _, w := range writeCollection(t, root) {
-			want = append(want, packLine(w.pack.Key, w.pack.Name, string(w.pack.Kind), w.pack.Size))
+			want = append(want, packLine(w.pack.Key, w.pack.Name, string(w.pack.Kind), w.pack.Size, w.pack.Assets))
 		}
 		return home, root, want
 	}
@@ -306,7 +309,7 @@ func TestNestedPacks(t *testing.T) {
 		testkit.WriteZip(t, filepath.Join(root, "a.zip"),
 			testkit.File{Path: "a.png", Data: []byte("a png")},
 			testkit.File{Path: "inner/b.zip", Data: b})
-		want := packLine("assets/a.zip!/inner/b.zip", "b", "zip", int64(len(b)))
+		want := packLine("assets/a.zip!/inner/b.zip", "b", "zip", int64(len(b)), 1)
 		out, err := run(t, "packs", "--root", root)
 		if err != nil {
 			t.Fatalf("burk packs: %v", err)
