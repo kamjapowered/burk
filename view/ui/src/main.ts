@@ -1,14 +1,15 @@
 // main.ts: boots the app and routes it: / the search (search.ts, side.ts),
 // /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; its grid the
 // search of the pack alone, ?kind= its tab), /export the export screen (tray_page.ts),
-// the bar (header.ts) on all. back from an asset, the grid is the one left,
-// scrolled where it was. everything lives inside boot: bun bundles
+// the bar (header.ts) on all. each tab keeps its spot (grid_spot.ts); back
+// from an asset, the grid is the one left. everything lives inside boot: bun bundles
 // top-level names as globals, where one such as status is window.status.
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
 import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
 import { renderAssetPage, type AssetPage } from "./detail";
 import { focusedKey, h } from "./dom";
 import { createGrid, PAGE, viewOfGrid } from "./grid";
+import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
 import { createSearchPanel } from "./search";
@@ -36,6 +37,7 @@ function boot(): void {
     chosen: (a) => side.choose(a),
     inBag: (id) => bag.has(id),
   });
+  const spots = createSpots(grid);
   const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
   const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
   let listed: Pack[] = [];
@@ -43,12 +45,10 @@ function boot(): void {
   // shown counts the screens shown: an answer for an older one is dropped.
   let shown = 0;
   // gridPage is the page (pathname and search) the grid holds the hits of,
-  // "" when it holds none, gridCounts and gridTotal its counts; gridScroll
-  // is where it was scrolled when an asset was opened from it.
+  // "" when it holds none, gridCounts and gridTotal its counts.
   let gridPage = "";
   let gridCounts: Record<string, number> = {};
   let gridTotal = 0;
-  let gridScroll = 0;
 
   // go shows the search q and puts it in the url, a new history entry.
   function go(q: SearchQuery): void {
@@ -67,7 +67,6 @@ function boot(): void {
   }
 
   function openAsset(a: Asset): void {
-    gridScroll = grid.element.scrollTop;
     history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
@@ -111,25 +110,25 @@ function boot(): void {
 
   // fillGrid shows the first page of q (asked for unless given) in the
   // grid, for the screen mine, the search screen's results around it when
-  // shownResults; the grid asks for the pages after it as it scrolls.
+  // shownResults, at its tab's spot; the grid asks for the pages after it
+  // as it scrolls.
   async function fillGrid(q: SearchQuery, mine: number, shownResults: boolean, given: SearchResult | null = null): Promise<void> {
     const first = given ?? (await search({ ...q, limit: PAGE }));
     if (mine !== shown) return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
+    const from = gridPage;
     gridPage = here();
     gridCounts = first.counts;
     gridTotal = first.total;
-    grid.element.scrollTop = 0;
     if (shownResults) results.showResults(q, first.counts, first.total);
-    await grid.update(viewOfGrid(grid.element));
+    await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
 
   // keptGrid says whether the grid holds this page's hits and may be shown
   // as it was left: fresh is false (back from an asset).
   function keptGrid(fresh: boolean): boolean {
     if (fresh || gridPage === "" || gridPage !== here()) return false;
-    grid.element.scrollTop = gridScroll;
-    redraw();
+    spots.back(gridPage).catch(say);
     return true;
   }
 
@@ -219,6 +218,7 @@ function boot(): void {
   // route shows the screen of the url; fresh runs its search again even
   // when the grid holds it.
   function route(fresh: boolean): void {
+    spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);

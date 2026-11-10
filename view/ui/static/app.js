@@ -627,6 +627,25 @@ function scrollToShow(index, columns, scrollTop, viewHeight, t) {
   return scrollTop;
 }
 
+// view/ui/src/grid_mouse.ts
+function modified(e) {
+  return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
+}
+function listenTile(el, index, select, open) {
+  el.addEventListener("click", (e) => {
+    if (modified(e))
+      return;
+    e.preventDefault();
+    select(index);
+  });
+  el.addEventListener("dblclick", (e) => {
+    if (modified(e))
+      return;
+    select(index);
+    open(index);
+  });
+}
+
 // view/ui/src/grid.ts
 function viewOfGrid(el) {
   const rows = el.firstElementChild;
@@ -649,6 +668,8 @@ function createGrid(opts) {
   let fetching = null;
   let view = { scrollTop: 0, width: 0, height: 0 };
   let selected = -1;
+  let picks = 0;
+  let seeking = false;
   let drawnColumns = 0;
   const drawn = new Map;
   function columns() {
@@ -673,7 +694,7 @@ function createGrid(opts) {
     const range = visibleRows(view.scrollTop, view.height, rowCount(Math.max(total, hits.length), cols), tiles, overscan);
     const first = Math.min(range.first * cols, hits.length);
     const end = Math.min(range.end * cols, hits.length);
-    showLoading(cursor !== undefined && range.end * cols > hits.length && hits.length < total);
+    showLoading(seeking || cursor !== undefined && range.end * cols > hits.length && hits.length < total);
     for (const [i, el] of drawn) {
       if (i < first || i >= end) {
         el.remove();
@@ -687,14 +708,7 @@ function createGrid(opts) {
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
-      const index = i;
-      el.addEventListener("click", (e) => clickTile(e, index));
-      el.addEventListener("dblclick", (e) => {
-        if (modified(e))
-          return;
-        select(index);
-        opts.open(hits[index]);
-      });
+      listenTile(el, i, select, (index) => opts.open(hits[index]));
       if (i === selected)
         mark(el, true, hits[i].id);
       rows.appendChild(el);
@@ -712,15 +726,6 @@ function createGrid(opts) {
     if (loading.parentNode === null)
       rows.appendChild(loading);
   }
-  function modified(e) {
-    return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
-  }
-  function clickTile(e, index) {
-    if (modified(e))
-      return;
-    e.preventDefault();
-    select(index);
-  }
   function reveal() {
     const top = scrollToShow(selected, columns(), view.scrollTop, view.height, tiles);
     if (top === view.scrollTop)
@@ -730,6 +735,7 @@ function createGrid(opts) {
     draw();
   }
   function select(index) {
+    picks++;
     const was = drawn.get(selected);
     if (was !== undefined)
       mark(was, false, hits[selected].id);
@@ -790,6 +796,9 @@ function createGrid(opts) {
     get selected() {
       return selected;
     },
+    get picks() {
+      return picks;
+    },
     get selectedAsset() {
       return selected >= 0 && selected < hits.length ? hits[selected] : null;
     },
@@ -801,7 +810,9 @@ function createGrid(opts) {
       hits = first.hits.slice();
       total = first.total;
       cursor = first.next;
+      seeking = false;
       fetchPage = next;
+      rows.style.height = `${totalHeight(Math.max(total, hits.length), columns(), tiles)}px`;
       if (selected >= 0)
         opts.chosen?.(null);
       selected = -1;
@@ -814,6 +825,29 @@ function createGrid(opts) {
       if (index >= 0)
         reveal();
       return index >= 0;
+    },
+    async seek(id, going = () => true) {
+      const mine = search;
+      const before = picks;
+      try {
+        for (;; ) {
+          const index = hits.findIndex((a) => a.id === id);
+          if (index >= 0)
+            return index;
+          if (cursor === undefined && fetching === null)
+            return -1;
+          seeking = true;
+          showLoading(true);
+          await (fetching ?? (fetching = fetchNext(cursor ?? "", maxPage)));
+          if (mine !== search || picks !== before || !going())
+            return -1;
+        }
+      } finally {
+        if (mine === search) {
+          seeking = false;
+          draw();
+        }
+      }
     },
     markBag() {
       for (const [i, el] of drawn)
@@ -831,6 +865,93 @@ function createGrid(opts) {
       select(moveSelection(selected, key, columns(), hits.length));
       reveal();
       return true;
+    }
+  };
+}
+
+// view/ui/src/grid_spot.ts
+function queryOf(page) {
+  const at = page.indexOf("?");
+  const path = at < 0 ? page : page.slice(0, at);
+  if (path !== "/" && !/^\/p\/[^/]+$/.test(path))
+    return null;
+  const params = new URLSearchParams(at < 0 ? "" : page.slice(at));
+  return JSON.stringify([path, ...["q", "pack", "tag"].map((k) => params.get(k) ?? "")]);
+}
+function sameQuery(a, b) {
+  const qa = queryOf(a);
+  return qa !== null && qa === queryOf(b);
+}
+function tabHolds(kind, a) {
+  return kind === undefined || kind === "" || a.kind === kind;
+}
+function createSpots(grid) {
+  const spots = new Map;
+  let carried = null;
+  let placing = 0;
+  let settled = true;
+  let picked = 0;
+  function scroll(top) {
+    grid.element.scrollTop = top;
+  }
+  return {
+    leave(page, to) {
+      if (!settled && queryOf(to) === null) {
+        placing++;
+        settled = true;
+      }
+      if (!settled && grid.picks === picked)
+        return;
+      carried = grid.selectedAsset;
+      if (page === "" || !grid.element.isConnected)
+        return;
+      spots.set(page, { scroll: grid.element.scrollTop, id: carried?.id ?? "" });
+    },
+    async place(from, to, kind, current) {
+      if (!sameQuery(from, to)) {
+        spots.clear();
+        carried = null;
+      }
+      const kept = spots.get(to) ?? { scroll: 0, id: "" };
+      const carry = carried !== null && tabHolds(kind, carried) ? carried.id : "";
+      const mine = ++placing;
+      settled = false;
+      picked = grid.picks;
+      try {
+        scroll(kept.scroll);
+        grid.update(viewOfGrid(grid.element)).catch(() => {
+          return;
+        });
+        const going = () => mine === placing && current() && grid.picks === picked;
+        for (const id of [carry, kept.id]) {
+          if (id === "")
+            continue;
+          const index = await grid.seek(id, going);
+          if (!going())
+            break;
+          if (index < 0)
+            continue;
+          await grid.update(viewOfGrid(grid.element));
+          if (!going())
+            break;
+          if (id === carry)
+            grid.selectID(id);
+          else
+            grid.select(index);
+          break;
+        }
+      } finally {
+        if (mine === placing)
+          settled = true;
+      }
+      if (mine === placing && current())
+        await grid.update(viewOfGrid(grid.element));
+    },
+    back(page) {
+      scroll(spots.get(page)?.scroll ?? 0);
+      const drawn = grid.update(viewOfGrid(grid.element));
+      grid.element.querySelector(".tile.selected")?.focus({ preventScroll: true });
+      return drawn;
     }
   };
 }
@@ -1556,6 +1677,7 @@ function boot() {
     chosen: (a) => side.choose(a),
     inBag: (id) => bag.has(id)
   });
+  const spots = createSpots(grid);
   const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
   const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
   let listed = [];
@@ -1564,7 +1686,6 @@ function boot() {
   let gridPage = "";
   let gridCounts = {};
   let gridTotal = 0;
-  let gridScroll = 0;
   function go(q) {
     follow(urlOfQuery(q));
   }
@@ -1576,7 +1697,6 @@ function boot() {
     return location.pathname + location.search;
   }
   function openAsset(a) {
-    gridScroll = grid.element.scrollTop;
     history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
@@ -1613,19 +1733,18 @@ function boot() {
     if (mine !== shown)
       return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
+    const from = gridPage;
     gridPage = here();
     gridCounts = first.counts;
     gridTotal = first.total;
-    grid.element.scrollTop = 0;
     if (shownResults)
       results.showResults(q, first.counts, first.total);
-    await grid.update(viewOfGrid(grid.element));
+    await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
   function keptGrid(fresh) {
     if (fresh || gridPage === "" || gridPage !== here())
       return false;
-    grid.element.scrollTop = gridScroll;
-    redraw();
+    spots.back(gridPage).catch(say);
     return true;
   }
   function showSearch(fresh) {
@@ -1709,6 +1828,7 @@ function boot() {
     screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: bagged, follow }));
   }
   function route(fresh) {
+    spots.leave(gridPage, here());
     assetPage?.leave();
     assetPage = null;
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);

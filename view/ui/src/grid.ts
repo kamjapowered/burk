@@ -8,6 +8,7 @@ import {
   AHEAD, ARROWS, columnsFor, loadingText, MAX_PAGE, moveSelection, needsPage, OVERSCAN, PAGE, pageSize, rowCount, scrollToShow, tileAt, TILES, totalHeight, visibleRows,
   type RowRange, type Tiles, type Viewport,
 } from "./grid_layout";
+import { listenTile } from "./grid_mouse";
 import { markTile, renderTile } from "./tile";
 
 export { durationText, renderTile } from "./tile";
@@ -31,39 +32,39 @@ export interface GridOptions {
 
 // Grid is the grid of one search's results at a time.
 export interface Grid {
-  // element is the scroller, class "grid": a child as tall as every row of
-  // the search, loaded or not, holding the tiles of the drawn rows and
-  // nothing else. a scroll past the loaded rows fetches the pages up to it.
+  // element is the scroller, class "grid": a child as tall as every row of the search, holding
+  // the drawn rows' tiles and nothing else. a scroll past the loaded rows fetches the pages up to it.
   readonly element: HTMLElement;
-  // selected is the index of the selected tile; -1 when none is.
+  // selected is the selected tile's index, selectedAsset its asset; -1 and null for none.
   readonly selected: number;
-  // selectedAsset is the selected tile's asset; null when none is.
   readonly selectedAsset: Asset | null;
   // show starts over with a search's first page: the old tiles, selection
   // and any page still being fetched for them are dropped. next fetches the
-  // page after a cursor, or the first page for "": when it throws
-  // StaleCursor, the grid starts over from the first page, keeping the
-  // selected index when the new hits reach it.
-  // next is asked for limit hits, pageSize's: a view far past the loaded
-  // hits asks for larger pages until it is reached, saying loadingText in a
-  // .grid-loading over the view meanwhile; another search shown, or a view
-  // moved back among the loaded hits, stops it.
+  // page after a cursor, or the first page for "": on StaleCursor, the
+  // grid starts over from the first page, keeping the selected index when
+  // the new hits reach it. next is asked for pageSize's limit: a view far past the loaded hits
+  // asks larger pages until reached, saying loadingText in a .grid-loading over the view;
+  // another search shown, or a view moved back among the loaded hits, stops it.
   show(first: SearchResult, next: (after: string, limit: number) => Promise<SearchResult>): void;
-  // update draws the rows view shows at once, before it returns, then
-  // fetches the next page when they near the loaded end, one fetch at a
-  // time, and draws again once it is in; it resolves then. the latest view
-  // is kept for the keys.
+  // update draws the rows view shows at once, then fetches the next page
+  // when they near the loaded end, one fetch at a time, and draws again once
+  // it is in; it resolves then. the latest view is kept for the keys.
   update(view: Viewport): Promise<void>;
   // select selects the tile at index (class "selected", aria-selected).
   select(index: number): void;
   // selectID selects the loaded tile holding id, scrolled into view, and
   // says whether one does; when none does, the selection is dropped.
   selectID(id: string): boolean;
+  // picks counts the selections made: select, selectID, a click, a key.
+  readonly picks: number;
+  // seek fetches maxPage hits at a time, saying loadingText, until one holds
+  // id, and says its index: -1 when none does, a search or selection came
+  // meanwhile, or going (when given) says to stop.
+  seek(id: string, going?: () => boolean): Promise<number>;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
   markBag(): void;
-  // key handles an arrow (moveSelection, then scrolls the element to show
-  // the selected tile, scrollToShow) or Enter (opens the selected tile),
-  // and says whether it did.
+  // key handles an arrow (moveSelection, then scrollToShow the selected
+  // tile) or Enter (opens the selected tile), and says whether it did.
   key(key: string): boolean;
 }
 
@@ -74,8 +75,7 @@ export function viewOfGrid(el: HTMLElement): Viewport {
   return { scrollTop: el.scrollTop, width: rows instanceof HTMLElement ? rows.clientWidth : el.clientWidth, height: el.clientHeight };
 }
 
-// createGrid returns an empty grid. a click on a tile selects it, a double
-// click opens it.
+// createGrid returns an empty grid; a slot's mouse is grid_mouse.ts's.
 export function createGrid(opts: GridOptions): Grid {
   const tiles = opts.tiles ?? TILES;
   const overscan = opts.overscan ?? OVERSCAN;
@@ -96,6 +96,9 @@ export function createGrid(opts: GridOptions): Grid {
   let fetching: Promise<void> | null = null;
   let view: Viewport = { scrollTop: 0, width: 0, height: 0 };
   let selected = -1;
+  // picks counts the selections made; seeking is true while seek fetches.
+  let picks = 0;
+  let seeking = false;
   let drawnColumns = 0;
   const drawn = new Map<number, HTMLElement>();
 
@@ -126,7 +129,7 @@ export function createGrid(opts: GridOptions): Grid {
     const range = visibleRows(view.scrollTop, view.height, rowCount(Math.max(total, hits.length), cols), tiles, overscan);
     const first = Math.min(range.first * cols, hits.length);
     const end = Math.min(range.end * cols, hits.length);
-    showLoading(cursor !== undefined && range.end * cols > hits.length && hits.length < total);
+    showLoading(seeking || (cursor !== undefined && range.end * cols > hits.length && hits.length < total));
     for (const [i, el] of drawn) {
       if (i < first || i >= end) {
         el.remove();
@@ -139,13 +142,7 @@ export function createGrid(opts: GridOptions): Grid {
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
-      const index = i;
-      el.addEventListener("click", (e) => clickTile(e as MouseEvent, index));
-      el.addEventListener("dblclick", (e) => {
-        if (modified(e as MouseEvent)) return;
-        select(index);
-        opts.open(hits[index]);
-      });
+      listenTile(el, i, select, (index) => opts.open(hits[index]));
       if (i === selected) mark(el, true, hits[i].id);
       rows.appendChild(el);
       drawn.set(i, el);
@@ -164,21 +161,6 @@ export function createGrid(opts: GridOptions): Grid {
     if (loading.parentNode === null) rows.appendChild(loading);
   }
 
-  // modified says a click or double click is the browser's: a modifier
-  // held, or a button other than the primary.
-  function modified(e: MouseEvent): boolean {
-    return e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button > 0;
-  }
-
-  // clickTile selects the tile at index on a plain click, the link not
-  // followed; a click with a modifier, or another button, is the browser's:
-  // ctrl or cmd (and middle, an auxclick) opens the link in a new tab.
-  function clickTile(e: MouseEvent, index: number): void {
-    if (modified(e)) return;
-    e.preventDefault();
-    select(index);
-  }
-
   // reveal scrolls the element to show the selected tile whole
   // (scrollToShow), drawing the rows it then shows.
   function reveal(): void {
@@ -191,6 +173,7 @@ export function createGrid(opts: GridOptions): Grid {
   }
 
   function select(index: number): void {
+    picks++;
     const was = drawn.get(selected);
     if (was !== undefined) mark(was, false, hits[selected].id);
     const before = selected;
@@ -250,6 +233,9 @@ export function createGrid(opts: GridOptions): Grid {
     get selected() {
       return selected;
     },
+    get picks() {
+      return picks;
+    },
     get selectedAsset() {
       return selected >= 0 && selected < hits.length ? hits[selected] : null;
     },
@@ -261,7 +247,9 @@ export function createGrid(opts: GridOptions): Grid {
       hits = first.hits.slice();
       total = first.total;
       cursor = first.next;
+      seeking = false;
       fetchPage = next;
+      rows.style.height = `${totalHeight(Math.max(total, hits.length), columns(), tiles)}px`;
       if (selected >= 0) opts.chosen?.(null);
       selected = -1;
     },
@@ -272,6 +260,26 @@ export function createGrid(opts: GridOptions): Grid {
       select(index);
       if (index >= 0) reveal();
       return index >= 0;
+    },
+    async seek(id: string, going = () => true): Promise<number> {
+      const mine = search;
+      const before = picks;
+      try {
+        for (;;) {
+          const index = hits.findIndex((a) => a.id === id); // from 0: a stale cursor starts over
+          if (index >= 0) return index;
+          if (cursor === undefined && fetching === null) return -1;
+          seeking = true;
+          showLoading(true);
+          await (fetching ?? (fetching = fetchNext(cursor ?? "", maxPage)));
+          if (mine !== search || picks !== before || !going()) return -1;
+        }
+      } finally {
+        if (mine === search) {
+          seeking = false;
+          draw();
+        }
+      }
     },
     markBag(): void {
       for (const [i, el] of drawn) mark(el, i === selected, hits[i].id);
