@@ -1,0 +1,158 @@
+/* the search screen's main column: the kind tabs joined to the panel, the
+   panel's heading, the start and nothing-found lines, the grid of slots. */
+
+/* the kind tabs, joined to the panel: the active one runs 2 px down over
+   the panel's top edge, so its sides meet the panel's */
+.tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding-left: var(--space-s);
+}
+
+.tab.frame {
+  --notch: 0px;
+  box-sizing: border-box;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0 10px;
+  border-bottom-width: 0;
+  background: var(--tile);
+  color: var(--muted);
+  font: var(--ui);
+  cursor: pointer;
+}
+
+.tab.frame.tab-on {
+  height: 44px;
+  margin-bottom: -2px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.tab-count {
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+.panel.frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: 14px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.count {
+  flex: 1;
+  font: var(--title);
+  color: var(--ink);
+}
+
+.start,
+.nothing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.start-title {
+  font: var(--title);
+  color: var(--ink);
+}
+
+/* the grid of slots; its scrollbar sits in the panel's padding */
+.grid {
+  flex: 1;
+  min-height: 0;
+  margin-right: -14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.grid-rows {
+  position: relative;
+}
+
+.grid-loading {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  padding: var(--space-l) 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.tile {
+  position: absolute;
+  width: 128px;
+  height: 152px;
+  cursor: pointer;
+}
+
+/* the gap right of and below a slot is its own to click: the grid has no
+   dead space between slots. the slot's box stays 128 × 152. */
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0 -16px -16px 0;
+}
+
+.tile .face.frame {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  overflow: hidden;
+  color: var(--muted);
+}
+
+.face-text {
+  font: var(--small);
+}
+
+.face-font {
+  font: 400 40px/44px "Karla", sans-serif;
+}
+
+.bag-mark {
+  position: absolute;
+  top: var(--space-s);
+  right: var(--space-s);
+  width: 16px;
+  height: 16px;
+}
+
+.tile .name {
+  height: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--small);
+  line-height: 24px;
+  color: var(--muted);
+}
+
+.tile.selected .name {
+  color: var(--accent);
+}

@@ -117,6 +117,26 @@ function h(tag, attrs, ...children) {
   return el;
 }
 
+// view/ui/src/components.ts
+function icon(name) {
+  return h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
+}
+function sprite(name) {
+  return h("span", { class: `sprite sprite-${name}`, "aria-hidden": "true" });
+}
+function keycap(key) {
+  return h("span", { class: "keycap frame pressable" }, key);
+}
+function keyRow(key, does) {
+  return h("div", { class: "key" }, keycap(key), h("span", { class: "key-does" }, does));
+}
+function panel(cls, heading, aside, ...children) {
+  const head = h("div", { class: "heading" }, h("h2", {}, heading));
+  if (aside !== null)
+    head.append(aside);
+  return h("section", { class: `${cls} frame` }, head, ...children);
+}
+
 // view/ui/src/bar.ts
 function queryOfURL(search) {
   const params = new URLSearchParams(search);
@@ -145,38 +165,55 @@ function urlOfQuery(q) {
 function searchable(q) {
   return q.q.trim() !== "" || (q.pack ?? "") !== "" || (q.tag ?? "") !== "";
 }
-function countText(total) {
-  return `${total} ${total === 1 ? "asset" : "assets"}`;
-}
-function renderChips(selected, pick) {
-  return h("div", { class: "chips" }, ...KINDS.map((kind) => h("button", {
-    type: "button",
-    class: "chip",
-    "data-kind": kind,
-    "aria-pressed": kind === selected ? "true" : "false",
-    onclick: () => pick(kind === selected ? undefined : kind)
-  }, kind)));
-}
-function renderTagChip(tag, clear) {
-  if (tag === undefined || tag === "")
-    return h("span", { class: "tag-filter" });
-  return h("span", { class: "tag-filter" }, h("button", {
-    type: "button",
-    class: "chip tag-chip",
-    "data-tag": tag,
-    "aria-pressed": "true",
-    title: `only assets tagged ${tag}: click to search them all`,
-    onclick: () => clear()
-  }, `${tag} ×`));
-}
 function renderPackFilter(packs, selected, pick) {
   const option = (value, text) => h("option", value === (selected ?? "") ? { value, selected: "" } : { value }, text);
   const select = h("select", {
     class: "pack-filter",
     "aria-label": "pack",
     onchange: () => pick(select.value === "" ? undefined : select.value)
-  }, option("", "every pack"), ...packs.map((p) => option(p.key, p.name)));
+  }, option("", "all packs"), ...packs.map((p) => option(p.key, p.name)));
   return select;
+}
+function numberText(n) {
+  return n.toLocaleString("en-US");
+}
+function foundText(total) {
+  return `${numberText(total)} found`;
+}
+function startText(assets, packs) {
+  return `search ${numberText(assets)} ${assets === 1 ? "asset" : "assets"} in ${numberText(packs)} ${packs === 1 ? "pack" : "packs"}`;
+}
+function nothingText(q) {
+  return `nothing matches “${q}”`;
+}
+var RESULTS_ID = "results";
+function renderTabs(counts, selected, pick) {
+  const all = KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0);
+  const tab = (kind, count, picks) => {
+    const on = picks === selected;
+    return h("button", {
+      type: "button",
+      role: "tab",
+      class: on ? "tab frame tab-on" : "tab frame",
+      "data-kind": kind,
+      "aria-selected": on ? "true" : "false",
+      "aria-controls": RESULTS_ID,
+      onclick: () => pick(picks)
+    }, icon(kind), h("span", { class: "tab-label" }, kind), h("span", { class: "tab-count" }, numberText(count)));
+  };
+  return h("div", { class: "tabs", role: "tablist", "aria-label": "kind" }, tab("all", all, undefined), ...KINDS.map((k) => tab(k, counts[k] ?? 0, k)));
+}
+function renderTagMark(tag, clear) {
+  if (tag === undefined || tag === "")
+    return h("span", { class: "tag-filter" });
+  return h("span", { class: "tag-filter" }, h("button", {
+    type: "button",
+    class: "mark frame tag-mark",
+    "data-tag": tag,
+    title: `only assets tagged ${tag}: click to search them all`,
+    "aria-label": `remove the tag ${tag}`,
+    onclick: () => clear()
+  }, tag, icon("remove")));
 }
 
 // view/ui/src/detail.ts
@@ -307,47 +344,8 @@ function renderTags(a, message) {
   return h("div", { class: "tags" }, list, input);
 }
 
-// view/ui/src/tile.ts
-function durationText(ms) {
-  if (ms < 60000)
-    return `${(ms / 1000).toFixed(1)} s`;
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-function baseName(path) {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-function extension(name) {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
-}
-function faceOf(a, name) {
-  switch (a.kind) {
-    case "image": {
-      const img = h("img", {
-        src: `/thumb/${a.id}`,
-        alt: "",
-        draggable: "false",
-        onerror: () => img.replaceWith(document.createTextNode(extension(name) || a.kind))
-      });
-      return img;
-    }
-    case "audio":
-      if (a.duration_ms !== undefined)
-        return document.createTextNode(durationText(a.duration_ms));
-      break;
-    case "font":
-      return document.createTextNode("Aa");
-  }
-  return document.createTextNode(extension(name) || a.kind);
-}
-function renderTile(a, index) {
-  const name = baseName(a.path);
-  return h("div", { class: "tile", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face" }, faceOf(a, name)), h("div", { class: "name" }, name));
-}
-
-// view/ui/src/grid.ts
-var TILES = { width: 128, height: 160, gap: 8 };
+// view/ui/src/grid_layout.ts
+var TILES = { width: 128, height: 152, gap: 16 };
 var OVERSCAN = 2;
 var AHEAD = 6;
 var PAGE = 200;
@@ -399,6 +397,72 @@ function scrollToShow(index, columns, scrollTop, viewHeight, t) {
     return bottom - viewHeight;
   return scrollTop;
 }
+
+// view/ui/src/tile.ts
+function durationText(ms) {
+  if (ms < 60000)
+    return `${(ms / 1000).toFixed(1)} s`;
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function baseName(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+function extensionText(name, kind) {
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
+}
+var SPRITE_BOX = 100;
+function thumbOf(a, name, box) {
+  const img = h("img", {
+    src: `/thumb/${a.id}`,
+    alt: "",
+    draggable: "false",
+    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind)))
+  });
+  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
+    const scale = imageScale(a.width, a.height, box, box);
+    img.style.width = `${Math.round(a.width * scale)}px`;
+    img.style.height = `${Math.round(a.height * scale)}px`;
+  }
+  return img;
+}
+function faceOf(a, name) {
+  switch (a.kind) {
+    case "image":
+      return [thumbOf(a, name, SPRITE_BOX)];
+    case "audio":
+      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "font":
+      return [h("span", { class: "face-font" }, "Aa")];
+  }
+  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
+}
+function markTile(el, selected, inBag) {
+  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
+  el.setAttribute("aria-selected", selected ? "true" : "false");
+  const f = el.childNodes[0];
+  if (f === undefined)
+    return;
+  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
+  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && (n.getAttribute("class") ?? "").includes("bag-mark"));
+  if (inBag && mark === undefined)
+    f.appendChild(bagMark());
+  if (!inBag && mark !== undefined)
+    mark.parentNode?.removeChild(mark);
+}
+function bagMark() {
+  return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
+}
+function renderTile(a, index, inBag = false) {
+  const name = baseName(a.path);
+  const el = h("div", { class: "tile", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
+  if (inBag)
+    markTile(el, false, true);
+  return el;
+}
+
+// view/ui/src/grid.ts
 function createGrid(opts) {
   const tiles = opts.tiles ?? TILES;
   const overscan = opts.overscan ?? OVERSCAN;
@@ -421,9 +485,9 @@ function createGrid(opts) {
   function columns() {
     return columnsFor(view.width, tiles);
   }
-  function mark(el, on) {
-    el.setAttribute("class", on ? "tile selected" : "tile");
-    el.setAttribute("aria-selected", on ? "true" : "false");
+  const inBag = opts.inBag ?? (() => false);
+  function mark(el, on, id) {
+    markTile(el, on, inBag(id));
   }
   function clear() {
     for (const el of drawn.values())
@@ -450,14 +514,14 @@ function createGrid(opts) {
     for (let i = first;i < end; i++) {
       if (drawn.has(i))
         continue;
-      const el = renderTile(hits[i], i);
+      const el = renderTile(hits[i], i, inBag(hits[i].id));
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
       const index = i;
       el.addEventListener("click", () => select(index));
       if (i === selected)
-        mark(el, true);
+        mark(el, true, hits[i].id);
       rows.appendChild(el);
       drawn.set(i, el);
     }
@@ -476,11 +540,14 @@ function createGrid(opts) {
   function select(index) {
     const was = drawn.get(selected);
     if (was !== undefined)
-      mark(was, false);
+      mark(was, false, hits[selected].id);
+    const before = selected;
     selected = index >= 0 && index < hits.length ? index : -1;
     const now = drawn.get(selected);
     if (now !== undefined)
-      mark(now, true);
+      mark(now, true, hits[selected].id);
+    if (selected !== before)
+      opts.chosen?.(selected < 0 ? null : hits[selected]);
   }
   async function fetchNext(after, limit) {
     const mine = search;
@@ -499,6 +566,8 @@ function createGrid(opts) {
       hits = restart ? got.hits.slice() : hits.concat(got.hits);
       if (selected >= hits.length)
         selected = -1;
+      if (restart)
+        opts.chosen?.(selected < 0 ? null : hits[selected]);
       total = got.total;
       opts.counted?.(total);
       cursor = got.hits.length > 0 ? got.next : undefined;
@@ -541,10 +610,16 @@ function createGrid(opts) {
       total = first.total;
       cursor = first.next;
       fetchPage = next;
+      if (selected >= 0)
+        opts.chosen?.(null);
       selected = -1;
     },
     update,
     select,
+    markBag() {
+      for (const [i, el] of drawn)
+        mark(el, i === selected, hits[i].id);
+    },
     key(key) {
       if (key === "Enter") {
         if (selected < 0)
@@ -564,6 +639,49 @@ function createGrid(opts) {
       }
       return true;
     }
+  };
+}
+
+// view/ui/src/header.ts
+function field(label, ...children) {
+  return h("label", { class: "field frame" }, h("span", { class: "field-label" }, label), ...children);
+}
+function counter(name, item, label, n) {
+  return h("span", { class: "counter", "data-counter": name }, sprite(item), h("span", { class: "counter-text" }, n, h("span", { class: "counter-label" }, label)));
+}
+function createBar(opts) {
+  const words = h("input", {
+    type: "search",
+    "aria-label": "find",
+    onkeydown: (e) => {
+      if (e instanceof KeyboardEvent && e.key === "Enter")
+        opts.find(words.value);
+    }
+  });
+  const packSlot = h("span", { class: "field-control" });
+  const assets = h("span", { class: "counter-n" }, "0");
+  const jars = h("span", { class: "counter-n" }, "0");
+  const bag = h("span", { class: "counter-n" }, "0");
+  const element = h("header", { class: "bar" }, h("a", { class: "logo", href: "/", onclick: link(opts, "/") }, sprite("jar"), h("span", { class: "logo-name" }, "burk")), field("find", words, keycap("/")), field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), counter("assets", "coin", "assets", assets), counter("packs", "jar", "packs", jars), h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)));
+  return {
+    element,
+    words,
+    showPacks(packs) {
+      assets.replaceChildren(numberText(packs.reduce((n, p) => n + p.assets, 0)));
+      jars.replaceChildren(numberText(packs.length));
+    },
+    showPackFilter(filter) {
+      packSlot.replaceChildren(filter);
+    },
+    countBag(n) {
+      bag.replaceChildren(numberText(n));
+    }
+  };
+}
+function link(opts, path) {
+  return (e) => {
+    e.preventDefault();
+    opts.follow(path);
   };
 }
 
@@ -698,6 +816,188 @@ function appLink(path, cls, text, follow) {
   }, text);
 }
 
+// view/ui/src/search.ts
+function createSearchPanel(opts) {
+  const count = h("h2", { class: "count" });
+  const mark = h("span", { class: "mark-slot" });
+  const tabs = h("div", { class: "tabs-slot" });
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID });
+  return {
+    tabs,
+    panel,
+    counted(total) {
+      count.replaceChildren(foundText(total));
+    },
+    showMark(q) {
+      mark.replaceChildren(renderTagMark(q.tag, () => opts.go({ ...q, tag: undefined })));
+    },
+    showResults(q, counts, total) {
+      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => opts.go({ ...q, kind })));
+      count.replaceChildren(foundText(total));
+      const body = total === 0 ? h("p", { class: "nothing" }, nothingText(q.q.trim() || (q.tag ?? ""))) : opts.grid;
+      panel.setAttribute("role", "tabpanel");
+      panel.replaceChildren(h("div", { class: "panel-head" }, count, mark), body);
+      opts.keys(total > 0);
+    },
+    showStart(packs) {
+      tabs.replaceChildren();
+      panel.removeAttribute("role");
+      const line = h("p", { class: "start-title" });
+      packs.then((all) => line.replaceChildren(startText(all.reduce((n, p) => n + p.assets, 0), all.length)), () => {
+        return;
+      });
+      panel.replaceChildren(h("div", { class: "start" }, line, h("p", { class: "start-how" }, "by name, pack or tag"), keyRow("/", "find")));
+      opts.keys(false);
+    }
+  };
+}
+
+// view/ui/src/side.ts
+var BAG_SLOTS = 10;
+var RESULT_KEYS = [
+  ["/", "find"],
+  ["arrows", "move"],
+  ["enter", "open"],
+  ["space", "play"],
+  ["x", "put in bag"]
+];
+function kindText(a) {
+  if (a.width !== undefined && a.height !== undefined)
+    return `${a.kind} · ${a.width} × ${a.height}`;
+  if (a.duration_ms !== undefined)
+    return `${a.kind} · ${durationText(a.duration_ms)}`;
+  return a.kind;
+}
+function licenceText(p) {
+  const l = p.licence;
+  if (l === null)
+    return "not confirmed";
+  if (l.label !== undefined && l.label !== "")
+    return l.label;
+  if (l.file !== undefined)
+    return baseName(l.file);
+  return "no licence file";
+}
+function bagSlotCount(n) {
+  return Math.max(BAG_SLOTS, Math.ceil(n / 5) * 5);
+}
+function action(cls, text, key, run) {
+  return h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => run() }, text, keycap(key));
+}
+function renderChosen(a, p, opts, playing) {
+  const facts = h("dl", { class: "facts" });
+  const rows = [
+    ["kind", kindText(a)],
+    ["pack", p?.name ?? a.pack_name ?? a.pack],
+    ["licence", p === null ? "unknown" : licenceText(p)]
+  ];
+  for (const [term, value] of rows)
+    facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
+  const section = panel("chosen", baseName(a.path), null, facts, h("div", { class: "actions" }, a.kind === "audio" ? action("play", playing ? "stop" : "play", "space", () => opts.play(a)) : action("open", "open", "enter", () => opts.open(a)), action("put-in-bag", "put in bag", "x", () => opts.put(a))));
+  section.setAttribute("data-id", a.id);
+  return section;
+}
+function bagFace(a) {
+  if (a.kind === "image")
+    return thumbOf(a, baseName(a.path), 40);
+  if (a.kind === "font")
+    return h("span", { class: "bag-font" }, "Aa");
+  return icon(KINDS.includes(a.kind) ? a.kind : "other");
+}
+function bagSlot(id, a) {
+  if (id === null)
+    return h("div", { class: "bag-slot frame" });
+  const face = a === undefined ? [] : [bagFace(a)];
+  const cls = a?.kind === "image" ? "bag-slot frame filled image" : "bag-slot frame filled";
+  return h("div", { class: cls, "data-id": id, title: a === undefined ? id : baseName(a.path) }, ...face);
+}
+function createSide(opts) {
+  const element = h("aside", { class: "side" });
+  const known = new Map;
+  const packsRead = new Map;
+  let chosenAsset = null;
+  let chosenPack = null;
+  let playingID = null;
+  let chosen = null;
+  let bag = h("section", {});
+  let keys = h("section", {});
+  let choosing = 0;
+  let bagging = 0;
+  function draw() {
+    element.replaceChildren(...chosen === null ? [] : [chosen], bag, keys);
+  }
+  function drawBag(ids) {
+    const slots = [];
+    for (let i = 0;i < bagSlotCount(ids.length); i++)
+      slots.push(bagSlot(i < ids.length ? ids[i] : null, known.get(ids[i])));
+    const go = h("a", { class: "export-link button frame pressable primary", href: "/export", onclick: (e) => {
+      e.preventDefault();
+      opts.follow("/export");
+    } }, "export to a game");
+    bag = panel("bag", "bag", h("span", { class: "bag-count" }, numberText(ids.length)), h("div", { class: "bag-grid" }, ...slots), go);
+    draw();
+  }
+  const side = {
+    element,
+    choose(a) {
+      const mine = ++choosing;
+      if (a === null) {
+        chosen = null;
+        chosenAsset = null;
+        draw();
+        return;
+      }
+      known.set(a.id, a);
+      let read = packsRead.get(a.pack);
+      if (read === undefined) {
+        read = opts.packInfo(a.pack).then((p) => p, () => {
+          packsRead.delete(a.pack);
+          return null;
+        });
+        packsRead.set(a.pack, read);
+      }
+      read.then((p) => {
+        if (mine !== choosing)
+          return;
+        chosenAsset = a;
+        chosenPack = p;
+        chosen = renderChosen(a, p, opts, playingID === a.id);
+        draw();
+      });
+    },
+    playing(id) {
+      playingID = id;
+      if (chosenAsset === null || chosenAsset.kind !== "audio")
+        return;
+      chosen = renderChosen(chosenAsset, chosenPack, opts, playingID === chosenAsset.id);
+      draw();
+    },
+    forgetPacks() {
+      packsRead.clear();
+    },
+    showBag(ids) {
+      const mine = ++bagging;
+      drawBag(ids);
+      const missing = ids.filter((id) => !known.has(id));
+      if (missing.length === 0)
+        return;
+      Promise.all(missing.map((id) => opts.asset(id).then((a) => known.set(a.id, a), () => {
+        return;
+      }))).then(() => {
+        if (mine === bagging)
+          drawBag(ids);
+      });
+    },
+    showKeys(results) {
+      keys = panel("keys", "keys", null, ...(results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]) => keyRow(k, d)));
+      draw();
+    }
+  };
+  side.showBag([]);
+  side.showKeys(false);
+  return side;
+}
+
 // view/ui/src/tray.ts
 var SELECTION_KEY = "burk.selection";
 function selectedIDs(store) {
@@ -720,9 +1020,6 @@ function addToSelection(store, id) {
     ids.push(id);
   store.setItem(SELECTION_KEY, JSON.stringify(ids));
   return ids;
-}
-function selectionText(n) {
-  return n === 1 ? "1 to export" : `${n} to export`;
 }
 var FOLDERS_KEY = "burk.folders";
 var GAME_KEY = "burk.game";
@@ -912,34 +1209,26 @@ function trayRow(item, folder, on) {
 
 // view/ui/src/main.ts
 function boot() {
-  const count = h("p", { class: "count" });
-  const grid = createGrid({ open: openAsset, counted: (total) => count.replaceChildren(countText(total)) });
-  const words = h("input", {
-    type: "search",
-    placeholder: "search: door*, footstep wav",
-    "aria-label": "search",
-    onkeydown: (e) => {
-      if (e instanceof KeyboardEvent && e.key === "Enter")
-        go({ ...queryOfURL(location.search), q: words.value });
-    }
-  });
-  const chips = h("div", {});
-  const tagChip = h("div", {});
-  const packFilter = h("div", {});
   const message = h("p", { class: "message" });
   const screen = h("main", {});
-  const selection = h("a", {
-    class: "selection-count",
-    href: "/export",
-    onclick: (e) => {
-      e.preventDefault();
-      follow("/export");
-    }
+  const page = h("div", { class: "page" });
+  const player = h("audio", { class: "player", preload: "none" });
+  let bag = new Set;
+  const side = createSide({ open: openAsset, play, put: (a) => select(a.id), follow, packInfo, asset });
+  const grid = createGrid({
+    open: openAsset,
+    counted: (total) => results.counted(total),
+    chosen: (a) => side.choose(a),
+    inBag: (id) => bag.has(id)
   });
+  const results = createSearchPanel({ grid: grid.element, go, keys: (on) => side.showKeys(on) });
+  const bar = createBar({ find: (words) => go({ ...queryOfURL(location.search), q: words }), follow });
   let listed = [];
   const listing = packs();
   let shown = 0;
   let gridPage = "";
+  let gridCounts = {};
+  let gridTotal = 0;
   let gridScroll = 0;
   function go(q) {
     follow(urlOfQuery(q));
@@ -956,11 +1245,24 @@ function boot() {
     history.pushState({ path: a.path }, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
-  function countSelection(ids) {
-    selection.replaceChildren(ids.length === 0 ? "" : selectionText(ids.length));
+  function bagged(ids) {
+    bag = new Set(ids);
+    bar.countBag(ids.length);
+    side.showBag(ids);
+    grid.markBag();
   }
   function select(id) {
-    countSelection(addToSelection(sessionStorage, id));
+    bagged(addToSelection(sessionStorage, id));
+  }
+  function play(a) {
+    const src = `/raw/${encodeURIComponent(a.id)}`;
+    if (player.getAttribute("src") === src && !player.paused) {
+      player.pause();
+      player.currentTime = 0;
+      return;
+    }
+    player.setAttribute("src", src);
+    player.play().catch(say);
   }
   function viewOf() {
     const rows = grid.element.firstElementChild;
@@ -976,25 +1278,20 @@ function boot() {
   function redraw() {
     grid.update(viewOf()).catch(say);
   }
-  function renderBar(q) {
-    chips.replaceChildren(renderChips(q.kind, (kind) => go({ ...q, kind })));
-    tagChip.replaceChildren(renderTagChip(q.tag, () => go({ ...q, tag: undefined })));
-    packFilter.replaceChildren(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
+  function showPackFilter(q) {
+    bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, pack })));
   }
-  async function fillGrid(q, mine) {
-    if (!searchable(q)) {
-      grid.show({ total: 0, counts: {}, hits: [] }, () => Promise.reject(new Error("no search")));
-      gridPage = "";
-      count.replaceChildren();
-      return;
-    }
+  async function fillGrid(q, mine, shownResults) {
     const first = await search({ ...q, limit: PAGE });
     if (mine !== shown)
       return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
     gridPage = here();
+    gridCounts = first.counts;
+    gridTotal = first.total;
     grid.element.scrollTop = 0;
-    count.replaceChildren(countText(first.total));
+    if (shownResults)
+      results.showResults(q, first.counts, first.total);
     await grid.update(viewOf());
   }
   function keptGrid(fresh) {
@@ -1007,13 +1304,25 @@ function boot() {
   function showSearch(fresh) {
     const mine = ++shown;
     message.replaceChildren();
+    side.forgetPacks();
     const q = queryOfURL(location.search);
-    words.value = q.q;
-    renderBar(q);
-    screen.replaceChildren(message, grid.element);
+    bar.words.value = q.q;
+    showPackFilter(q);
+    results.showMark(q);
+    page.replaceChildren(screen, side.element);
+    if (!searchable(q)) {
+      screen.replaceChildren(message, results.panel);
+      grid.show({ total: 0, counts: {}, hits: [] }, () => Promise.reject(new Error("no search")));
+      gridPage = "";
+      results.showStart(listing);
+      return;
+    }
+    screen.replaceChildren(message, results.tabs, results.panel);
+    if (!fresh && gridPage !== "" && gridPage === here())
+      results.showResults(q, gridCounts, gridTotal);
     if (keptGrid(fresh))
       return;
-    fillGrid(q, mine).catch((e) => {
+    fillGrid(q, mine, true).catch((e) => {
       if (mine === shown)
         say(e);
     });
@@ -1021,8 +1330,9 @@ function boot() {
   async function showPack(key, fresh) {
     const mine = ++shown;
     message.replaceChildren();
-    words.value = "";
-    renderBar({ q: "" });
+    bar.words.value = "";
+    showPackFilter({ q: "" });
+    page.replaceChildren(screen);
     screen.replaceChildren(message);
     try {
       const [info, all] = await Promise.all([packInfo(key), listing]);
@@ -1031,7 +1341,7 @@ function boot() {
       screen.replaceChildren(message, renderPackPage(info, all, { grid: grid.element, follow }));
       if (keptGrid(fresh))
         return;
-      await fillGrid({ q: "", pack: key }, mine);
+      await fillGrid({ q: "", pack: key }, mine, false);
     } catch (e) {
       if (mine === shown)
         say(e);
@@ -1040,6 +1350,8 @@ function boot() {
   async function showAsset(id) {
     const mine = ++shown;
     message.replaceChildren();
+    showPackFilter({ q: "" });
+    page.replaceChildren(screen);
     screen.replaceChildren(message);
     try {
       const a = await asset(id);
@@ -1054,9 +1366,9 @@ function boot() {
   async function showTray() {
     const mine = ++shown;
     message.replaceChildren();
-    words.value = "";
-    renderBar({ q: "" });
-    count.replaceChildren();
+    bar.words.value = "";
+    showPackFilter({ q: "" });
+    page.replaceChildren(screen);
     screen.replaceChildren(message);
     const ids = selectedIDs(sessionStorage);
     const items = Promise.all(ids.map((id) => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))));
@@ -1064,7 +1376,7 @@ function boot() {
     const [held, picked] = await Promise.all([items, list]);
     if (mine !== shown)
       return;
-    screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: countSelection, follow }));
+    screen.replaceChildren(renderTrayPage(held, picked, { store: sessionStorage, changed: bagged, follow }));
   }
   function route(fresh) {
     const asset = location.pathname.match(/^\/a\/([^/]+)$/);
@@ -1090,6 +1402,8 @@ function boot() {
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target))
       return;
+    if ((e.key === " " || e.key === "Enter") && (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement))
+      return;
     const onAsset = location.pathname.match(/^\/a\/([^/]+)$/);
     if (onAsset !== null) {
       if (e.key === "Escape") {
@@ -1103,35 +1417,44 @@ function boot() {
     }
     if (e.key === "/") {
       e.preventDefault();
-      words.focus();
+      bar.words.focus();
       return;
     }
     if (location.pathname === "/export")
       return;
+    const a = grid.selectedAsset;
     if (e.key === "x") {
-      const a = grid.selectedAsset;
       if (a !== null)
         select(a.id);
       e.preventDefault();
       return;
     }
+    if (e.key === " " && a !== null && a.kind === "audio") {
+      e.preventDefault();
+      play(a);
+      return;
+    }
     if (grid.key(e.key))
       e.preventDefault();
   });
+  const playingID = () => player.paused ? null : decodeURIComponent((player.getAttribute("src") ?? "").replace(/^\/raw\//, ""));
+  for (const type of ["play", "pause", "ended"])
+    player.addEventListener(type, () => side.playing(playingID()));
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
-  document.body.replaceChildren(h("header", {}, words, chips, tagChip, packFilter, count, selection), screen);
-  countSelection(selectedIDs(sessionStorage));
+  document.body.replaceChildren(bar.element, page, player);
+  bagged(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/")
-    words.focus();
+    bar.words.focus();
   listing.then((p) => {
     listed = p;
+    bar.showPacks(p);
     if (location.pathname === "/")
-      renderBar(queryOfURL(location.search));
+      showPackFilter(queryOfURL(location.search));
     else if (keyOfPackPath(location.pathname) !== null)
-      renderBar({ q: "" });
+      showPackFilter({ q: "" });
   }).catch(say);
 }
 boot();

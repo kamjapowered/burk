@@ -1,0 +1,75 @@
+/* the search screen's side column: the selected asset, the bag, the keys. */
+
+aside.side {
+  flex: none;
+  width: 336px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  overflow-y: auto;
+}
+
+.side > section.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.side > section.keys {
+  gap: 4px;
+}
+
+/* the side's panels */
+.chosen .facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.chosen .fact {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.chosen .fact dt {
+  flex: none;
+  width: 88px;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.chosen .fact dd {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--body);
+  color: var(--ink);
+}
+
+.chosen .actions {
+  display: flex;
+  gap: var(--space-s);
+  padding-top: 4px;
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 56px);
+  gap: 5px;
+}
+
+.bag-slot.frame {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.bag-font {
+  font: 400 20px/24px "Karla", sans-serif;
+}

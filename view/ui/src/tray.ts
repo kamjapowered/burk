@@ -37,11 +37,6 @@ export function addToSelection(store: SelectionStore, id: string): string[] {
   return ids;
 }
 
-// selectionText is what the header says of a selection of n assets.
-export function selectionText(n: number): string {
-  return n === 1 ? "1 to export" : `${n} to export`;
-}
-
 // FOLDERS_KEY is where each selected asset's folder lives in sessionStorage:
 // a json object, id to folder inside the game's assets. an asset with none
 // goes to its kind's folder.

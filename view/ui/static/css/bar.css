@@ -1,0 +1,117 @@
+/* the bar on every screen (decisions/0013): the logo, the find and pack
+   fields, the three counters. */
+
+/* the bar */
+header.bar {
+  flex: none;
+  box-sizing: border-box;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-l);
+  padding: 0 var(--space-l);
+  background: var(--surface);
+  border-bottom: 2px solid var(--edge);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  font: var(--display);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.field.frame {
+  box-sizing: border-box;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 10px;
+  background: var(--tile);
+  cursor: text;
+}
+
+.field.frame:focus-within {
+  border-color: var(--accent);
+}
+
+header .field:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+
+header .field + .field {
+  flex: none;
+  width: 220px;
+  cursor: pointer;
+}
+
+.field-label {
+  font: var(--ui-small);
+  color: var(--muted);
+}
+
+.field input,
+.field-control,
+.pack-filter {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--body);
+  outline: none;
+}
+
+.pack-filter {
+  width: 100%;
+  appearance: none;
+  cursor: pointer;
+}
+
+.pack-filter option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.field-arrow {
+  font: var(--ui);
+  color: var(--muted);
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  white-space: nowrap;
+}
+
+.counter-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.counter-n {
+  font: var(--title);
+  color: var(--ink);
+}
+
+.counter-label {
+  font: var(--small);
+  color: var(--muted);
+}
+
+.counter-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* find clears with the keyboard; the browser's own × would be a colour of
+   its own, outside the tokens. */
+.field input::-webkit-search-cancel-button {
+  appearance: none;
+}

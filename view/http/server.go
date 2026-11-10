@@ -36,7 +36,7 @@ type server struct {
 
 // NewHandler returns burk serve's handler: the api over x, /raw and /thumb
 // out of the packs under roots, and the app's files from static (index.html, app.js,
-// style.css, fonts/), every request guarded (decisions/0007).
+// style.css, css/, fonts/, sprites/), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
 	s := &server{x: x, roots: roots, static: static}
 	mux := http.NewServeMux()
@@ -71,6 +71,8 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	mux.HandleFunc("GET /app.js", s.file("app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", s.file("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /fonts/{name}", s.font)
+	mux.HandleFunc("GET /sprites/{name}", s.sprite)
+	mux.HandleFunc("GET /css/{name}", s.css)
 	mux.HandleFunc("/", s.page)
 	return guard(mux)
 }
@@ -145,6 +147,35 @@ func (s *server) font(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "font/woff2")
+	w.Write(b)
+}
+
+// sprite serves one of the ui's pixel svgs from static/sprites: the
+// placeholder sprites drawn in figma (decisions/0013, 0015), shown by the
+// page as css images from burk's own origin. one opened as a page runs
+// nothing: its own policy allows no script.
+func (s *server) sprite(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	b, err := fs.ReadFile(s.static, "sprites/"+name)
+	if err != nil || !strings.HasSuffix(name, ".svg") {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no sprite /sprites/%s in the ui", name))
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Write(b)
+}
+
+// css serves one of the screens' stylesheets from static/css, loaded by
+// index.html after style.css.
+func (s *server) css(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	b, err := fs.ReadFile(s.static, "css/"+name)
+	if err != nil || !strings.HasSuffix(name, ".css") {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no stylesheet /css/%s in the ui", name))
+		return
+	}
+	w.Header().Set("Content-Type", "text/css; charset=utf-8")
 	w.Write(b)
 }
 

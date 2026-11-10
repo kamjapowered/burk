@@ -1,5 +1,8 @@
-// tile.ts: one tile of the grid: the asset's face over its file's name.
+// tile.ts: one slot of the grid (decisions/0013): a 128 px framed face over
+// the file's name. the class stays "tile", the grid's word for it.
 import type { Asset } from "./api";
+import { icon } from "./components";
+import { imageScale } from "./detail";
 import { h } from "./dom";
 
 // durationText is an audio tile's length: seconds with one decimal under a
@@ -11,49 +14,84 @@ export function durationText(ms: number): string {
 }
 
 // baseName is the file's name of path, without its folders.
-function baseName(path: string): string {
+export function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-// extension is the name's extension, lowercase, without its dot; "" when it
-// has none.
-function extension(name: string): string {
+// extensionText is a file's face: its extension with the dot (".glb"); the
+// kind when the name has none.
+export function extensionText(name: string, kind: string): string {
   const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
+  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
 }
 
-// faceOf is what a tile shows of a above its name.
-function faceOf(a: Asset, name: string): Node {
-  switch (a.kind) {
-    case "image": {
-      // an image with no thumbnail (/thumb's 404) shows its extension instead.
-      const img = h("img", {
-        src: `/thumb/${a.id}`,
-        alt: "",
-        draggable: "false",
-        onerror: () => img.replaceWith(document.createTextNode(extension(name) || a.kind)),
-      });
-      return img;
-    }
-    case "audio":
-      if (a.duration_ms !== undefined) return document.createTextNode(durationText(a.duration_ms));
-      break;
-    case "font":
-      return document.createTextNode("Aa");
+// SPRITE_BOX is the square a slot draws an image in: whole-number scales
+// of it, so an 11 × 9 sprite is drawn 9 times over, 99 × 81.
+const SPRITE_BOX = 100;
+
+// thumbOf is an <img> of a's /thumb, drawn at a whole-number scale into a
+// box of box px when its size is known; one with no thumbnail (/thumb's
+// 404) is replaced by its extension.
+export function thumbOf(a: Asset, name: string, box: number): HTMLElement {
+  const img = h("img", {
+    src: `/thumb/${a.id}`,
+    alt: "",
+    draggable: "false",
+    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind))),
+  });
+  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
+    const scale = imageScale(a.width, a.height, box, box);
+    img.style.width = `${Math.round(a.width * scale)}px`;
+    img.style.height = `${Math.round(a.height * scale)}px`;
   }
-  return document.createTextNode(extension(name) || a.kind);
+  return img;
 }
 
-// renderTile is the tile of a, the index-th hit: a div.tile carrying
-// data-id and data-index, its face, and a .name under it holding the file's
-// name, not its folders. an image's face is an <img> of /thumb/<id>, an
-// audio's its duration, a font's "Aa", anything else's its extension.
-export function renderTile(a: Asset, index: number): HTMLElement {
+// faceOf is what a slot's face holds: an image its thumbnail on the
+// checkerboard, an audio its glyph and length, a font "Aa", anything else
+// the file glyph and its extension.
+function faceOf(a: Asset, name: string): Node[] {
+  switch (a.kind) {
+    case "image":
+      return [thumbOf(a, name, SPRITE_BOX)];
+    case "audio":
+      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "font":
+      return [h("span", { class: "face-font" }, "Aa")];
+  }
+  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
+}
+
+// markTile draws a slot el selected or not and in the bag or not: the
+// tile's and its face's classes, aria-selected, and the bag's mark on the
+// face while in the bag.
+export function markTile(el: HTMLElement, selected: boolean, inBag: boolean): void {
+  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
+  el.setAttribute("aria-selected", selected ? "true" : "false");
+  const f = el.childNodes[0] as HTMLElement | undefined;
+  if (f === undefined) return;
+  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
+  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && ((n as HTMLElement).getAttribute("class") ?? "").includes("bag-mark"));
+  if (inBag && mark === undefined) f.appendChild(bagMark());
+  if (!inBag && mark !== undefined) mark.parentNode?.removeChild(mark);
+}
+
+// bagMark is the bag's sprite in a slot's corner: the asset is in the bag.
+function bagMark(): HTMLElement {
+  return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
+}
+
+// renderTile is the slot of a, the index-th hit: a div.tile carrying
+// data-id, data-index and data-kind, its .face.frame, and a .name under it
+// holding the file's name, not its folders.
+export function renderTile(a: Asset, index: number, inBag = false): HTMLElement {
   const name = baseName(a.path);
-  return h(
+  const el = h(
     "div",
     { class: "tile", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path },
-    h("div", { class: "face" }, faceOf(a, name)),
+    h("div", { class: "face frame" }, ...faceOf(a, name)),
     h("div", { class: "name" }, name),
   );
+  if (inBag) markTile(el, false, true);
+  return el;
 }
