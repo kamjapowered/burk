@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,7 +37,30 @@ func uiCopy(t *testing.T) string {
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-qm", "base")
+	installLocked(t, dir)
 	return dir
+}
+
+// installLocked gives the copy the repo's locked packages, if it has any:
+// package.json and bun.lock, installed frozen from bun's cache. it comes after
+// the commit, so node_modules is never in it.
+func installLocked(t *testing.T, dir string) {
+	t.Helper()
+	for _, name := range []string{"package.json", "bun.lock"} {
+		b, err := os.ReadFile(name)
+		if os.IsNotExist(err) {
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, dir, name, string(b))
+	}
+	c := exec.Command("bun", "install", "--frozen-lockfile")
+	c.Dir = dir
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("bun install --frozen-lockfile: %v\n%s", err, out)
+	}
 }
 
 // recipeWords is the recipe's dependencies and body, split into words.
@@ -88,12 +112,31 @@ func TestTSPipeline(t *testing.T) {
 		}
 	})
 
-	t.Run("ts_is_tsc_through_bunx_pinned_to_typescript_7.0.2", func(t *testing.T) {
+	// decisions/0028: tsc is the one bun.lock pins, not a version in the recipe.
+	t.Run("ts_is_the_locked_local_tsc", func(t *testing.T) {
 		show := strings.Join(recipeWords(t, "ts"), " ")
-		for _, want := range []string{"bunx", "typescript@7.0.2", "tsc", "--noEmit", "view/ui"} {
+		for _, want := range []string{"tsc", "--noEmit", "view/ui"} {
 			if !strings.Contains(show, want) {
 				t.Errorf("just ts does not mention %q: %s", want, show)
 			}
+		}
+		if strings.Contains(show, "typescript@") {
+			t.Errorf("just ts pins typescript itself, want the locked package: %s", show)
+		}
+		dir := uiCopy(t)
+		bin := filepath.Join(dir, "node_modules", ".bin", "tsc")
+		if _, err := os.Lstat(bin); err != nil {
+			t.Fatalf("no local tsc after bun install --frozen-lockfile: %v", err)
+		}
+		if err := os.Remove(bin); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(bin, []byte("#!/bin/sh\necho burk-local-tsc\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out, err := just(t, dir, "ts")
+		if err != nil || !strings.Contains(out, "burk-local-tsc") {
+			t.Errorf("just ts did not run node_modules/.bin/tsc: %v\n%s", err, out)
 		}
 	})
 
@@ -186,20 +229,25 @@ func TestTSPipeline(t *testing.T) {
 		}
 	})
 
-	t.Run("the_recipes_leave_no_node_modules_or_package_json", func(t *testing.T) {
+	t.Run("the_recipes_leave_the_lockfile_as_it_was", func(t *testing.T) {
 		dir := uiCopy(t)
 		for _, r := range []string{"ts", "js", "js-check", "js-test"} {
 			just(t, dir, r)
 		}
-		filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		for _, name := range []string{"package.json", "bun.lock"} {
+			want, err := os.ReadFile(name)
 			if err != nil {
-				return err
+				t.Fatalf("the repo holds no %s: %v", name, err)
 			}
-			switch d.Name() {
-			case "node_modules", "package.json", "bun.lock", "bun.lockb":
-				t.Errorf("a recipe left %s in the repo", strings.TrimPrefix(p, dir+"/"))
+			got, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil || string(got) != string(want) {
+				t.Errorf("a recipe changed %s: %v", name, err)
 			}
-			return nil
-		})
+		}
+		for _, name := range []string{"package-lock.json", "yarn.lock", "bun.lockb"} {
+			if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+				t.Errorf("a recipe left %s", name)
+			}
+		}
 	})
 }
