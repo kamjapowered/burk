@@ -24,17 +24,7 @@ tracked in `docs/issues/0001`–`0004` (`0005` parked as h3 until `m19`–`m22` 
 
 ### m19: embedded file metadata (`issues/0001`)
 
-#### m19.1: audio metadata
-- [x] `adapter/probe` extracts embedded text metadata (`model.Meta.Metadata`, canonical lowercase keys: `title`, `artist`, `description`, `category`, `subcategory`, `genre`, `comment`, `keywords`, `notes`) from wav (`LIST/INFO`, `bext` description, `iXML` category/subcategory/notes), mp3 (id3v2/id3v1 title/artist/genre/comment), and ogg/flac (vorbis comments), tolerating corrupt or missing chunks without failing the probe or index
-- [x] `adapter/store` bumps `store.Version`, stores `metadata` (json text, `''` when empty) on `assets`, and indexes metadata values in `assets_fts` (`metadata` column) so `burk search` finds audio assets by embedded description/category/comment even when the filename is generic
-- [x] `burk info <id>` prints extracted metadata as `meta.<key>  <value>` (sorted by key) in plain text and as `"metadata": {...}` in `--json`, omitting both when empty (existing golden files unchanged)
-- [x] `just check` and `just real` are green (cold full index still within the 8 s budget)
-
-built: the wav, mp3, ogg and flac tag reading, a `metadata` column in `assets` and `assets_fts` (`store.Version` 10) and `meta.<key>` in `burk info`. on the real collection 4,094 assets hold metadata, none with a category, subcategory, keywords or notes (2026-12-24).
-
-decided: what sits at a file's end (wav chunks after `data`, id3v1) is read only from a reader that seeks, so not from a zip entry, which would have to be read whole: a trade-off for the 8 s cold index budget.
-
-deferred: compressed, encrypted and data-length-prefixed id3 frames; `metadata` in `/api/assets/{id}`.
+`m19.1` (audio metadata) is done: `milestones/m19.1.md`.
 
 #### m19.2: 3d metadata
 - [ ] `adapter/probe` extracts embedded metadata from `.glb` (json chunk) and `.fbx` (binary and ascii): animation clip names, animation duration, rig prefix (`mixamorig_`, `CC_Base_`, etc. when present), and mesh/bone counts, tolerating corrupt or partial files without failing the index
