@@ -69,7 +69,7 @@ plain text is the default: one line per hit, columns two spaces apart, nothing d
 
 ## the browser app
 
-typescript, no framework. `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`, committed and embedded so `go build` needs no bun (`decisions/0005`). bun does not type-check; `just ts` does. the screens and their rules are in `docs/design.md`.
+typescript, no framework. `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`, committed and embedded so `go build` needs no bun (`decisions/0005`). `viewer3d.ts`, with three.js, is a second bundle, `viewer3d.js`, that `app.js` loads when a model is first opened (`decisions/0031`). bun does not type-check; `just ts` does. the screens and their rules are in `docs/design.md`.
 
 ## export
 

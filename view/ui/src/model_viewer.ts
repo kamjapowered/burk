@@ -57,8 +57,8 @@ function controlsOf(scene: ModelScene): { element: HTMLElement; toggle: () => vo
   return { element, toggle, draw };
 }
 
-// modelViewer is a's orbit viewport of raw; a model that does not load says
-// so in the error line. its toggle is set once clips are known.
+// modelViewer is a's orbit viewport of raw; a model that does not load or
+// draw says so in the error line. its toggle is set once clips are known.
 export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks: ViewerHooks): Viewer {
   const stage = h("div", { class: "stage" });
   const element = h("div", { class: "viewer frame model" }, stage);
@@ -73,12 +73,22 @@ export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks:
       scene = null;
     },
   };
+  const report = (what: string, e: unknown) => {
+    if (!left.signal.aborted) hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
+  };
+  // the scene is disposed by now: its controls go with it.
+  const broke = (e: unknown) => {
+    scene = null;
+    viewer.toggle = null;
+    element.querySelector(".clip-controls")?.remove();
+    report("render", e);
+  };
   const open = async () => {
     const bundle = (await import(BUNDLE)) as typeof import("./viewer3d");
     const res = await fetch(raw, { signal: left.signal });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     let draw: () => void = () => undefined;
-    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw());
+    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke);
     if (left.signal.aborted) return opened.dispose();
     scene = opened;
     if (opened.clips.length === 0) return;
@@ -88,8 +98,6 @@ export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks:
     viewer.toggle = controls.toggle;
     hooks.playable?.();
   };
-  open().catch((e: unknown) => {
-    if (!left.signal.aborted) hooks.failed?.(`the model ${a.path} did not load: ${e instanceof Error ? e.message : String(e)}`);
-  });
+  open().catch((e: unknown) => report("load", e));
   return viewer;
 }

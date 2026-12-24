@@ -21,19 +21,24 @@ async function textureOf(blob: Blob): Promise<Texture> {
   return texture;
 }
 
-// embeddedImages has the parser read an image held in a buffer view from
-// its bytes: isKTX2Loader is the parser's way to hand a loader those bytes.
+// embeddedImages has the parser read an image held in a buffer view or a
+// data: uri from its bytes: isKTX2Loader is the parser's way to hand a
+// loader a buffer view's bytes, load is given a uri.
 function embeddedImages(parser: GLTFParser) {
   const decoder = {
     isKTX2Loader: true,
     parse(bytes: ArrayBuffer, done: (t: Texture) => void, failed: (e: unknown) => void): void {
       textureOf(new Blob([bytes])).then(done, failed);
     },
+    load(url: string, done: (t: Texture) => void, _: unknown, failed: (e: unknown) => void): void {
+      new Promise<Blob>((resolve) => resolve(blobOfData(url))).then(textureOf).then(done, failed);
+    },
   };
   const load = parser.loadImageSource;
   parser.loadImageSource = (index, loader) => {
-    const images = (parser.json as { images: { bufferView?: number }[] }).images;
-    const own = "isKTX2Loader" in loader || images[index]?.bufferView === undefined;
+    const images = (parser.json as { images: { bufferView?: number; uri?: string }[] }).images;
+    const image = images[index];
+    const own = "isKTX2Loader" in loader || (image?.bufferView === undefined && !image?.uri?.startsWith("data:"));
     return load.call(parser, index, own ? loader : (decoder as unknown as typeof loader));
   };
   return { name: "burk_embedded_images" };
@@ -45,8 +50,9 @@ async function loadGLB(data: ArrayBuffer): Promise<Model> {
 }
 
 function blobOfData(url: string): Blob {
-  const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-  return new Blob([bytes]);
+  const comma = url.indexOf(",");
+  const bytes = Uint8Array.from(atob(url.slice(comma + 1)), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type: url.slice("data:".length, comma).split(";")[0] });
 }
 
 // FBXImages stands in for the fbx parser's TextureLoader: it answers a

@@ -56,16 +56,21 @@ function free(object: Object3D): void {
 }
 
 // openScene draws the model of data into stage, calling drawn every frame.
-// it rejects on a model that does not load; aborted, it makes no context.
+// it rejects on a model that does not load; aborted, it makes no context. a
+// frame that does not draw ends the scene, disposed, and is told to failed.
 export async function openScene(
   stage: HTMLElement,
   data: ArrayBuffer,
   format: "glb" | "fbx",
   signal: AbortSignal,
   drawn: () => void,
+  failed: (e: unknown) => void,
 ): Promise<ModelScene> {
   const { object, clips } = await loadModel(data, format);
-  signal.throwIfAborted();
+  if (signal.aborted) {
+    free(object);
+    signal.throwIfAborted();
+  }
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(window.devicePixelRatio);
   stage.append(renderer.domElement);
@@ -102,12 +107,29 @@ export async function openScene(
 
   const timer = new Timer();
   let request = 0;
+  const dispose = () => {
+    cancelAnimationFrame(request);
+    observer.disconnect();
+    controls.dispose();
+    mixer.stopAllAction();
+    mixer.uncacheRoot(object);
+    free(object);
+    renderer.dispose();
+    // a browser keeps only so many contexts: this one is given back now.
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+  };
   const tick = () => {
     request = requestAnimationFrame(tick);
-    timer.update();
-    if (playing) mixer.update(timer.getDelta());
-    renderer.render(scene, camera);
-    drawn();
+    try {
+      timer.update();
+      if (playing) mixer.update(timer.getDelta());
+      renderer.render(scene, camera);
+      drawn();
+    } catch (e) {
+      dispose();
+      failed(e);
+    }
   };
   request = requestAnimationFrame(tick);
 
@@ -132,17 +154,6 @@ export async function openScene(
       action.time = Math.min(0.999, Math.max(0, share)) * action.getClip().duration;
       mixer.update(0);
     },
-    dispose() {
-      cancelAnimationFrame(request);
-      observer.disconnect();
-      controls.dispose();
-      mixer.stopAllAction();
-      mixer.uncacheRoot(object);
-      free(object);
-      renderer.dispose();
-      // a browser keeps only so many contexts: this one is given back now.
-      renderer.forceContextLoss();
-      renderer.domElement.remove();
-    },
+    dispose,
   };
 }

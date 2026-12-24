@@ -740,6 +740,16 @@ function modelViewer(a, format, raw, hooks) {
       scene = null;
     }
   };
+  const report = (what, e) => {
+    if (!left.signal.aborted)
+      hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
+  };
+  const broke = (e) => {
+    scene = null;
+    viewer.toggle = null;
+    element.querySelector(".clip-controls")?.remove();
+    report("render", e);
+  };
   const open = async () => {
     const bundle = await import(BUNDLE);
     const res = await fetch(raw, { signal: left.signal });
@@ -748,7 +758,7 @@ function modelViewer(a, format, raw, hooks) {
     let draw = () => {
       return;
     };
-    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw());
+    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke);
     if (left.signal.aborted)
       return opened.dispose();
     scene = opened;
@@ -760,10 +770,7 @@ function modelViewer(a, format, raw, hooks) {
     viewer.toggle = controls.toggle;
     hooks.playable?.();
   };
-  open().catch((e) => {
-    if (!left.signal.aborted)
-      hooks.failed?.(`the model ${a.path} did not load: ${e instanceof Error ? e.message : String(e)}`);
-  });
+  open().catch((e) => report("load", e));
   return viewer;
 }
 
