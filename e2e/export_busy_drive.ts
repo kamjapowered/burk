@@ -7,7 +7,7 @@
 //
 // on gen's root: pickup.zip's pickup_heart.png and pickup_gem_blue.png in
 // the bag, into the folder items of <game>, which the test made empty.
-import { chromium } from "playwright-core@1.56.1";
+import { chromium } from "playwright-core";
 import { idOf, viewport, watch } from "./asset_page";
 import { folderOf, lineIs } from "./export_page";
 
@@ -26,7 +26,7 @@ export interface Report {
 
 const [url, game] = process.argv.slice(2);
 const report: Report = { errors: [], failure: "", result: null };
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const heart = await idOf(url, "pickup_heart", "assets/pickup.zip", "Sprites/pickup_heart.png");
   const gem = await idOf(url, "pickup_gem_blue", "assets/pickup.zip", "Sprites/pickup_gem_blue.png");

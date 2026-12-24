@@ -3,7 +3,7 @@
 // the focus nor the caret; the active kind tab, the tag and, for the pack
 // select, the words not yet searched are kept; a new query starts at the
 // top with nothing selected. steered in the chromium headless shell through
-// playwright-core, pinned in the import (decisions/0009); prints one json
+// playwright-core, locked by bun.lock (decisions/0028); prints one json
 // report on stdout. find_keep.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> bun run e2e/find_keep_drive.ts <url> <scenario>
@@ -17,7 +17,7 @@
 //	pack   /: "pickup" typed at once, then the pack select set to pickup.zip
 //	tag    /?q=pickup&tag=collectible: " coin" typed on; the tag mark clicked
 //	fresh  /?q=cell: scrolled and a slot picked; find retyped "wav"
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { viewport, watch } from "./asset_page";
 import { FIND, followed, headed, read, retype, tiles, typeOn, type Found } from "./find_page";
 
@@ -154,7 +154,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   focus: focusScenario, kind: kindScenario, pack: packScenario, tag: tagScenario, fresh: freshScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

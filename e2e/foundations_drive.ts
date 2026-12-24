@@ -1,6 +1,5 @@
 // foundations_drive.ts: measures style.css's foundations (decisions/0013)
-// in the chromium headless shell through playwright-core, pinned in the
-// import (decisions/0009), through one scenario, and prints one json report
+// in the chromium headless shell through playwright-core, locked by bun.lock (decisions/0028), through one scenario, and prints one json report
 // on stdout. foundations.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/foundations_drive.ts <url> <scenario>
@@ -27,7 +26,7 @@
 //	tokens      the 11 tokens as computed, dark and light
 //	type        the six text styles as computed, and the two fonts loaded
 //	page        burk's own page /, under its csp: the fonts it loads
-import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { join } from "node:path";
 
 // Run is a run of pixels showing one thing: bg, edge, accent or other.
@@ -338,7 +337,7 @@ async function paged(browser: Browser): Promise<Paged> {
   return { ...counts, fonts, background };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   switch (scenario) {
     case "frames-1x": report.result = await frames(browser, 1); break;

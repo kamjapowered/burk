@@ -43,7 +43,7 @@
 //	                                   button.empty-bag.button.frame.pressable
 //	                                   "empty the bag", and only then
 //	    section.keys.frame             h2 "keys", a .key per key
-import type { Page } from "playwright-core@1.56.1";
+import type { Page } from "playwright-core";
 
 // Row is one .tray-item as shown.
 export interface Row {

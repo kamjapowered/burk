@@ -1,7 +1,7 @@
 // bag_toggle_drive.ts: x puts in the bag or takes out, everywhere
 // (docs/design.md): the search's grid, the pack's grid, the asset page and the
 // chosen panel, the button saying which. steered in the chromium headless
-// shell through playwright-core, pinned in the import (decisions/0009),
+// shell through playwright-core, locked by bun.lock (decisions/0028),
 // through one scenario, at the figma frames' size; prints one json report
 // on stdout. bag_toggle.test.ts runs it with bun run.
 //
@@ -21,7 +21,7 @@
 //	asset   the gem's page: its button, x, x, then a reload
 //	chosen  the gem in the bag from /?q=pickup; /?q=door, which lacks it:
 //	        its bag slot clicked, x, x
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, viewport, watch } from "./asset_page";
 import { openPack } from "./pack_page";
@@ -227,7 +227,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   chosen: chosenScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

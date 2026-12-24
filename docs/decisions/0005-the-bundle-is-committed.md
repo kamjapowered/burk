@@ -13,7 +13,8 @@ compiler catches the agent's mistakes before the browser does", which needs `tsc
 install` working with go alone.
 
 **consequences.** after touching `view/ui/src`, `just js` before committing, or the
-gate goes red. the typescript version is bumped by hand in the justfile.
+gate goes red. the typescript version is bumped by hand in the justfile
+(since `0028`, in `package.json`).
 
 **revisit if** bun gains a type-checker, or the bundle grows past what a diff can
 carry (three.js stays vendored and separate, not bundled into `app.js`).

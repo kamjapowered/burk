@@ -1,5 +1,5 @@
 // asset_drive.ts: steers the asset page (/a/<id>) in the chromium headless
-// shell through playwright-core, pinned in the import (decisions/0009),
+// shell through playwright-core, locked by bun.lock (decisions/0028),
 // through one scenario, and prints one json report on stdout. asset.test.ts
 // runs it with bun run, as search.test.ts runs drive.ts.
 //
@@ -34,7 +34,7 @@
 //	        ui removed, then a reload
 //	back    /?q=cell scrolled down, a tile opened, then escape; again, then
 //	        the browser's back
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 
 // Shown is an image's <img> on the asset page once it has loaded.
@@ -483,12 +483,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   image, svg, audio, font, export: exported, tags, back,
 };
 
-const browser = await chromium.launch({
-  executablePath: process.env.BURK_CHROME,
-  headless: true,
-  // the audio scenario plays from a script, with no click on the controls.
-  args: ["--autoplay-policy=no-user-gesture-required"],
-});
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(5_000);

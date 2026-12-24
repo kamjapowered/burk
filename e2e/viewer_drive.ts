@@ -1,7 +1,7 @@
 // viewer_drive.ts: steers the asset page's main panel (decisions/0013,
 // docs/design.md: the viewer per kind and the error line) in the chromium
-// headless shell through playwright-core, pinned in the import
-// (decisions/0009), through one scenario, at the figma frames' size, and
+// headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), through one scenario, at the figma frames' size, and
 // prints one json report on stdout. viewer.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/viewer_drive.ts <url> <scenario>
@@ -31,7 +31,7 @@
 //	        pickup_extra.unitypackage
 //	error   grid.zip's Cells/cell_09500.ttf (bytes that are no font), then
 //	        an id no asset has
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { boxOf, idOf, openAsset, textOf, tokens, viewport, watch, type Box, type Tokens } from "./asset_page";
 
@@ -315,11 +315,7 @@ async function error(page: Page): Promise<Errored> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { image, audio, font, none, error };
 
-const browser = await chromium.launch({
-  executablePath: process.env.BURK_CHROME,
-  headless: true,
-  args: ["--autoplay-policy=no-user-gesture-required"],
-});
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

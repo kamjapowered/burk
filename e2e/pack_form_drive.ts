@@ -1,6 +1,6 @@
 // pack_form_drive.ts: what the pack page's licence form and side keep
 // (decisions/0017), in the chromium headless shell through playwright-core,
-// pinned in the import (decisions/0009), through one scenario, printing one
+// locked by bun.lock (decisions/0028), through one scenario, printing one
 // json report on stdout. pack_form.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/pack_form_drive.ts <url> <scenario>
@@ -10,7 +10,7 @@
 //	refused  meadow.zip's confirm, its PUT held then answered 400 by a route
 //	kept     meadow.zip: a radio picked, a label and a tag half typed, then
 //	         the image tab; then escape
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { viewport, watch } from "./asset_page";
 import { formOf, openPack, pick, type Form } from "./pack_page";
@@ -107,7 +107,7 @@ async function kept(page: Page): Promise<Kept> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { refused, kept };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

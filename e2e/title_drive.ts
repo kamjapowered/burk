@@ -1,5 +1,5 @@
 // title_drive.ts: the page title each screen sets, in the chromium headless
-// shell through playwright-core, pinned in the import (decisions/0009), on
+// shell through playwright-core, locked by bun.lock (decisions/0028), on
 // one page through every screen, and prints one json report on stdout.
 // search.test.ts runs it with bun run.
 //
@@ -9,7 +9,7 @@
 // /, find typed "pickup", /?tag=ui, /?q=pickup&tag=ui, /?q=pickup and its
 // gem opened by a double click, escape back to the grid, the pickup pack's
 // page, then /export.
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { idOf, viewport, watch } from "./asset_page";
 import { followed, retype } from "./find_page";
 
@@ -43,7 +43,7 @@ async function titled(page: Page, want: string): Promise<string> {
   return page.title();
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const gem = await idOf(url, "pickup_gem_blue", "assets/pickup.zip", "Sprites/pickup_gem_blue.png");
   const packs = (await (await fetch(`${url}/api/packs`)).json()) as { key: string; name: string }[];

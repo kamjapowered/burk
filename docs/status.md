@@ -1,14 +1,14 @@
 # status
 
-active: `m18`, foundation. next slice: `m18.4`, guarded toolchain (outline in `docs/roadmap.md`).
+active: `m18`, foundation. its slices are done, pending my sign-off; next is `h2`, issues `0001` to `0005`.
 
 ## where things are
 
 - the cli, the server and every screen are built (`docs/milestones/`).
 - the owner's pilot (`m15`) has not resumed.
-- `m18.1`, `m18.2` and `m18.3` are done; `m18.4` is next.
+- `m18.1` to `m18.4` are done.
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
-- `just e2e` took 150 s on 2026-12-24, over its 60 s budget, until `m18.4`.
+- `just e2e` took about 30 s on 2026-12-24, within its 60 s budget.
 
 ## open
 

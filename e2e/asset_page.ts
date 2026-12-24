@@ -24,7 +24,7 @@
 //	                                   input.tag-input and a keycap "enter"
 //	    section.keys.frame             h2 "keys", a .key per key: its .keycap
 //	                                   and what it does
-import type { Page } from "playwright-core@1.56.1";
+import type { Page } from "playwright-core";
 
 // Box is an element's bounding box, in css px.
 export interface Box {

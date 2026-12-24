@@ -2,12 +2,12 @@
 // is built, gen writes a synthetic root, burk serve runs on it with its
 // config and cache in a temp home, the config's games folder a temp folder
 // holding the games demo and other, and a drive script steers the chromium
-// headless shell through playwright-core, run with bun run (drive.ts says
-// why). screenshots go to a temp folder for the reviewer, never compared.
+// headless shell through playwright-core, run with bun run. the file's drives
+// share one browser (browser.ts). screenshots go to a temp folder for the reviewer, never compared.
 import { expect } from "bun:test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const repo = join(import.meta.dir, "..");
 
@@ -70,7 +70,7 @@ function chromeBinary(): string {
   if (!isShell(bin)) {
     throw new Error(
       `no chromium headless shell at BURK_CHROME=${JSON.stringify(given)}: run just e2e, ` +
-        `or install it with bunx playwright-core@1.56.1 install chromium-headless-shell`,
+        `or install it with bun run playwright-core install chromium-headless-shell`,
     );
   }
   return bin;
@@ -129,6 +129,7 @@ export async function serve(): Promise<Served> {
     return r.stdout.toString();
   };
   const stop = async () => {
+    await stopBrowser(tmp);
     server.kill();
     await server.exited;
     rmSync(tmp, { recursive: true, force: true });
@@ -140,6 +141,45 @@ export async function serve(): Promise<Served> {
     await stop();
     throw e;
   }
+}
+
+// the browser of each served root, started by its first drive.
+const browsers = new Map<string, { url: string; stop: () => Promise<void> }>();
+
+// browserURL is the websocket of s's browser. it waits without yielding, as
+// drive does: browser.ts writes the endpoint to a file.
+function browserURL(s: Served): string {
+  const key = dirname(s.games);
+  const running = browsers.get(key);
+  if (running !== undefined) return running.url;
+  const out = join(key, "browser.url");
+  const child = Bun.spawn(["bun", "run", join(import.meta.dir, "browser.ts")], {
+    cwd: repo,
+    env: { ...process.env, BURK_CHROME: s.chrome },
+    stdin: "pipe",
+    stdout: Bun.file(out),
+    stderr: "inherit",
+  });
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const url = existsSync(out) ? readFileSync(out, "utf8").match(/^(ws:\/\/\S+)\n/)?.[1] : undefined;
+    if (url !== undefined) {
+      const stop = async () => {
+        child.stdin.end();
+        await child.exited;
+      };
+      browsers.set(key, { url, stop });
+      return url;
+    }
+    Bun.sleepSync(20);
+  }
+  child.kill();
+  throw new Error("browser.ts printed no websocket endpoint");
+}
+
+async function stopBrowser(key: string): Promise<void> {
+  await browsers.get(key)?.stop();
+  browsers.delete(key);
 }
 
 // Driven is what every drive script reports, beside its own fields.
@@ -156,7 +196,7 @@ export function drive<R extends Driven>(s: Served, script: string, name: string,
   run(["mkdir", "-p", dir]);
   const r = Bun.spawnSync(["bun", "run", join(import.meta.dir, script), s.url, ...args], {
     cwd: repo,
-    env: { ...process.env, BURK_CHROME: s.chrome, BURK_E2E_SHOTS: dir },
+    env: { ...process.env, BURK_BROWSER: browserURL(s), BURK_E2E_SHOTS: dir },
     stdout: "pipe",
     stderr: "pipe",
   });

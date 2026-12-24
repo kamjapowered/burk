@@ -2,7 +2,7 @@
 // asset page opened from a grid, ← and → open the grid's previous and next
 // asset in place of the page (history replaced), and back returns to the
 // grid on the asset ended on. steered in the chromium headless shell
-// through playwright-core, pinned in the import (decisions/0009), through
+// through playwright-core, locked by bun.lock (decisions/0028), through
 // one scenario, at the figma frames' size; prints one json report on
 // stdout. asset_step.test.ts runs it with bun run.
 //
@@ -25,7 +25,7 @@
 //	sound   kenney's audio tab: theme_long.wav opened, played, then ←
 //	deep    /?q=cell, the grid's second page held back: the 200th slot
 //	        opened, →, the page let through, escape
-import { chromium, type Page, type Route } from "playwright-core@1.56.1";
+import { chromium, type Page, type Route } from "playwright-core";
 import { join } from "node:path";
 import { keysOf, openAsset, viewport, watch } from "./asset_page";
 import { openPack } from "./pack_page";
@@ -331,7 +331,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   deep: deepScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

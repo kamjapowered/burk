@@ -8,6 +8,13 @@ one go binary, local only.
     just install        # go install . into ~/go/bin
 
 burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
+the binary needs nothing else.
+
+to work on it, install the dev tools `bun.lock` pins, then the two browsers the
+checks drive:
+
+    bun install --frozen-lockfile
+    bun run playwright-core install chromium-headless-shell firefox
 
 ## commands
 
@@ -151,11 +158,11 @@ on demand.
 | `just run <args>` | runs burk from source |
 | `just test` | `go test -race ./...` |
 | `just lint` | `gofmt -l` (fails on any file listed) and `go vet` |
-| `just ts` | `tsc --noEmit` on `view/ui` (strict, its tests too), typescript 7.0.2 through `bunx`: no `node_modules` |
+| `just ts` | `tsc --noEmit` on `view/ui` (strict, its tests too), with the typescript `bun.lock` pins (`node_modules/.bin/tsc`) |
 | `just js` | `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`; run it after touching `view/ui/src`, and commit the bundle |
 | `just js-check` | fails when the committed `app.js` differs from a fresh bundle, and says to run `just js` |
 | `just js-test` | `bun test` over `view/ui` |
-| `just e2e` | the browser checks (`decisions/0009`): `bun test ./e2e` builds burk, writes synthetic packs, runs `burk serve` on them in a temp home and drives the chromium headless shell through `playwright-core@1.56.1`. `BURK_CHROME` is the browser, the binary or its `chromium_headless_shell-<n>` folder, by default the newest one in `~/Library/Caches/ms-playwright` on macOS, `$XDG_CACHE_HOME/ms-playwright` (`~/.cache/ms-playwright`) on linux; without one it says to run `bunx playwright-core@1.56.1 install chromium-headless-shell`. screenshots land in a temp folder it names |
+| `just e2e` | the browser checks (`decisions/0009`): `bun test ./e2e`, 8 files at once, builds burk, writes synthetic packs, runs `burk serve` on them in a temp home and drives the chromium headless shell and, for the core flows, firefox through the locked `playwright-core`, one browser per file. `BURK_CHROME` and `BURK_FIREFOX` are the browsers, each the binary or its `chromium_headless_shell-<n>` or `firefox-<n>` folder, by default the newest one in `~/Library/Caches/ms-playwright` on macOS, `$XDG_CACHE_HOME/ms-playwright` (`~/.cache/ms-playwright`) on linux; without one it says to run `bun run playwright-core install chromium-headless-shell` or `... install firefox`. screenshots land in a temp folder it names |
 | `just docs-check` | the docs: layout, line limits of `AGENTS.md` and `docs/status.md`, dead links, stale paths |
 | `just check` | docs-check, lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |

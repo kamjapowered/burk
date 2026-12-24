@@ -1,7 +1,7 @@
 // spot_seek_drive.ts: a tab switch while the grid still seeks a slot past
 // its loaded pages: the pages after the first are held back, so the seek is
 // slow enough to act during it. steered in the chromium headless shell
-// through playwright-core, pinned in the import (decisions/0009); prints one
+// through playwright-core, locked by bun.lock (decisions/0028); prints one
 // json report on stdout. spot_seek.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> bun run e2e/spot_seek_drive.ts <url> <scenario>
@@ -17,7 +17,7 @@
 //	        clicked and opened by enter before it lands; escape
 //	bag     audio: a sound put in the bag, a deep wav picked; all (seeking
 //	        it), scrolled, the bag's slot opened by a double click; escape
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { viewport, watch } from "./asset_page";
 
 // Seek is what a scenario read.
@@ -238,7 +238,7 @@ const scenarios: Record<string, (page: Page) => Promise<Seek | Back>> = {
   switch: switchScenario, click: clickScenario, arrow: arrowScenario, open: openScenario, bag: bagScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

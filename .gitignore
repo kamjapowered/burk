@@ -6,3 +6,6 @@
 
 # the browser checks' screenshots of the figma frames, for the reviewer
 /e2e/shots/
+
+# the dev tools bun.lock pins (decisions/0028)
+node_modules/

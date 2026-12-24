@@ -1,6 +1,6 @@
 // export_screen_drive.ts: steers the export screen (/export) in the chromium
-// headless shell through playwright-core, pinned in the import
-// (decisions/0009), at the figma frames' size, through one scenario, and
+// headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), at the figma frames' size, through one scenario, and
 // prints one json report on stdout. export_screen.test.ts runs it with bun
 // run; export_page.ts says what it reads.
 //
@@ -19,7 +19,7 @@
 //	        bag pressed
 //	keys    the screen opened from a search by the bag's counter, then esc;
 //	        loaded directly, then esc
-import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, viewport, watch } from "./asset_page";
 import { folderOf, lineIs, marksAre, screenOf, type Screen } from "./export_page";
@@ -204,7 +204,7 @@ async function keysScenario(browser: Browser): Promise<Keyed> {
   return { keys, fromSearch, direct: loaded };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   if (scenario === "states") report.result = await statesScenario(browser);
   else if (scenario === "keys") report.result = await keysScenario(browser);

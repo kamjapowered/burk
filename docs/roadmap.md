@@ -25,15 +25,7 @@ agreed owner decisions (2026-12-24):
 - track `docs/`, `AGENTS.md`, and `CLAUDE.md` in git
 - starting budgets: 8 s cold full index in `just real`, 60 s for `just e2e` (chromium full + firefox core flows)
 
-`m18.1` to `m18.3` are done: `milestones/m18.1.md`, `milestones/m18.2.md`, `milestones/m18.3.md`.
-
-### m18.4 — guarded toolchain (frozen)
-- [ ] minimal locked `package.json` and `bun.lock` pin `typescript` and `playwright-core` (`node_modules/` in `.gitignore`); `just ts` and `e2e/` use the locked local packages instead of repeated `bunx <pkg>@<ver>` pins (`decisions/0028`), while `GOWORK=off go build .` still produces a standalone binary serving embedded `view/ui/static/app.js` without Bun or network access
-- [ ] `e2e/` shares one browser instance per test file so `just e2e` finishes within the 60 s budget
-- [ ] one Firefox e2e file covers the core flows (search and grid keys, open asset, audio play and seek, font rendering, bag to export) with macOS and Linux Playwright Firefox lookup (plus `BURK_FIREFOX` override)
-- [ ] `domain/arch_test.go` enforces `decisions/0001` repo-wide (`view/` never imports `adapter/`, `adapter/` never imports `view/` or `cmd/`, one home per external dependency), proven by unit tests on planted violations
-- [ ] `view/http/contract_test.go` checks types, optionality (`omitempty` <-> `?`), and bidirectional parity between `view/http/api.go` and `view/ui/src/api.ts`, proven by unit tests on planted mismatches
-- [ ] `just check` (within the 60 s e2e budget), `just real`, and `just untouched <tester-sha>` are green
+`m18.1` to `m18.4` are done, pending my sign-off: `milestones/m18.1.md`, `milestones/m18.2.md`, `milestones/m18.3.md`, `milestones/m18.4.md`.
 
 ## horizon h2 — burk as a daily asset tool
 

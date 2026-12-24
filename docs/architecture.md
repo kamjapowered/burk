@@ -36,10 +36,10 @@ every dependency lives in one place. this is the allowlist, and nothing else:
 | `net/http` | `view/http/` | the browser's api |
 | `encoding/json` to disk | `adapter/conf/`, `adapter/gamedir/` | config, licences, manifests |
 | `os` env and home dir | `cmd/` | resolving paths. adapters get absolute paths |
-| typescript `tsc` 7.0.2 | `view/ui/`, via `bunx`, pinned | type-checking only |
+| typescript `tsc` | `view/ui/`, locked in `package.json` and `bun.lock` | type-checking only (`decisions/0028`) |
 | pixelify sans, karla (ofl woff2) | `view/ui/static/fonts/` | the ui's fonts (`decisions/0013`) |
-| `playwright-core` 1.56.1 | `e2e/`, pinned in the import | browser checks (`decisions/0009`) |
-| `archive/zip`, `image/*` writers | `testkit/` | synthetic packs; never imported by a non-test package |
+| `playwright-core` | `e2e/`, locked in `package.json` and `bun.lock` | browser checks (`decisions/0009`) |
+| `archive/zip`, `image/*` writers | `testkit/` | synthetic packs; never imported by a non-test package, except `e2e/gen` |
 
 a new library or format is a port in `domain/port/`, an implementation in `adapter/<name>/` and a line in `cmd/wire.go`. no other go modules and no image libraries.
 
@@ -81,5 +81,5 @@ the plan is a pure function in `domain/service` (selection, manifest, what is on
 - adapters: against zips and media built by `testkit/`. never a file from a real pack.
 - store: a temp db. handlers: `httptest`. `view/text`: golden files.
 - ts: `bun test` for the pure modules.
-- browser: `e2e/gen` writes a synthetic root, `burk serve` runs on it, `bun test e2e/` drives headless chromium. screenshots are for the reviewer, never compared.
+- browser: `e2e/gen` writes a synthetic root, `burk serve` runs on it, `just e2e` drives headless chromium, and firefox for the core flows: 8 files at once, one browser per file, within 60 s. screenshots are for the reviewer, never compared.
 - `just real`: a read-only run against the real collection with time budgets. not in the gate. run it when a change touches indexing, search or serving.

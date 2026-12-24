@@ -1,5 +1,5 @@
 // export_drive.ts: steers the export tray (/export) in the chromium headless
-// shell through playwright-core, pinned in the import (decisions/0009),
+// shell through playwright-core, locked by bun.lock (decisions/0028),
 // through one scenario, and prints one json report on stdout. export.test.ts
 // runs it with bun run, as search.test.ts runs drive.ts.
 //
@@ -45,7 +45,7 @@
 //	          then ../up, then sfx; a reload; the export run
 //	conflict  kenney's Sprites/roof.png and town pack's Tiles/roof.png into
 //	          the game other, then the second one's folder set to town
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -316,7 +316,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   conflict: conflictScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(5_000);

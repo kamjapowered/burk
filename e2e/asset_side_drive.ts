@@ -1,7 +1,6 @@
 // asset_side_drive.ts: steers the asset page's side column (decisions/0013,
 // docs/design.md: the pack and its facts, put in bag, open pack, tags, keys)
-// in the chromium headless shell through playwright-core, pinned in the
-// import (decisions/0009), through one scenario, at the figma frames' size,
+// in the chromium headless shell through playwright-core, locked by bun.lock (decisions/0028), through one scenario, at the figma frames' size,
 // and prints one json report on stdout. asset_side.test.ts runs it with bun
 // run. the page is asset_page.ts's.
 //
@@ -15,7 +14,7 @@
 //	bag    put in bag on the gem, twice, then x on the .unitypackage, then
 //	       open pack
 //	shots  every asset frame, light and dark, into <frames dir>
-import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { join } from "node:path";
 import { bagCount, boxOf, idOf, keysOf, openAsset, tokens, viewport, watch, type Box, type Tokens } from "./asset_page";
 
@@ -269,7 +268,7 @@ async function shotsScenario(browser: Browser): Promise<Shotted> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { pack: packScenario, bag: bagScenario };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   if (scenario === "shots") {
     report.result = await shotsScenario(browser);

@@ -1,5 +1,5 @@
 // pack_drive.ts: steers the pack page (/p/<key>) in the chromium headless
-// shell through playwright-core, pinned in the import (decisions/0009),
+// shell through playwright-core, locked by bun.lock (decisions/0028),
 // through one scenario, and prints one json report on stdout. pack.test.ts
 // runs it with bun run, as search.test.ts runs drive.ts.
 //
@@ -45,7 +45,7 @@
 //	         back; the asset's pack link; back; escape from the asset
 //	chip     the town pack's tag opened as a search; "roof" searched in it;
 //	         its chip cleared; /?q=roof&tag=medieval loaded
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 
 const townKey = "assets/town pack.zip";
@@ -405,7 +405,7 @@ async function chip(page: Page): Promise<Chipped> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { open, licence, tags, chip };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(5_000);

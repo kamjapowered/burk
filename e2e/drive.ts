@@ -1,15 +1,14 @@
-// drive.ts: opens the app in the chromium headless shell through
-// playwright-core, pinned in the import (decisions/0009), runs the searches
-// given, and prints one json report on stdout. search.test.ts runs it with
-// bun run: bun run installs a pinned import into bun's global cache when no
-// node_modules exists, bun test does not (bun 1.4.3, 2026-11-09).
+// drive.ts: opens the app in the file's shared chromium headless shell
+// (browser.ts) through playwright-core, locked by bun.lock (decisions/0028),
+// runs the searches given, and prints one json report on stdout.
+// search.test.ts runs it with bun run.
 //
-//	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/drive.ts <url> [<words>...]
+//	BURK_BROWSER=<websocket> BURK_E2E_SHOTS=<dir> bun run e2e/drive.ts <url> [<words>...]
 //
 // after each search it waits for /api/search's answer and for the grid to
 // show its hits: one .tile[data-id] each (the searches are small enough to
 // fit the view), and a .count naming the total.
-import { chromium } from "playwright-core@1.56.1";
+import { chromium } from "playwright-core";
 import { join } from "node:path";
 
 export interface Step {
@@ -30,7 +29,7 @@ export interface Report {
 const [url, ...searches] = process.argv.slice(2);
 const report: Report = { title: "", searchBar: false, steps: [], errors: [], failure: "" };
 const shots = process.env.BURK_E2E_SHOTS ?? "";
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));

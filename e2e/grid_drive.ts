@@ -1,5 +1,5 @@
 // grid_drive.ts: steers the grid in the chromium headless shell through
-// playwright-core, pinned in the import (decisions/0009), through one
+// playwright-core, locked by bun.lock (decisions/0028), through one
 // scenario, and prints one json report on stdout. grid.test.ts runs it with
 // bun run, as search.test.ts runs drive.ts.
 //
@@ -15,7 +15,7 @@
 //	keys    /?q=cell: a click on the first tile, the arrows, /, enter, escape
 //	thumbs  /?q=stone, /?q=door and /?q=cell, each until every tile's image
 //	        has loaded, watching what the page fetches
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 
 // Scrolled is the scroll scenario's report.
@@ -288,7 +288,7 @@ async function thumbs(page: Page): Promise<Thumbed> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, pack, keys, thumbs };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   // a step that cannot happen fails in seconds, well inside the test's timeout.

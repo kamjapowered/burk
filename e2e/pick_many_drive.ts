@@ -2,7 +2,7 @@
 // shift-arrows pick a range of slots, the side says how many, and x (or
 // the picked panel's button) puts them all in the bag or takes them all
 // out. steered in the chromium headless shell through playwright-core,
-// pinned in the import (decisions/0009), through one scenario, at the
+// locked by bun.lock (decisions/0028), through one scenario, at the
 // figma frames' size; prints one json report on stdout. pick_many.test.ts
 // runs it with bun run.
 //
@@ -24,7 +24,7 @@
 //	        shift →, enter, back; the ogg picked last, space; the gem
 //	        picked last, the image tab
 //	pack    the town pack: its slots t0, shift t2; x; esc
-import { chromium, type BrowserContext, type Page } from "playwright-core@1.56.1";
+import { chromium, type BrowserContext, type Page } from "playwright-core";
 import { join } from "node:path";
 import { viewport, watch } from "./asset_page";
 import { openPack } from "./pack_page";
@@ -269,7 +269,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   pack: packScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

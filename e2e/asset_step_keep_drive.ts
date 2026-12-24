@@ -1,14 +1,14 @@
 // asset_step_keep_drive.ts: a step keeps the asset page it leaves on screen
 // until the next one is read (asset_step.ts): no blank screen while → is
 // held. steered in the chromium headless shell through playwright-core,
-// pinned in the import (decisions/0009); prints one json report on stdout.
+// locked by bun.lock (decisions/0028); prints one json report on stdout.
 // asset_step_keep.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> bun run e2e/asset_step_keep_drive.ts <url> keep
 //
 // keep: /?q=cell, the first slot opened, then → 10 times, each waited for,
 // a MutationObserver counting the moments main held no section.asset.
-import { chromium } from "playwright-core@1.56.1";
+import { chromium } from "playwright-core";
 import { viewport, watch } from "./asset_page";
 
 // Kept is the keep scenario's report.
@@ -28,7 +28,7 @@ export interface Report {
 const [url] = process.argv.slice(2);
 const report: Report = { errors: [], failure: "", result: null };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await (await browser.newContext({ viewport })).newPage();
   page.setDefaultTimeout(10_000);

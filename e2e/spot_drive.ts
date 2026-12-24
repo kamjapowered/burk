@@ -2,8 +2,8 @@
 // spot (its scroll and its selected slot) while the query is the same, a
 // tab switch carries the selected asset to the new tab when that tab holds
 // it, and back from an asset puts the focus on its slot. steered in the
-// chromium headless shell through playwright-core, pinned in the import
-// (decisions/0009), through one scenario, at the figma frames' size; prints
+// chromium headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), through one scenario, at the figma frames' size; prints
 // one json report on stdout. spot.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/spot_drive.ts <url> <scenario>
@@ -23,7 +23,7 @@
 //	       and escape; then the words wav, and cell again, from find
 //	carry  /?q=cell: a wav deep in all picked; audio; → ; all
 //	pack   /p/<grid.zip>: as tabs, shorter; enter and escape from image
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { viewport, watch } from "./asset_page";
 import { openPack } from "./pack_page";
@@ -306,7 +306,7 @@ async function packScenario(page: Page): Promise<Packed> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { tabs: tabsScenario, carry: carryScenario, pack: packScenario };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

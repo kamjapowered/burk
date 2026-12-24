@@ -1,6 +1,5 @@
 // screen_drive.ts: steers the search screen (decisions/0013, docs/design.md)
-// in the chromium headless shell through playwright-core, pinned in the
-// import (decisions/0009), through one scenario, and prints one json report
+// in the chromium headless shell through playwright-core, locked by bun.lock (decisions/0028), through one scenario, and prints one json report
 // on stdout. screen.test.ts runs it with bun run, at the figma frames' size,
 // 1440×900.
 //
@@ -60,7 +59,7 @@
 //	states   / (start: every asset), its audio tab, the pack select alone
 //	         on pickup.zip, and /?q=zzzz (nothing found)
 //	shots    every search frame, light and dark, into <frames dir>
-import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { join } from "node:path";
 
 // Box is an element's bounding box, in css px.
@@ -749,7 +748,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   states: statesScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   if (scenario === "shots") {
     report.result = await shotsScenario(browser);

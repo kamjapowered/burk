@@ -1,7 +1,7 @@
 // pack_screen_drive.ts: steers the pack page's grid side (decisions/0013,
 // docs/design.md: the tabs with the pack's counts, the heading, the grid,
 // about with its tags, the keys) in the chromium headless shell through
-// playwright-core, pinned in the import (decisions/0009), through one
+// playwright-core, locked by bun.lock (decisions/0028), through one
 // scenario, at the figma frames' size, and prints one json report on
 // stdout. pack_screen.test.ts runs it with bun run. the page is
 // pack_page.ts's.
@@ -16,7 +16,7 @@
 //	kind  the town pack's image tab, a reload, the all tab
 //	keys  a click on a town slot and x; escape on the page loaded; escape
 //	      on the page opened from an asset's open pack
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { bagCount, boxOf, textOf, tokens, viewport, watch, type Box, type Tokens } from "./asset_page";
 import { openPack, packKeys, shownPack, tabsOf, tileIDs, type Tab } from "./pack_page";
@@ -235,7 +235,7 @@ async function keysScenario(page: Page): Promise<Keyed> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { page: pageScenario, kind: kindScenario, keys: keysScenario };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

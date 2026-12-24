@@ -25,9 +25,10 @@ lint:
     fi
     go vet ./...
 
-# type-check view/ui with tsc, pinned, from bun's cache (decisions/0005)
+# type-check view/ui with the tsc bun.lock pins (decisions/0028), installed by
+# bun install --frozen-lockfile
 ts:
-    bunx -p typescript@7.0.2 tsc --noEmit -p view/ui
+    node_modules/.bin/tsc --noEmit -p view/ui
 
 # bundle view/ui/src/main.ts into the committed view/ui/static/app.js
 js:
@@ -48,9 +49,11 @@ js-test:
     bun test ./view/ui
 
 # the browser checks (decisions/0009): burk serve on synthetic packs, driven
-# through playwright-core in the chromium headless shell at BURK_CHROME (the
-# binary or its chromium_headless_shell-<n> folder), by default the newest
-# one playwright installed
+# through the locked playwright-core in the chromium headless shell at
+# BURK_CHROME (the binary or its chromium_headless_shell-<n> folder) and in
+# firefox at BURK_FIREFOX (the binary or its firefox-<n> folder), each by
+# default the newest one playwright installed. 8 test files run at once, to
+# stay within 60 s
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -59,6 +62,21 @@ e2e:
     else
         cache="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
     fi
+    # newest prints the first hit of $2 in the installs named $1-<n>, newest
+    # first: an install with no browser in it does not hide an older one
+    newest() {
+        while IFS= read -r install; do
+            hit=$("$2" "$install")
+            if [ -n "$hit" ]; then echo "$hit"; return; fi
+        done < <(ls -d "$cache/$1"-[0-9]* 2>/dev/null | sort -Vr || true)
+    }
+    # firefox_in prints the executable firefox inside an install folder
+    firefox_in() {
+        for layout in firefox/firefox firefox/Nightly.app/Contents/MacOS/firefox; do
+            found="$1/$layout"
+            if [ -f "$found" ] && [ -x "$found" ]; then echo "$found"; return; fi
+        done
+    }
     # shell_in prints the executable headless shell inside an install folder
     shell_in() {
         for layout in linux64 mac-arm64 mac-x64; do
@@ -66,22 +84,29 @@ e2e:
             if [ -f "$found" ] && [ -x "$found" ]; then echo "$found"; return; fi
         done
     }
-    bin="${BURK_CHROME:-}"
-    if [ -z "$bin" ]; then
-        # newest first: an install with no shell in it does not hide an older one
-        while IFS= read -r install; do
-            bin=$(shell_in "$install")
-            if [ -n "$bin" ]; then BURK_CHROME="$bin"; break; fi
-        done < <(ls -d "$cache"/chromium_headless_shell-* 2>/dev/null | sort -Vr || true)
-    elif [ -d "$bin" ]; then
-        bin=$(shell_in "$bin")
+    chrome="${BURK_CHROME:-}"
+    if [ -z "$chrome" ]; then
+        chrome=$(newest chromium_headless_shell shell_in)
+    elif [ -d "$chrome" ]; then
+        chrome=$(shell_in "$chrome")
     fi
-    if [ ! -f "$bin" ] || [ ! -x "$bin" ]; then
+    if [ ! -f "$chrome" ] || [ ! -x "$chrome" ]; then
         echo "no chromium headless shell at BURK_CHROME=\"${BURK_CHROME:-}\" nor in $cache"
-        echo "install it with: bunx playwright-core@1.56.1 install chromium-headless-shell"
+        echo "install it with: bun run playwright-core install chromium-headless-shell"
         exit 1
     fi
-    BURK_CHROME="$BURK_CHROME" bun test ./e2e
+    firefox="${BURK_FIREFOX:-}"
+    if [ -z "$firefox" ]; then
+        firefox=$(newest firefox firefox_in)
+    elif [ -d "$firefox" ]; then
+        firefox=$(firefox_in "$firefox")
+    fi
+    if [ ! -f "$firefox" ] || [ ! -x "$firefox" ]; then
+        echo "no firefox at BURK_FIREFOX=\"${BURK_FIREFOX:-}\" nor in $cache"
+        echo "install it with: bun run playwright-core install firefox"
+        exit 1
+    fi
+    BURK_CHROME="$chrome" BURK_FIREFOX="$firefox" bun test --parallel=8 ./e2e
 
 # the docs: layout, line limits, links and paths (docs_check_test.go). the
 # variable skips the tests that run this recipe

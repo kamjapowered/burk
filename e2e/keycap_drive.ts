@@ -1,7 +1,7 @@
 // keycap_drive.ts: every keycap in a keys legend is a button that does its
 // key (docs/design.md), on the search, the asset page, the pack page and the
 // export screen. steered in the chromium headless shell through
-// playwright-core, pinned in the import (decisions/0009), through one
+// playwright-core, locked by bun.lock (decisions/0028), through one
 // scenario, at the figma frames' size; prints one json report on stdout.
 // keycap.test.ts runs it with bun run.
 //
@@ -24,7 +24,7 @@
 //	pack    the town pack loaded: arrows twice, x, enter; the sounds pack:
 //	        arrows, space; the town pack loaded again: esc
 //	export  /export loaded: esc
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { bagCount, idOf, openAsset, viewport, watch } from "./asset_page";
 import { openPack } from "./pack_page";
@@ -222,7 +222,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   export: exportScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

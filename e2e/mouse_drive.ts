@@ -1,8 +1,8 @@
 // mouse_drive.ts: the mouse does what the keys do (docs/design.md): a double
 // click opens a slot, a slot is a link the browser opens in a new tab, and
 // the side bag's slots select, open and take out. steered in the chromium
-// headless shell through playwright-core, pinned in the import
-// (decisions/0009), through one scenario, at the figma frames' size; prints
+// headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), through one scenario, at the figma frames' size; prints
 // one json report on stdout. mouse.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/mouse_drive.ts <url> <scenario>
@@ -29,7 +29,7 @@
 //	        town pack's slots
 //	bag     gem and rain.wav in the bag, /?q=pickup: the take-outs, a click
 //	        on each bag slot, then the gem taken out
-import { chromium, type BrowserContext, type Page } from "playwright-core@1.56.1";
+import { chromium, type BrowserContext, type Page } from "playwright-core";
 import { join } from "node:path";
 import { bagCount, idOf, viewport, watch } from "./asset_page";
 import { openPack, packPage } from "./pack_page";
@@ -242,7 +242,7 @@ async function bagScenario(page: Page): Promise<Bagged> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { double: doubleScenario, links: linksScenario, bag: bagScenario };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

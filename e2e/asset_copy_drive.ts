@@ -1,7 +1,7 @@
 // asset_copy_drive.ts: the asset page copies its id and its burk export
 // line for an agent (decisions/0007: on localhost the clipboard is a secure
 // context's), in the chromium headless shell through playwright-core,
-// pinned in the import (decisions/0009), the clipboard granted, one page
+// locked by bun.lock (decisions/0028), the clipboard granted, one page
 // through the scenario. prints one json report on stdout;
 // asset_side.test.ts runs it with bun run. the page is asset_page.ts's;
 // the copy controls sit in section.asset-pack after dl.facts:
@@ -18,7 +18,7 @@
 // on gen's root: the gem's page with no game chosen (copy id, copy
 // export), then with burk.game demo (copy export), sounds' rain.wav's and
 // pickup_sfx.flp's (kind other) pages, and pickup_extra.unitypackage's.
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { idOf, openAsset, viewport, watch } from "./asset_page";
 
 // Control is a copy button as shown.
@@ -88,7 +88,7 @@ async function press(page: Page, cls: string): Promise<Copied | null> {
   return { pressed, clipboard, later };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const ids = {
     gem: await idOf(url, "pickup_gem_blue", "assets/pickup.zip", "Sprites/pickup_gem_blue.png"),

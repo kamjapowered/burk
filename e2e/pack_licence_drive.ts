@@ -1,8 +1,8 @@
 // pack_licence_drive.ts: steers the pack page's licence (decisions/0013,
 // docs/design.md: one form, the candidates and "no licence file" as radios,
 // show all past three, the label, one confirm; the confirmed state) in the
-// chromium headless shell through playwright-core, pinned in the import
-// (decisions/0009), through one scenario, at the figma frames' size, and
+// chromium headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), through one scenario, at the figma frames' size, and
 // prints one json report on stdout. pack_licence.test.ts runs it with bun
 // run. the page is pack_page.ts's.
 //
@@ -15,7 +15,7 @@
 //	       kenney.zip's second candidate picked, labelled, confirmed, then
 //	       a reload
 //	shots  every pack frame, light and dark, into <frames dir>
-import { chromium, type Browser, type Page } from "playwright-core@1.56.1";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, viewport, watch } from "./asset_page";
 import { formOf, openPack, pick, type Form } from "./pack_page";
@@ -185,7 +185,7 @@ async function shotsScenario(browser: Browser): Promise<Shotted> {
   return { shots: out };
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   if (scenario === "shots") {
     report.result = await shotsScenario(browser);

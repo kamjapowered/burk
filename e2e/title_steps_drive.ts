@@ -1,13 +1,13 @@
 // title_steps_drive.ts: the page title as the history and the asset steps
-// move, in the chromium headless shell through playwright-core, pinned in
-// the import (decisions/0009), one page through the scenario; prints one
+// move, in the chromium headless shell through playwright-core, locked by
+// bun.lock (decisions/0028), one page through the scenario; prints one
 // json report on stdout. title_steps.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> bun run e2e/title_steps_drive.ts <url>
 //
 // on gen's root: /?q=pickup, its first tile opened by a double click, → and
 // ← on it, escape back, then /export, back and forward.
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { viewport, watch } from "./asset_page";
 
 // Stepped is each title, with the asset page's own heading beside it.
@@ -45,7 +45,7 @@ async function titled(page: Page, want: string): Promise<string> {
   return page.title();
 }
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

@@ -51,7 +51,7 @@
 //	                                   "label", its dd .licence-label, when
 //	                                   there is one
 //	    section.keys.frame             h2 "keys", a .key per key
-import type { Page } from "playwright-core@1.56.1";
+import type { Page } from "playwright-core";
 
 // Tab is one kind tab as shown.
 export interface Tab {

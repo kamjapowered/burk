@@ -2,8 +2,8 @@
 // pause in the typing, no enter needed; a burst of typing is one history
 // entry, so one back returns to the search before it; enter still searches
 // at once; an answer for words typed past never overwrites a newer one.
-// steered in the chromium headless shell through playwright-core, pinned in
-// the import (decisions/0009); prints one json report on stdout.
+// steered in the chromium headless shell through playwright-core, locked by
+// bun.lock (decisions/0028); prints one json report on stdout.
 // find.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> bun run e2e/find_drive.ts <url> <scenario>
@@ -19,7 +19,7 @@
 //	stale  /: "pi", its search held back, then "ckup" before it answers
 //	empty  /?q=pickup: find emptied
 //	asset  an asset page: "pickup" typed into find; then back
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { idOf, openAsset, viewport, watch } from "./asset_page";
 import { asked, back, FIND, followed, headed, read, retype, tiles, typeOn, type Found } from "./find_page";
 
@@ -209,7 +209,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   type: typeScenario, pause: pauseScenario, enter: enterScenario, stale: staleScenario, empty: emptyScenario, asset: assetScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();

@@ -3,7 +3,7 @@
 // slot is selected, a legend's keycap never keeps the focus, the keys act
 // on a bag slot the grid lacks, and a take out from the keyboard hands the
 // focus on. steered in the chromium headless shell through playwright-core,
-// pinned in the import (decisions/0009); prints one json report on stdout.
+// locked by bun.lock (decisions/0028); prints one json report on stdout.
 // bag_side.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/bag_side_drive.ts <url> <scenario>
@@ -15,7 +15,7 @@
 //	keycap  the arrows keycap clicked, then enter on the keyboard
 //	keys    rain.wav's bag slot clicked, then space; then enter
 //	takeout the gem's take out pressed with enter, then rain.wav's
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, viewport, watch } from "./asset_page";
 
@@ -154,7 +154,7 @@ const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = {
   takeout: takeoutScenario,
 };
 
-const browser = await chromium.launch({ executablePath: process.env.BURK_CHROME, headless: true });
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

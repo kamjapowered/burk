@@ -1,7 +1,7 @@
 // asset_leave_drive.ts: steers the asset page's sound as the page is left
 // and as space is typed into its fields (decisions/0016), in the chromium
-// headless shell through playwright-core, pinned in the import
-// (decisions/0009), and prints one json report on stdout.
+// headless shell through playwright-core, locked by bun.lock
+// (decisions/0028), and prints one json report on stdout.
 // asset_leave.test.ts runs it with bun run.
 //
 //	BURK_CHROME=<binary> BURK_E2E_SHOTS=<dir> bun run e2e/asset_leave_drive.ts <url> <scenario>
@@ -13,7 +13,7 @@
 //	       left by escape; opened again, played, left by the browser's back
 //	typed  a space typed into theme_long.wav's tag field, then into
 //	       pickup_pixel.ttf's sample field
-import { chromium, type Page } from "playwright-core@1.56.1";
+import { chromium, type Page } from "playwright-core";
 import { idOf, viewport, watch } from "./asset_page";
 
 // Left is the page's <audio> once the page is left: kept aside before.
@@ -115,11 +115,7 @@ async function typed(page: Page): Promise<Typing> {
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { leave, typed };
 
-const browser = await chromium.launch({
-  executablePath: process.env.BURK_CHROME,
-  headless: true,
-  args: ["--autoplay-policy=no-user-gesture-required"],
-});
+const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);

@@ -11,7 +11,7 @@
 //	button.tab[data-kind]       aria-selected="true" the active tab
 //	.tag-mark[data-tag]         the search's tag, removable
 //	select.pack-filter          the pack select
-import type { Page } from "playwright-core@1.56.1";
+import type { Page } from "playwright-core";
 
 // GAP is the ms between two keys of a burst: a person typing quickly. the
 // pause find waits for is longer than it, so a burst asks one search.
