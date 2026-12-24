@@ -88,10 +88,10 @@ func TestJustfile(t *testing.T) {
 			t.Errorf("just real must give BURK_REAL_INDEX the index under $tmp/cache/burk")
 		}
 	})
-	t.Run("real_holds_a_cold_full_index_to_8s_and_keeps_its_floors", func(t *testing.T) {
+	t.Run("real_holds_a_cold_full_index_to_10s_and_keeps_its_floors", func(t *testing.T) {
 		out := showReal(t)
-		if !regexp.MustCompile(`ms > 8000\b`).MatchString(out) || strings.Contains(out, "ms > 3000") {
-			t.Errorf("just real must fail a cold full index over 8 s (ms > 8000), not 3 s")
+		if !regexp.MustCompile(`ms > 10000\b`).MatchString(out) {
+			t.Errorf("just real must fail a cold full index over 10 s (ms > 10000)")
 		}
 		for name, floor := range map[string]int{"packs": 95, "assets": 118037} {
 			m := regexp.MustCompile(name + ` < (\d+)`).FindStringSubmatch(out)

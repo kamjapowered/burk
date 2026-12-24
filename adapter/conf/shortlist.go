@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 	"time"
 
 	"burk/domain/model"
@@ -15,10 +16,11 @@ import (
 
 // shortlistJSON is one shortlist in shortlists.json.
 type shortlistJSON struct {
-	Note      string              `json:"note,omitempty"`
-	CreatedAt time.Time           `json:"created_at"`
-	Closed    bool                `json:"closed"`
-	Items     []shortlistItemJSON `json:"items"`
+	Note      string    `json:"note,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	// a pointer tells a missing closed from false.
+	Closed *bool               `json:"closed"`
+	Items  []shortlistItemJSON `json:"items"`
 }
 
 type shortlistItemJSON struct {
@@ -42,6 +44,10 @@ func ReadShortlists(path string) (map[string]model.Shortlist, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("read shortlists %s: %w: fix or delete it", path, err)
 	}
+	// null decodes without an error, and leaves no map.
+	if raw == nil {
+		return nil, fmt.Errorf("read shortlists %s: want an object, not null: fix or delete it", path)
+	}
 	for name, r := range raw {
 		l, err := readShortlist(name, r)
 		if err != nil {
@@ -63,11 +69,27 @@ func readShortlist(name string, data []byte) (model.Shortlist, error) {
 	if e == nil {
 		return model.Shortlist{}, errors.New("want a shortlist, not null")
 	}
-	l := model.Shortlist{Note: e.Note, CreatedAt: e.CreatedAt.UTC(), Closed: e.Closed}
+	// the name first: a bad name is what to say, whatever else is missing.
+	if err := model.ShortlistName(name); err != nil {
+		return model.Shortlist{}, err
+	}
+	l := model.Shortlist{Note: e.Note, CreatedAt: e.CreatedAt.UTC()}
+	if e.Closed != nil {
+		l.Closed = *e.Closed
+	}
 	for _, it := range e.Items {
 		l.Items = append(l.Items, model.ShortlistItem{Locator: it.Locator, Status: it.Status})
 	}
-	return l, checkShortlist(name, l)
+	if err := checkShortlist(name, l); err != nil {
+		return model.Shortlist{}, err
+	}
+	if e.Closed == nil {
+		return model.Shortlist{}, errors.New("closed is missing")
+	}
+	if e.Items == nil {
+		return model.Shortlist{}, errors.New("items is missing or null")
+	}
+	return l, nil
 }
 
 // checkShortlist checks what reading and writing both refuse.
@@ -76,15 +98,25 @@ func checkShortlist(name string, l model.Shortlist) error {
 		return err
 	}
 	for _, it := range l.Items {
-		if it.Locator == "" {
-			return errors.New("an item has an empty locator")
+		if !isLocator(it.Locator) {
+			return fmt.Errorf("an item has the locator %q, not <pack>!/<path>", it.Locator)
 		}
 		if !it.Status.Valid() {
 			return fmt.Errorf("%s has the status %q, not %s, %s or %s",
 				it.Locator, it.Status, model.StatusPending, model.StatusPicked, model.StatusRejected)
 		}
 	}
+	if l.CreatedAt.IsZero() {
+		return errors.New("created_at is missing")
+	}
 	return nil
+}
+
+// isLocator says whether s is <pack>!/<path>. a pack inside a pack has more
+// than one !/, and the last part is the path of a file.
+func isLocator(s string) bool {
+	pack, path, found := strings.Cut(s, "!/")
+	return found && pack != "" && path != "" && !strings.HasSuffix(path, "!/")
 }
 
 // WriteShortlists writes shortlists as the shortlists.json at path, creating
@@ -96,7 +128,7 @@ func WriteShortlists(path string, shortlists map[string]model.Shortlist) error {
 		if err := checkShortlist(name, l); err != nil {
 			return fmt.Errorf("write shortlists %s: %w", path, err)
 		}
-		e := shortlistJSON{Note: l.Note, CreatedAt: l.CreatedAt.UTC(), Closed: l.Closed, Items: []shortlistItemJSON{}}
+		e := shortlistJSON{Note: l.Note, CreatedAt: l.CreatedAt.UTC(), Closed: &l.Closed, Items: []shortlistItemJSON{}}
 		for _, it := range l.Items {
 			e.Items = append(e.Items, shortlistItemJSON{Locator: it.Locator, Status: it.Status})
 		}

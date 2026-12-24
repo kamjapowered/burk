@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"burk/domain/model"
@@ -26,7 +28,7 @@ func newShortlistCreate() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "create <name> <id>...",
 		Short: "create a shortlist",
-		Args:  cobra.MinimumNArgs(1),
+		Args:  hintHelp(cobra.MinimumNArgs(1)),
 	}
 	note := c.Flags().String("note", "", "what the shortlist is for")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
@@ -44,7 +46,7 @@ func newShortlistCreate() *cobra.Command {
 
 // newShortlistList builds burk shortlist list, which needs no index.
 func newShortlistList() *cobra.Command {
-	c := &cobra.Command{Use: "list", Short: "list the shortlists", Args: cobra.NoArgs}
+	c := &cobra.Command{Use: "list", Short: "list the shortlists", Args: hintHelp(cobra.NoArgs)}
 	all := c.Flags().Bool("all", false, "closed ones too")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	c.RunE = func(c *cobra.Command, _ []string) error {
@@ -66,7 +68,7 @@ func newShortlistList() *cobra.Command {
 
 // newShortlistShow builds burk shortlist show, which refreshes first.
 func newShortlistShow() *cobra.Command {
-	c := &cobra.Command{Use: "show <name>", Short: "show a shortlist", Args: cobra.ExactArgs(1)}
+	c := &cobra.Command{Use: "show <name>", Short: "show a shortlist", Args: hintHelp(cobra.ExactArgs(1))}
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
@@ -88,7 +90,7 @@ func newShortlistShow() *cobra.Command {
 
 // newShortlistDecide builds burk shortlist decide, which needs no index.
 func newShortlistDecide() *cobra.Command {
-	c := &cobra.Command{Use: "decide <name>", Short: "pick, reject or reset items", Args: cobra.ExactArgs(1)}
+	c := &cobra.Command{Use: "decide <name>", Short: "pick, reject or reset items", Args: hintHelp(cobra.ExactArgs(1))}
 	var d model.Decisions
 	c.Flags().StringSliceVar(&d.Pick, "pick", nil, "ids to pick")
 	c.Flags().StringSliceVar(&d.Reject, "reject", nil, "ids to reject")
@@ -108,7 +110,7 @@ func newShortlistDecide() *cobra.Command {
 
 // newShortlistClose builds burk shortlist close, which needs no index.
 func newShortlistClose() *cobra.Command {
-	c := &cobra.Command{Use: "close <name>", Short: "close a shortlist", Args: cobra.ExactArgs(1)}
+	c := &cobra.Command{Use: "close <name>", Short: "close a shortlist", Args: hintHelp(cobra.ExactArgs(1))}
 	c.RunE = func(c *cobra.Command, args []string) error {
 		x, err := shortlistService()
 		if err != nil {
@@ -120,4 +122,14 @@ func newShortlistClose() *cobra.Command {
 		return text.ShortlistDone(c.OutOrStdout(), args[0], "closed")
 	}
 	return c
+}
+
+// hintHelp makes a refusal of check say what to run next.
+func hintHelp(check cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(c *cobra.Command, args []string) error {
+		if err := check(c, args); err != nil {
+			return fmt.Errorf("%w: run %s --help", err, c.CommandPath())
+		}
+		return nil
+	}
 }
