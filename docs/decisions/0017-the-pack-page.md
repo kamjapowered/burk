@@ -1,7 +1,7 @@
 # 0017 — the pack page (2026-11-10, agreed, delegated)
 
-**decision.** the pack page as built in m15.6, where figma and `design/ui.md`
-left a choice (`decisions/0014`). the tester's:
+**decision.** the pack page as built in m15.6, where figma and `docs/design.md`
+left a choice. the tester's:
 
 - the tabs count the pack's grid, its nested packs included (`/api/search?pack=`);
   the all tab is their sum; the tab is `?kind=` in the url.

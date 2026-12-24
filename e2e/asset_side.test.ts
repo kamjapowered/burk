@@ -1,5 +1,5 @@
 // the asset page's side column in a real browser (decisions/0013, 0009,
-// design/ui.md), on harness.ts's served root, driven by
+// docs/design.md), on harness.ts's served root, driven by
 // asset_side_drive.ts at the figma frames' size: page "4 · screens",
 // section asset. the pack with its facts, put in bag, open pack, the tags,
 // the keys; behaviour and structure, never pixels. the shots scenario

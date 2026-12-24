@@ -1,5 +1,5 @@
 // the pack page's licence as one form in a real browser (decisions/0013,
-// 0009, design/ui.md), on harness.ts's served root, driven by
+// 0009, docs/design.md), on harness.ts's served root, driven by
 // pack_licence_drive.ts at the figma frames' size: page "4 · screens",
 // section pack. the candidates and "no licence file" as radios, show all
 // past three, the label, one confirm; the confirmed state. behaviour and

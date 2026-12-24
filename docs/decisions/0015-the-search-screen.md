@@ -1,7 +1,7 @@
 # 0015 — the search screen (2026-11-10, agreed, delegated)
 
-**decision.** the search screen as built in m15.4, where figma and `design/ui.md`
-left a choice (`decisions/0014`). the tester's:
+**decision.** the search screen as built in m15.4, where figma and `docs/design.md`
+left a choice. the tester's:
 
 - the slot keeps the class `tile`; its face is `.face.frame`, `.selected`.
 - the chosen panel shows only while a slot is selected; its place is kept

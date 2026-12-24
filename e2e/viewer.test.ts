@@ -1,5 +1,5 @@
 // the asset page's main panel in a real browser (decisions/0013, 0009,
-// design/ui.md), on harness.ts's served root, driven by viewer_drive.ts at
+// docs/design.md), on harness.ts's served root, driven by viewer_drive.ts at
 // the figma frames' size: page "4 · screens", section asset, the viewer of
 // each kind (page "3 · components", viewer) and the error line. behaviour
 // and structure, never pixels. run by just e2e, which sets BURK_CHROME.

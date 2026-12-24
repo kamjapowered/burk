@@ -1,4 +1,4 @@
-// every keycap in a keys legend is a button that does its key (design/ui.md,
+// every keycap in a keys legend is a button that does its key (docs/design.md,
 // decisions/0020), on harness.ts's served root, driven by keycap_drive.ts: the
 // search, the asset page, the pack page and the export screen. a keycap
 // inside a button (put in bag x) is that button's, and not checked here.

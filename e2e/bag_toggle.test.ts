@@ -1,4 +1,4 @@
-// x puts in the bag or takes out, everywhere (design/ui.md), on harness.ts's
+// x puts in the bag or takes out, everywhere (docs/design.md), on harness.ts's
 // served root, driven by bag_toggle_drive.ts: the search's grid, the pack's
 // grid, the asset page and the chosen panel. the button says which, "put in
 // bag" or "take out", its keycap x, and the legend's x row says the same;

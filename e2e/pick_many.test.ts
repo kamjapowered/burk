@@ -1,4 +1,4 @@
-// picking many (design/ui.md), on harness.ts's served root, driven by
+// picking many (docs/design.md), on harness.ts's served root, driven by
 // pick_many_drive.ts: shift-click and shift-arrows pick a range of slots on
 // the search and the pack grid, every picked slot .selected; the side says
 // how many; x and the picked panel's button put them all in the bag, or

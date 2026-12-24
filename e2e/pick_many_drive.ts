@@ -1,4 +1,4 @@
-// pick_many_drive.ts: picking many (design/ui.md): shift-click and
+// pick_many_drive.ts: picking many (docs/design.md): shift-click and
 // shift-arrows pick a range of slots, the side says how many, and x (or
 // the picked panel's button) puts them all in the bag or takes them all
 // out. steered in the chromium headless shell through playwright-core,

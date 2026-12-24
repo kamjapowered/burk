@@ -27,7 +27,7 @@ asked for fewer parts, square pixels, checked contrast, every screen per kind, a
 cleaner dark mode and a plain licence flow. this is that version.
 
 **consequences.**
-- `design/ui.md` keeps behaviour and points here for the look; its old
+- `docs/design.md` keeps behaviour and points here for the look; its old
   "neutral greys, one accent, one bar" principles are gone.
 - the fonts are woff2 files under `view/ui/static/fonts/`, each with its OFL
   licence beside it. they are free fonts, not bought assets, so the repo may hold

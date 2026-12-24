@@ -1,4 +1,4 @@
-// the search screen in a real browser (decisions/0013, 0009, design/ui.md),
+// the search screen in a real browser (decisions/0013, 0009, docs/design.md),
 // on harness.ts's served root, driven by screen_drive.ts at the figma
 // frames' size. the frames are page "4 · screens", section search; what is
 // checked is behaviour and structure (roles, text, the tokens used, the

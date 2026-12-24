@@ -1,5 +1,5 @@
 // viewer_drive.ts: steers the asset page's main panel (decisions/0013,
-// design/ui.md: the viewer per kind and the error line) in the chromium
+// docs/design.md: the viewer per kind and the error line) in the chromium
 // headless shell through playwright-core, pinned in the import
 // (decisions/0009), through one scenario, at the figma frames' size, and
 // prints one json report on stdout. viewer.test.ts runs it with bun run.

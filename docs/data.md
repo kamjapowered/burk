@@ -1,0 +1,65 @@
+# data
+
+## where it lives
+
+| what | where | lifetime |
+| --- | --- | --- |
+| config: roots, games folder | `~/.config/burk/config.json` | the owner's, hand-edited |
+| confirmed licences | `~/.config/burk/licences.json` | the owner's, written by `burk licence` and the pack page |
+| tags | `~/.config/burk/tags.json` | the owner's (`decisions/0011`) |
+| index | `~/.cache/burk/index.db` | a cache |
+| thumbnails | `~/.cache/burk/thumbs/<crc32>-<size>.png` | a cache |
+| exported assets and manifest | `games/<name>/assets/` | the game's, committed with it |
+
+`XDG_CONFIG_HOME` and `XDG_CACHE_HOME` move the two folders (`decisions/0027`).
+
+the index is a cache (`decisions/0002`): no migrations. the schema version is `PRAGMA user_version`; a db with another version is rebuilt in one transaction under the write lock. nothing the owner decides goes in the db.
+
+```json
+{
+  "roots": ["~/piwa/kamjapowered/assets"],
+  "games": "~/piwa/kamjapowered/games"
+}
+```
+
+a root's name is its folder's name and must be unique.
+
+## packs, assets and ids
+
+- a pack is identified by its key: the root's name and its path, with `!/` stepping into a zip. its name is the basename without `.zip`, used for display and `--pack`. a `--pack` that matches several names is an error listing their keys.
+- an asset is a file in a pack. its locator is the pack key, `!/`, the path inside. its id is a hash of the locator (`decisions/0003`); a collision fails the index loudly. manifests store locators, never ids.
+- kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. image, audio and font are previewed.
+- every row keeps size, crc32 (from the zip's table; loose files get theirs on first read, again when mtime changes), and dimensions or duration when known.
+
+## indexing
+
+- every command first stats the roots and re-indexes only what changed, by size and mtime (`decisions/0004`). `burk index` does the same and prints what changed; `--full` drops the db first.
+- the index mirrors the roots of the run: a pack not under them is removed.
+- a changed pack is listed from the zip's table of contents, with no extraction; a nested zip is read whole into memory. rows are replaced per pack in one transaction.
+- image sizes and audio lengths are read in the same pass, from headers. a full index took 2.05 s (2026-11-09, `just real`).
+- sqlite runs in wal with a busy timeout, so `burk search` works while `burk serve` refreshes.
+
+## search
+
+- one fts5 table over the file name, folders, pack name and tags, tokenizer `unicode61`. results sort by fts rank, then path.
+- an asset's tags are its own, its pack's and those of the zips its pack is nested in. each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
+- a pack filter includes every zip nested in it: the key itself or the byte range `[<key>!/, <key>!0)`, never `LIKE`, so `_` and `%` match only themselves.
+- no word and no tag is every asset (`decisions/0019`). it never reads the fts index: it walks `assets_by_pack` or `assets_by_kind`, and counts come from `pack_kinds`. with words, `+` on kind and pack keeps the match leading.
+- pages are keyset on the search's order. a cursor carries the index's generation, bumped by every write; an older one is stale (409) and the grid starts over.
+- every page counts the whole search per kind, ignoring the kind filter, so a search is two queries. a pack's asset count is stored on its row.
+
+## export
+
+- `<game>` is a name looked up in the config's `games` folder, or a path (it holds a `/` or is `.`). the game folder must exist; burk never creates a game.
+- files go to `<game>/assets/<dir>/<basename>`; `<dir>` is `--to` or the kind's default (`images`, `audio`, `fonts`, `models`).
+- the manifest `assets/burk.json` is the source of truth and `assets/burk.md` is generated from it (`decisions/0006`). burk never touches a hand-written `LICENSE.md`.
+- an asset already there with its crc32 and size is not copied. a different file at the target is refused, naming its owner.
+- `burk export <game>` with no ids copies again whatever is missing or changed.
+
+## licences
+
+`domain/pack` ranks candidates from the index's paths (`licen[cs]e`, `copying`, `terms`, `credits`, `readme`), shallowest first. confirming writes `licences.json`, keyed by pack key: the chosen file or none, and an optional label.
+
+## browser state
+
+the selection, each asset's export folder and the game live in `sessionStorage` (`burk.selection`, `burk.folders`, `burk.game`).

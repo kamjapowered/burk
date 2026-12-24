@@ -1,82 +1,59 @@
 # burk
 
-a local tool to explore every asset pack i own and export assets into a game.
-go + sqlite (fts5) + typescript, one binary: `burk serve` for me in the browser,
-`burk search` / `info` / `export` for agents in the terminal.
+a local tool to explore every asset pack i own and export assets into a game. go, sqlite (fts5) and typescript in one binary: `burk serve` for me in the browser, `burk search`, `info` and `export` for agents in the terminal.
 
-this file holds only what the code cannot tell you. everything else is in `docs/`.
+start at `docs/status.md`.
 
-- read `docs/product/brief.md` first. it is the whole design: purpose, v1 / v2
-  scope, the settled stack, and the spike results that shaped it
-- vibecoded. you write the code, i direct and read it. the stack is settled
-  (go, sqlite + fts5 via `modernc.org/sqlite`, typescript bundled by `bun build`,
-  no framework, no `node_modules`). do not reopen it without a measured reason
-- scope is v1. nothing joins it unless a game needs it. scope creep is the
-  named risk
-- build with `GOWORK=off`. the parent `~/piwa/kamja/go.work` does not list burk
-- local only. most packs are paid and their licences forbid redistribution:
-  never copy assets, thumbnails or the index into this repo
-- the packs live in `~/piwa/kamja/assets` today. read them, never modify them
-- kamja context, only if needed: `~/piwa/kamja/docs/manifesto.md`. docs follow
-  `~/piwa/kamja/docs/stylebook.md`
+## rules
+
+- local only. most packs are paid and their licences forbid redistribution: never copy assets, thumbnails or the index into this repo.
+- the packs are in `~/piwa/kamjapowered/assets`. read them, never modify them.
+- test fixtures are built by the tests. never a file from a real pack, however small.
+- scope is in `docs/product.md`. nothing joins it unless a game needs it.
+- the stack is settled (`docs/decisions/0026-go-and-vanilla-typescript.md`). do not reopen it without a measured reason.
+- vibecoded: you write the code, i direct and read it.
+- backend first: a feature works from the terminal before it gets a screen. the cli is a real interface, not a debug tool.
+- commit, never push, with no co-author trailer or "generated with" line.
+- a new decision is marked `(proposed)` and stops the work until i agree.
+- no memories. `docs/` is the only source of truth.
+
+## check a change
+
+- `just check` is the gate. `just docs-check` checks the docs alone.
+- build with `GOWORK=off` (the justfile exports it): the parent `go.work` does not list burk.
+- after touching `view/ui/src`, run `just js`: `app.js` is committed.
+- `just real` when indexing, search or serving changed.
+
+## traps
+
+- layers: `view/` and `adapter/` point at `domain/`, `cmd/` wires them. `domain/arch_test.go` enforces it.
+- the index is a cache: no migrations. change `schema.sql` and bump the version.
+- json shapes are in `view/http/api.go`, mirrored by hand in `view/ui/src/api.ts`.
+- ids are locator hashes. manifests store locators, never ids.
 
 ## where things are
 
-- `docs/roadmap.md`: the open plan. start here after the brief. work happens in
-  numbered milestones; finished ones move to `docs/history/milestones.md`.
-- `docs/engineering/process.md`: how milestones get built: tester, builder,
-  reviewer, when to stop.
-- `docs/engineering/technical-design.md`: the layers, the packages, the data, the
-  cli, serving, export.
-- `docs/design/ui.md`: the screens and their rules.
-- `docs/decisions/`: decisions already weighed. read the relevant one before
-  "fixing" something that looks wrong.
+- `docs/status.md`: current state and what is next.
+- `docs/product.md`: purpose and scope.
+- `docs/architecture.md`: layers, dependencies, cli, serving, tests.
+- `docs/data.md`: files, packs, ids, index, search, export, licences.
+- `docs/design.md`: the screens and their rules.
+- `docs/process.md`: how milestones get built. read it before "build mN".
+- `docs/roadmap.md`: the open plan. `docs/milestones/`: finished ones, frozen.
+- `docs/decisions/`: read the relevant one before "fixing" something that looks wrong.
+- `docs/issues/`: what i want improved.
+- `docs/audits/`: dated studies.
 
-## how we work
+## laws
 
-- built by agents, as `docs/engineering/process.md` says. "build mN" or "build
-  phase x" makes you the orchestrator: per milestone a tester, a builder and a
-  reviewer, each a fresh subagent. read process.md before starting, and stop where
-  it says to stop.
-- commit, never push (`decisions/0010`). two commits per milestone:
-  `mN: tests — <title>`, then `mN: <title>`. no `Co-Authored-By` trailer, no
-  "generated with" line: i am the only author.
-- a builder never edits the tester's tests. a test that looks wrong is reported,
-  not fixed. `just untouched <sha>` checks it.
-- no auto-memory. don't write memories. `docs/` is the only source of truth.
-- decisions are proposed, then recorded. a new decision is marked `(proposed)`
-  and stops the loop until i agree. during the ui rebuild (m15.2–m15.7) agents decide and
-  record without stopping (`decisions/0014`).
-- backend first. every feature works from the terminal (`burk …`) before it gets
-  a screen. the agents' cli is a real interface, not a debug tool.
-- a file exists only from the milestone that needs it. record what was built,
-  decided and deferred in the roadmap entry.
-- `just check` must be green before a milestone is done.
-- read `docs/engineering/rulebook.md` before any work: how to read the code,
-  write docs and code, and report to the next session.
-
-## layering (enforced by `domain/arch_test.go`)
-
-    view/  ──►  domain/  ◄──  adapter/        cmd/ wires both
-
-- `domain/` imports the stdlib and itself, minus `net/http`, `database/sql`,
-  `archive/zip`, `os`, `os/exec`. it sees packs as `io/fs.FS`.
-- each dependency has one home: cobra in `cmd/`, sqlite in `adapter/store/`,
-  `archive/zip` in `adapter/packfs/`, `net/http` in `view/http/`, tsc and bun in
-  `view/ui/`. the full table is in the technical design. a new one = a port, an
-  adapter, a line in `cmd/wire.go`.
-- `view/http` (browser) and `view/text` (agents) call the same services. neither
-  holds logic the other lacks.
-
-## conventions that bite
-
-- test fixtures are built by the tests (`archive/zip`, generated images and
-  audio). never a file from a real pack, not even a small one: the repo must never
-  hold a bought asset.
-- the index is a cache (`decisions/0002`). no migrations: change `schema.sql`,
-  bump the version. nothing the owner decides goes in the db.
-- `app.js` is committed (`decisions/0005`). after touching `view/ui/src`, run
-  `just js`. `bun build` does not type-check: `just check` runs `tsc` via `bunx`.
-- json shapes live in `view/http/api.go`, mirrored by hand in
-  `view/ui/src/api.ts`; `contract_test.go` catches a missing field.
-- ids are locator hashes (`decisions/0003`). manifests store locators, never ids.
+- [layout](/Users/vistor/piwa/hall/laws/repos/0001_layout.md)
+- [docs](/Users/vistor/piwa/hall/laws/repos/0002_docs.md)
+- [issues](/Users/vistor/piwa/hall/laws/repos/0003_issues.md)
+- [copy](/Users/vistor/piwa/hall/laws/repos/0004_copy.md), for `README.md`
+- [multi-agent](/Users/vistor/piwa/hall/laws/multi-agent/0000_index.md)
+- [contracts and briefs](/Users/vistor/piwa/hall/laws/multi-agent/0005_contracts-and-briefs.md)
+- [token budget](/Users/vistor/piwa/hall/laws/multi-agent/0007_token-budget.md)
+- [ui, figma, playwright](/Users/vistor/piwa/hall/laws/multi-agent/0008_ui-figma-playwright.md)
+- [stack](/Users/vistor/piwa/hall/laws/webapps/0001_stack.md), with the deviation in `docs/decisions/0026`
+- [verification](/Users/vistor/piwa/hall/laws/webapps/0003_verification.md)
+- [design](/Users/vistor/piwa/hall/laws/webapps/0005_design.md), with the exception in `docs/decisions/0030`

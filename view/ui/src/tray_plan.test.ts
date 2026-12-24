@@ -1,4 +1,4 @@
-// the export screen's words (design/ui.md, figma's export frames): the plan
+// the export screen's words (docs/design.md, figma's export frames): the plan
 // panel's counts and its one line, the bag's count, and what a row says of
 // a conflict's owner.
 import { describe, expect, test } from "bun:test";

@@ -1,4 +1,4 @@
-// search.ts: the search screen's main column (decisions/0013, design/ui.md):
+// search.ts: the search screen's main column (decisions/0013, docs/design.md):
 // the kind tabs over a framed panel holding "n found", or "n assets" for
 // every asset (decisions/0019), the tag mark and the grid; or nothing
 // found's line.

@@ -1,5 +1,5 @@
 // asset_side_drive.ts: steers the asset page's side column (decisions/0013,
-// design/ui.md: the pack and its facts, put in bag, open pack, tags, keys)
+// docs/design.md: the pack and its facts, put in bag, open pack, tags, keys)
 // in the chromium headless shell through playwright-core, pinned in the
 // import (decisions/0009), through one scenario, at the figma frames' size,
 // and prints one json report on stdout. asset_side.test.ts runs it with bun

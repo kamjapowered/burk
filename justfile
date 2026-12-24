@@ -83,8 +83,13 @@ e2e:
     fi
     BURK_CHROME="$BURK_CHROME" bun test ./e2e
 
+# the docs: layout, line limits, links and paths (docs_check_test.go). the
+# variable skips the tests that run this recipe
+docs-check:
+    BURK_DOCS_CHECK_NESTED=1 go test -count=1 -run '^TestDocs' .
+
 # the gate: a milestone is done only when this is green
-check: lint ts js-check js-test test e2e
+check: docs-check lint ts js-check js-test test e2e
 
 # install burk into ~/go/bin
 install:

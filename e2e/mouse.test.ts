@@ -1,4 +1,4 @@
-// the mouse does what the keys do (design/ui.md, decisions/0020), on harness.ts's
+// the mouse does what the keys do (docs/design.md, decisions/0020), on harness.ts's
 // served root, driven by mouse_drive.ts: a double click opens a slot, a slot
 // is a link to its asset page, and the side bag's slots select, open and
 // take out. behaviour and structure, never pixels. the keys legend's

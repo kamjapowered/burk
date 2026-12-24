@@ -1,5 +1,5 @@
 // bag_side_drive.ts: the side's bag stays put and its keys follow the
-// chosen panel (design/ui.md, decisions/0020): the bag never moves when a
+// chosen panel (docs/design.md, decisions/0020): the bag never moves when a
 // slot is selected, a legend's keycap never keeps the focus, the keys act
 // on a bag slot the grid lacks, and a take out from the keyboard hands the
 // focus on. steered in the chromium headless shell through playwright-core,

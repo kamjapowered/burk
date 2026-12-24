@@ -1,5 +1,5 @@
 // bag_toggle_drive.ts: x puts in the bag or takes out, everywhere
-// (design/ui.md): the search's grid, the pack's grid, the asset page and the
+// (docs/design.md): the search's grid, the pack's grid, the asset page and the
 // chosen panel, the button saying which. steered in the chromium headless
 // shell through playwright-core, pinned in the import (decisions/0009),
 // through one scenario, at the figma frames' size; prints one json report

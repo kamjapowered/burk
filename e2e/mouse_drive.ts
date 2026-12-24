@@ -1,4 +1,4 @@
-// mouse_drive.ts: the mouse does what the keys do (design/ui.md): a double
+// mouse_drive.ts: the mouse does what the keys do (docs/design.md): a double
 // click opens a slot, a slot is a link the browser opens in a new tab, and
 // the side bag's slots select, open and take out. steered in the chromium
 // headless shell through playwright-core, pinned in the import

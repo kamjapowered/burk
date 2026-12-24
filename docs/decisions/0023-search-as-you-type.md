@@ -1,7 +1,7 @@
 # 0023 — search as you type (2026-11-10, agreed, delegated)
 
 **decision.** find searches as it is typed into, where the entry and
-`design/ui.md` left a choice (`decisions/0014`). the tester's
+`docs/design.md` left a choice. the tester's
 (`e2e/find*.test.ts`):
 
 - **a short pause, then the search.** the url and the grid follow find once

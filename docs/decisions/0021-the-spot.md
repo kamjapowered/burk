@@ -1,8 +1,7 @@
 # 0021 — the spot (2026-11-10, agreed, delegated)
 
 **decision.** a tab's **spot** is where its grid was left: its scroll and its
-selected asset. as built in m15.10, where `design/ui.md` left a choice
-(`decisions/0014`). the tester's:
+selected asset. as built in m15.10, where `docs/design.md` left a choice. the tester's:
 
 - a tab keeps its spot while the query is the same (`sameQuery`: the screen,
   words, pack and tag; the kind alone differs), restored on a tab click and on

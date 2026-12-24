@@ -1,4 +1,4 @@
-// asset_step_drive.ts: moving without going back (design/ui.md): on an
+// asset_step_drive.ts: moving without going back (docs/design.md): on an
 // asset page opened from a grid, ← and → open the grid's previous and next
 // asset in place of the page (history replaced), and back returns to the
 // grid on the asset ended on. steered in the chromium headless shell

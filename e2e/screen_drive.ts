@@ -1,4 +1,4 @@
-// screen_drive.ts: steers the search screen (decisions/0013, design/ui.md)
+// screen_drive.ts: steers the search screen (decisions/0013, docs/design.md)
 // in the chromium headless shell through playwright-core, pinned in the
 // import (decisions/0009), through one scenario, and prints one json report
 // on stdout. screen.test.ts runs it with bun run, at the figma frames' size,

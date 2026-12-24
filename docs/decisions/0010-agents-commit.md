@@ -1,7 +1,7 @@
 # 0010 — agents commit, the owner pushes (2026-11-09, agreed)
 
 **decision.** agents commit to `main` locally, two commits per milestone (tests,
-then code, `engineering/process.md`). they never push. commits use the owner's git
+then code, `docs/process.md`). they never push. commits use the owner's git
 identity and carry **no `Co-Authored-By` trailer**, so github shows the owner as the
 only contributor.
 

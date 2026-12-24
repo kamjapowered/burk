@@ -1,7 +1,7 @@
 # 0025 — picking many (2026-11-10, agreed, delegated)
 
 **decision.** shift-click and shift-arrows pick a range, x bags it, as built
-in m15.14, where `design/ui.md` left a choice (`decisions/0014`). the
+in m15.14, where `docs/design.md` left a choice. the
 tester's (`grid_pick.test.ts`, `side_picked.test.ts`, `e2e/pick_many*`):
 
 - the **anchor** is the last plain selection; the picked are the loaded

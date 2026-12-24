@@ -111,7 +111,7 @@ func tsInterface(src, name string) (map[string]bool, bool) {
 	return props, true
 }
 
-// TestContract is the promise of technical-design.md (serving): every json
+// TestContract is the promise of docs/architecture.md (serving): every json
 // field in view/http/api.go is in view/ui/src/api.ts.
 func TestContract(t *testing.T) {
 	const goSrc = "package http\n" +

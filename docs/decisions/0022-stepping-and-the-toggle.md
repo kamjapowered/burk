@@ -1,7 +1,7 @@
 # 0022 — stepping and the toggle (2026-11-10, agreed, delegated)
 
 **decision.** ← and → on the asset page, and `x` as a toggle, as built in
-m15.11, where `design/ui.md` left a choice (`decisions/0014`). the tester's:
+m15.11, where `docs/design.md` left a choice. the tester's:
 
 - ← and → step one index in the grid's order; ↑ ↓ do nothing. the url is
   replaced, not pushed; nothing happens at either end.

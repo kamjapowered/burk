@@ -1,0 +1,84 @@
+# architecture
+
+one go binary: `burk serve` is a localhost server, every other command runs and exits. nothing runs in the background.
+
+```
+   me (browser)                 agents (terminal)
+        │                              │
+   view/ui  (ts, embedded)        cmd/  (cobra: flags, wiring)
+        │ fetch /api, /raw, /thumb     │
+   view/http  (net/http)          view/text  (plain text, --json)
+        └──────────────┬───────────────┘
+                 domain/service  ── through domain/port
+                       │
+   adapter/  store (sqlite+fts5) · packfs (zip, nested zip, dir) · probe
+             thumb · conf · gamedir
+```
+
+## layers
+
+    view/  ──►  domain/  ◄──  adapter/        cmd/ wires both
+
+- `domain/` imports the stdlib and itself, minus `net/http`, `database/sql`, `archive/zip`, `os` and `os/exec`. `domain/arch_test.go` enforces it (`decisions/0001`).
+- the domain sees packs only as `io/fs.FS`, so a zip, a nested zip and a folder are the same thing to it.
+- `view/http` and `view/text` call the same services. neither holds logic the other lacks.
+
+## dependencies
+
+every dependency lives in one place. this is the allowlist, and nothing else:
+
+| dependency | only in | for |
+| --- | --- | --- |
+| `github.com/spf13/cobra` | `cmd/` | commands, flags, help |
+| `modernc.org/sqlite` and `database/sql` | `adapter/store/` | the index, fts5 |
+| `archive/zip` | `adapter/packfs/` | reading packs |
+| `image/*` decoders, audio headers | `adapter/probe/`, `adapter/thumb/` | metadata, thumbnails |
+| `net/http` | `view/http/` | the browser's api |
+| `encoding/json` to disk | `adapter/conf/`, `adapter/gamedir/` | config, licences, manifests |
+| `os` env and home dir | `cmd/` | resolving paths. adapters get absolute paths |
+| typescript `tsc` 7.0.2 | `view/ui/`, via `bunx`, pinned | type-checking only |
+| pixelify sans, karla (ofl woff2) | `view/ui/static/fonts/` | the ui's fonts (`decisions/0013`) |
+| `playwright-core` 1.56.1 | `e2e/`, pinned in the import | browser checks (`decisions/0009`) |
+| `archive/zip`, `image/*` writers | `testkit/` | synthetic packs; never imported by a non-test package |
+
+a new library or format is a port in `domain/port/`, an implementation in `adapter/<name>/` and a line in `cmd/wire.go`. no other go modules and no image libraries.
+
+## the command line
+
+    burk search [terms] [--type K] [--pack P] [--tag W] [--limit N] [--after C] [--json]
+    burk info <id|pack> [--json]
+    burk packs [--unlicensed] [--json]
+    burk licence <pack> [--file <path>] [--label <text>]
+    burk tag <id|pack> <word>... [--remove]
+    burk export <game> [<id>...] [--to <dir>] [--dry-run] [--json]
+    burk index [--full] [--root <path>]
+    burk serve [--addr 127.0.0.1:8095]
+
+plain text is the default: one line per hit, columns two spaces apart, nothing decorative, so a hundred hits stay a few hundred tokens. errors go to stderr with a non-zero exit and say what to run next.
+
+## serving
+
+- `serve` binds loopback only and checks the `Host` header; writes accept only `application/json` (`decisions/0007`). the api takes a pack's key, never its name, as one escaped path segment.
+- `POST /api/export` takes a game by name only and calls the same service as `burk export`, so every guard is the cli's. the api never restores a manifest.
+- `/api/search` clamps `limit` to 2,000; the cli has no cap.
+- serve keeps each zip on disk open, reopened when its size or mtime changes. a nested zip is read into memory on demand. the cli opens per command.
+- `/raw/{id}`: a deflated entry cannot be read from the middle, so it is decompressed whole into an lru capped at 256 MB and served with `http.ServeContent`, which lets audio seek. svg is only ever shown through `<img>`, where its scripts do not run.
+- `/thumb/{id}`: images with both sides up to 256 px are served as they are. larger ones are scaled nearest-neighbour and cached. a decode over 256 MB is refused before it starts, and two run at once.
+- `view/http/api.go` holds every json shape the browser reads. `view/ui/src/api.ts` mirrors them by hand, and `view/http/contract_test.go` fails when a field is missing.
+
+## the browser app
+
+typescript, no framework. `bun build` bundles `view/ui/src/main.ts` into `view/ui/static/app.js`, committed and embedded so `go build` needs no bun (`decisions/0005`). bun does not type-check; `just ts` does. the screens and their rules are in `docs/design.md`.
+
+## export
+
+the plan is a pure function in `domain/service` (selection, manifest, what is on disk) and is where its tests go.
+
+## tests
+
+- domain: table tests over `fstest.MapFS`. pack rules, kinds, ids, licence ranking and the export plan carry the weight.
+- adapters: against zips and media built by `testkit/`. never a file from a real pack.
+- store: a temp db. handlers: `httptest`. `view/text`: golden files.
+- ts: `bun test` for the pure modules.
+- browser: `e2e/gen` writes a synthetic root, `burk serve` runs on it, `bun test e2e/` drives headless chromium. screenshots are for the reviewer, never compared.
+- `just real`: a read-only run against the real collection with time budgets. not in the gate. run it when a change touches indexing, search or serving.

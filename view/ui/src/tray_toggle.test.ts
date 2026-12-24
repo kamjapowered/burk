@@ -1,4 +1,4 @@
-// x puts in the bag or takes out (design/ui.md): toggleSelection on a fake
+// x puts in the bag or takes out (docs/design.md): toggleSelection on a fake
 // store, and the verb the button and the legend's x row say.
 import { describe, expect, test } from "bun:test";
 import { bagVerb, FOLDERS_KEY, SELECTION_KEY, selectedIDs, setFolder, toggleSelection } from "./tray";

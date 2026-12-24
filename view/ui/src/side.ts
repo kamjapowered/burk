@@ -1,5 +1,5 @@
 // side.ts: the search screen's side column, aside.side (decisions/0013,
-// design/ui.md): the selected asset while a slot is selected (chosen.ts),
+// docs/design.md): the selected asset while a slot is selected (chosen.ts),
 // or how many are picked (picked.ts), the bag, and the keys that work there. a bag slot is picked by a click (its slot in
 // the grid, or its asset in the chosen panel), opened by a double click,
 // and taken out by its corner's button.

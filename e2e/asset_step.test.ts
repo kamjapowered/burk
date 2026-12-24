@@ -1,4 +1,4 @@
-// moving without going back (design/ui.md), on harness.ts's served root,
+// moving without going back (docs/design.md), on harness.ts's served root,
 // driven by asset_step_drive.ts: on an asset page opened from a grid (the
 // search or a pack), ← and → open the grid's previous and next asset,
 // replacing the url, and one back returns to the grid on the asset ended

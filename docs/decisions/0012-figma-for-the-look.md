@@ -1,11 +1,9 @@
 # 0012 — the look is shaped in figma (2026-11-10, agreed)
 
-replaces `decisions/0008`.
-
 **decision.** burk's screens get their look in a figma file the owner links.
-an agent drafts it first, from `design/ui.md` and the screens as built (the e2e
+an agent drafts it first, from `docs/design.md` and the screens as built (the e2e
 screenshots); the owner refines it there; then agents build that version.
-figma holds the look: layout, spacing, type, colour, states. `design/ui.md` keeps
+figma holds the look: layout, spacing, type, colour, states. `docs/design.md` keeps
 the rules and the behaviour (keys, routes, what each screen must show), and the
 code stays the truth of what is built. figma variables carry the same names as
 the tokens in `style.css` (`--bg`, `--surface`, `--line`, `--ink`, `--muted`,
@@ -13,8 +11,7 @@ the tokens in `style.css` (`--bg`, `--surface`, `--line`, `--ink`, `--muted`,
 
 **why.** the pilot (m15, 2026-11-09): the owner found the screens needed a lot of
 improvement. judging them only in the browser after they are built put every
-visual decision on the agents; the owner wants to shape them first. 0008's own
-"revisit if" names this case.
+visual decision on the agents; the owner wants to shape them first.
 
 **consequences.**
 - the stack does not change: no framework, no packages, `h()` and `style.css`.

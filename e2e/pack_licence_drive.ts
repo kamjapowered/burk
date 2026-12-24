@@ -1,5 +1,5 @@
 // pack_licence_drive.ts: steers the pack page's licence (decisions/0013,
-// design/ui.md: one form, the candidates and "no licence file" as radios,
+// docs/design.md: one form, the candidates and "no licence file" as radios,
 // show all past three, the label, one confirm; the confirmed state) in the
 // chromium headless shell through playwright-core, pinned in the import
 // (decisions/0009), through one scenario, at the figma frames' size, and

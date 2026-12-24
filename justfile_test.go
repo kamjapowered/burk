@@ -33,7 +33,7 @@ func TestJustfile(t *testing.T) {
 		}
 	})
 	// the real collection's searches: at least the spike's counts, each
-	// within 5 ms (product/brief.md, spikes).
+	// within 5 ms (docs/audits/index-performance.md).
 	t.Run("real_runs_the_spike_searches_footstep_door_and_tree", func(t *testing.T) {
 		out, err := just(t, ".", "--show", "real")
 		if err != nil {

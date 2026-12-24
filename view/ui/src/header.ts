@@ -1,4 +1,4 @@
-// header.ts: the bar on every screen (decisions/0013, design/ui.md): the
+// header.ts: the bar on every screen (decisions/0013, docs/design.md): the
 // logo, the find field (its / key; it searches as it is typed into), the pack select, and three counters:
 // coins (the assets in the index), jars (its packs) and the bag, whose
 // counter opens /export.

@@ -1,4 +1,4 @@
-// the export screen in a real browser (decisions/0013, 0009, design/ui.md),
+// the export screen in a real browser (decisions/0013, 0009, docs/design.md),
 // on harness.ts's served root, driven by export_screen_drive.ts at the figma
 // frames' size: page "4 · screens", section export. the game select and its
 // folder, a row per asset (slot, name, pack, folder field, target, plan

@@ -1,4 +1,4 @@
-// tray_plan.ts: the export screen's words for a plan (design/ui.md,
+// tray_plan.ts: the export screen's words for a plan (docs/design.md,
 // decisions/0018): the request a plan is asked with, what a row says of
 // its step, the plan panel's counts and its one line, the bag's count.
 import { numberText } from "./bar";

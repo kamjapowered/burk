@@ -4,7 +4,7 @@
 `domain/` imports the stdlib and itself, minus `net/http`, `database/sql`,
 `archive/zip`, `os` and `os/exec`; it sees packs only as `io/fs.FS`.
 `domain/arch_test.go` enforces it with an allowlist. every dependency has exactly
-one package that may import it (the table in `engineering/technical-design.md`).
+one package that may import it (the table in `docs/architecture.md`).
 the go modules are `modernc.org/sqlite` and `github.com/spf13/cobra`, nothing else.
 
 **why.** the owner asked for a clean architecture with localized dependencies, and

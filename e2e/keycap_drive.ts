@@ -1,5 +1,5 @@
 // keycap_drive.ts: every keycap in a keys legend is a button that does its
-// key (design/ui.md), on the search, the asset page, the pack page and the
+// key (docs/design.md), on the search, the asset page, the pack page and the
 // export screen. steered in the chromium headless shell through
 // playwright-core, pinned in the import (decisions/0009), through one
 // scenario, at the figma frames' size; prints one json report on stdout.

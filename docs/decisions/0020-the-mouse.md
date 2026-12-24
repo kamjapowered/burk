@@ -1,7 +1,7 @@
 # 0020 — the mouse (2026-11-10, agreed, delegated)
 
 **decision.** the mouse does what the keys do, as built in m15.9, where
-`design/ui.md` left a choice (`decisions/0014`). the tester's:
+`docs/design.md` left a choice. the tester's:
 
 - a slot is `a.tile[href=/a/<id>]`, the id escaped. a plain click selects
   and keeps the page; ctrl, cmd and middle click are the browser's (a new

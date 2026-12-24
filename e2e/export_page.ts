@@ -1,5 +1,5 @@
 // export_page.ts: what export_screen_drive.ts reads of the export screen
-// (/export, decisions/0013, design/ui.md, figma's export frames). nothing
+// (/export, decisions/0013, docs/design.md, figma's export frames). nothing
 // here runs on import. the bar, the tokens and the errors are
 // asset_page.ts's; export_drive.ts keeps the tray's older checks.
 //

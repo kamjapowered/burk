@@ -15,7 +15,7 @@ building its screen.
   belongs to the art. pixel art is drawn with `image-rendering: pixelated`, on the
   checkerboard (`--tile` and `--check`, 16 px squares; 8 px in a bag slot).
 - **fixed slots**: 128 px face + 24 px name, gap 16, so virtualization stays
-  arithmetic (`engineering/technical-design.md`).
+  arithmetic.
 - **one click, one answer.** hover does nothing. a click selects a slot (its gap
   included), a double click or enter opens it; space plays (or pauses) audio;
   `x` puts it in the bag or takes it out. a slot is a link to `/a/<id>`: ctrl, cmd or middle
@@ -107,8 +107,3 @@ it and keeps the game), **empty bag** ("the bag is empty", the
 not drawn in figma, built in the same language: the error line (the font did
 not load, a server error) in `--accent` under the heading, on the asset page;
 choose a game, on the export screen.
-
-## v2
-
-- **glb**: on the asset page the viewer gains an orbit view (three.js); its grid
-  slot shows a thumbnail rendered once by the browser.

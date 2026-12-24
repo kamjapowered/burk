@@ -1,5 +1,5 @@
 // pack_page.ts: what pack_screen_drive.ts and pack_licence_drive.ts share
-// about the pack page (/p/<key>, decisions/0013, design/ui.md): opening it,
+// about the pack page (/p/<key>, decisions/0013, docs/design.md): opening it,
 // reading its tabs, heading, side and licence form. nothing here runs on
 // import: a drive file runs its scenario when loaded. the tokens, boxes and
 // errors are asset_page.ts's.

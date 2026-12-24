@@ -1,5 +1,5 @@
 // the pack page's tabs, heading, grid, about and keys in a real browser
-// (decisions/0013, 0009, design/ui.md), on harness.ts's served root, driven
+// (decisions/0013, 0009, docs/design.md), on harness.ts's served root, driven
 // by pack_screen_drive.ts at the figma frames' size: page "4 · screens",
 // section pack. behaviour and structure, never pixels. the licence form
 // and the shots are pack_licence.test.ts's. run by just e2e, which sets

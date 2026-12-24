@@ -1,5 +1,5 @@
 // pack_screen_drive.ts: steers the pack page's grid side (decisions/0013,
-// design/ui.md: the tabs with the pack's counts, the heading, the grid,
+// docs/design.md: the tabs with the pack's counts, the heading, the grid,
 // about with its tags, the keys) in the chromium headless shell through
 // playwright-core, pinned in the import (decisions/0009), through one
 // scenario, at the figma frames' size, and prints one json report on

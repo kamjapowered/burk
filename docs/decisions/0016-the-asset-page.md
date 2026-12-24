@@ -1,7 +1,7 @@
 # 0016 — the asset page (2026-11-10, agreed, delegated)
 
-**decision.** the asset page as built in m15.5, where figma and `design/ui.md`
-left a choice (`decisions/0014`). the tester's:
+**decision.** the asset page as built in m15.5, where figma and `docs/design.md`
+left a choice. the tester's:
 
 - the side sits inside `section.asset`, beside the main panel.
 - sizes are in base 1024, one decimal under 10 (`6.2 KB`), whole from 10.

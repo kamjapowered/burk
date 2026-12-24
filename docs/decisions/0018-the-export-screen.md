@@ -1,7 +1,7 @@
 # 0018 — the export screen (2026-11-10, agreed, delegated)
 
-**decision.** the export screen as built in m15.7, where figma and `design/ui.md`
-left a choice (`decisions/0014`). the tester's:
+**decision.** the export screen as built in m15.7, where figma and `docs/design.md`
+left a choice. the tester's:
 
 - the side sits inside `section.tray`, beside the main panel.
 - the target is the file inside `assets/`, without the `assets/` prefix figma

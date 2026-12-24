@@ -1,5 +1,5 @@
 // asset_page.ts: what viewer_drive.ts and asset_side_drive.ts share about
-// the asset page (/a/<id>, decisions/0013, design/ui.md): finding an
+// the asset page (/a/<id>, decisions/0013, docs/design.md): finding an
 // asset's id, opening its page, the tokens, boxes and the page's errors.
 // nothing here runs on import: a drive file runs its scenario when loaded.
 //

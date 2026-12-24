@@ -1,7 +1,7 @@
 # 0024 — small finishes (2026-11-10, agreed, delegated)
 
-**decision.** three finishes where the entry and `design/ui.md` left a
-choice (`decisions/0014`). the tester's (`e2e/title_drive.ts`,
+**decision.** three finishes where the entry and `docs/design.md` left a
+choice. the tester's (`e2e/title_drive.ts`,
 `e2e/asset_copy_drive.ts`, `e2e/export_screen.test.ts`):
 
 - **the title names the screen**, then ` · burk`: a search its words, else
