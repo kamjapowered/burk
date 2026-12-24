@@ -33,7 +33,8 @@ export function urlOfQuery(q: SearchQuery): string {
 
 // renderPackFilter is the pack filter: a select.pack-filter whose first
 // option, value "", is all packs, then an option per pack, its value the
-// key and its text the name, the selected one marked selected. a change
+// key and its text the name (an unreadable pack's says so), the selected
+// one marked selected. a change
 // picks the chosen key, or none (undefined) for every pack.
 export function renderPackFilter(packs: Pack[], selected: string | undefined, pick: (key: string | undefined) => void): HTMLElement {
   const option = (value: string, text: string) =>
@@ -46,7 +47,7 @@ export function renderPackFilter(packs: Pack[], selected: string | undefined, pi
       onchange: () => pick(select.value === "" ? undefined : select.value),
     },
     option("", "all packs"),
-    ...packs.map((p) => option(p.key, p.name)),
+    ...packs.map((p) => option(p.key, p.error === undefined ? p.name : `${p.name} (unreadable)`)),
   );
   return select;
 }

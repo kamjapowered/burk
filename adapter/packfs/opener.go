@@ -3,6 +3,7 @@ package packfs
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"errors"
 	"fmt"
 	"io"
@@ -36,6 +37,30 @@ func (Opener) OpenRoot(path string) (port.FS, error) {
 // through its file, its table of contents only; a zip inside a zip cannot be
 // read from the middle, so it is read whole into memory.
 func (Opener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
+	z, err := openZip(fsys, name)
+	if err != nil && badZip(err) {
+		err = &port.BadZip{Err: err}
+	}
+	return z, err
+}
+
+// badZip says whether err is about the zip's bytes, not about reaching them.
+func badZip(err error) bool {
+	var corrupt flate.CorruptInputError
+	var internal flate.InternalError
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &corrupt) || errors.As(err, &internal) {
+		return true
+	}
+	for errors.Unwrap(err) != nil {
+		err = errors.Unwrap(err)
+	}
+	// archive/zip exports no sentinel for some of its errors, and an offset
+	// a corrupt table makes negative fails in the reader under it.
+	return strings.HasPrefix(err.Error(), "zip: ") || strings.HasSuffix(err.Error(), "negative offset")
+}
+
+// openZip is OpenZip, its errors not yet told apart.
+func openZip(fsys fs.FS, name string) (port.Zip, error) {
 	f, err := fsys.Open(name)
 	if err != nil {
 		return nil, fmt.Errorf("open zip %s: %w", name, err)

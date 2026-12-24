@@ -19,7 +19,7 @@ figma: `https://www.figma.com/design/MGkQCc0VBcrv59htvRy0XD/burk`. page `4 · sc
 
 ## every screen
 
-the bar on all of them: logo, `find` field (`/`), `pack` select, three counters (coins: assets in the index, jars: packs, bag: assets in the bag). find searches as it is typed into, a short pause after the last key, one history entry per burst; the pack select applies on change (`decisions/0023`). each screen titles the page: the words, `tag <tag>` or `every asset`, the file, the pack, `export`, then ` · burk` (`decisions/0024`).
+the bar on all of them: logo, `find` field (`/`), `pack` select, three counters (coins: assets in the index, jars: packs, bag: assets in the bag). find searches as it is typed into, a short pause after the last key, one history entry per burst; the pack select applies on change (`decisions/0023`). an unreadable pack is `(unreadable)` there, and picking it opens its page. each screen titles the page: the words, `tag <tag>` or `every asset`, the file, the pack, `export`, then ` · burk` (`decisions/0024`).
 
 - search · results (`/?q=`): kind tabs (all, image, audio, font, model, archive, other) with counts, the active one joined to the panel; heading "n found" and the tag filter as a removable mark; the grid. side: the selected asset while a slot is selected (name, kind with dimensions or duration, pack, licence; open on enter, or for audio play / stop on space; put in bag), the bag (its slots, at least 10, "export to a game"), keys. the details are `decisions/0015`.
 - search · one kind: a tab other than all is active.

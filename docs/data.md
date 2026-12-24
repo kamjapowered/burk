@@ -38,7 +38,7 @@ a root's name is its folder's name and must be unique.
 - every command first stats the roots and re-indexes only what changed, by size and mtime (`decisions/0004`). `burk index` does the same and prints what changed; `--full` drops the db first.
 - the index mirrors the roots of the run: a pack not under them is removed.
 - a changed pack is listed from the zip's table of contents, with no extraction; a nested zip is read whole into memory. rows are replaced per pack in one transaction.
-- a zip that cannot be read, nested or not, is a pack with no assets, its size, mtime and an `error` (`decisions/0029`). the run that reads it warns on stderr; it is read again when its size or mtime changes. a system error (permissions, the disk) still stops the run.
+- a zip that cannot be read, nested or not, is a pack with no assets, its size, mtime and an `error` (`decisions/0029`). the run that reads it warns on stderr; it is read again when its size or mtime changes. any other error (permissions, the disk) still stops the run. writing an unreadable zip removes the packs nested in it in the same transaction.
 - image sizes and audio lengths are read in the same pass, from headers. a full index took 2.05 s (2026-11-09, `just real`).
 - sqlite runs in wal with a busy timeout, so `burk search` works while `burk serve` refreshes.
 

@@ -6,10 +6,12 @@ package http
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"mime"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +31,7 @@ type server struct {
 	x      *service.Index
 	roots  []model.Root
 	static fs.FS
+	warn   io.Writer // where a refresh says which packs it could not read
 	// refreshing lets one refresh run at a time: two requests at once would
 	// read the same packs twice.
 	refreshing sync.Mutex
@@ -38,7 +41,7 @@ type server struct {
 // out of the packs under roots, and the app's files from static (index.html, app.js,
 // style.css, css/, fonts/, sprites/), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
-	s := &server{x: x, roots: roots, static: static}
+	s := &server{x: x, roots: roots, static: static, warn: os.Stderr}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/search", s.search)
 	mux.HandleFunc("GET /api/assets/{id}", s.asset)

@@ -255,7 +255,7 @@ function renderPackFilter(packs, selected, pick) {
     class: "pack-filter",
     "aria-label": "pack",
     onchange: () => pick(select.value === "" ? undefined : select.value)
-  }, option("", "all packs"), ...packs.map((p) => option(p.key, p.name)));
+  }, option("", "all packs"), ...packs.map((p) => option(p.key, p.error === undefined ? p.name : `${p.name} (unreadable)`)));
   return select;
 }
 function numberText(n) {
@@ -2297,6 +2297,13 @@ function boot() {
   function redraw() {
     grid.update(viewOfGrid(grid.element)).catch(say);
   }
+  function toUnreadable(key) {
+    if (key === undefined || !listed.some((p) => p.key === key && p.error !== undefined))
+      return false;
+    history.replaceState(history.state, "", packPath(key));
+    route(true);
+    return true;
+  }
   function showPackFilter(q) {
     bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, q: bar.words.value, pack })));
   }
@@ -2321,6 +2328,8 @@ function boot() {
     return true;
   }
   function showSearch(fresh) {
+    if (toUnreadable(queryOfURL(location.search).pack))
+      return;
     const mine = ++shown;
     message.replaceChildren();
     side.forgetPacks();
@@ -2444,9 +2453,11 @@ function boot() {
   listing.then((p) => {
     listed = p;
     bar.showPacks(p);
-    if (location.pathname === "/")
-      showPackFilter(queryOfURL(location.search));
-    else if (keyOfPackPath(location.pathname) !== null)
+    if (location.pathname === "/") {
+      const q = queryOfURL(location.search);
+      if (!toUnreadable(q.pack))
+        showPackFilter(q);
+    } else if (keyOfPackPath(location.pathname) !== null)
       showPackFilter({ q: "" });
   }).catch(say);
 }

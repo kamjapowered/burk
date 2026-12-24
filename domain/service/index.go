@@ -9,7 +9,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"burk/domain/model"
@@ -285,19 +284,21 @@ func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) er
 	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
 }
 
-// unreadable writes p with no assets and why it could not be read. an error
-// of the system (permissions, the disk) stops the run instead: its end
-// changes neither size nor mtime, so the zip would never be tried again.
+// unreadable writes p with no assets and why it could not be read, when err
+// is a port.BadZip. any other error (permissions, the disk) stops the run:
+// its end changes neither size nor mtime, so the zip would never be tried
+// again.
 func (r *refresh) unreadable(p model.Pack, mtime time.Time, err error) error {
-	var errno syscall.Errno
-	if errors.As(err, &errno) {
+	var bad *port.BadZip
+	if !errors.As(err, &bad) {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
 	// the opener's wrapping names the file, which p's key already does.
-	if cause := errors.Unwrap(err); cause != nil {
-		err = cause
+	why := bad.Err
+	if cause := errors.Unwrap(why); cause != nil {
+		why = cause
 	}
-	p.Error = err.Error()
+	p.Error = why.Error()
 	r.done.Unreadable = append(r.done.Unreadable, p)
 	return r.write(port.Stamped{Pack: p, ModTime: mtime})
 }

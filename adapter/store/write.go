@@ -18,7 +18,8 @@ func (s *Store) ReplacePack(p model.Pack, assets []model.Asset) error {
 
 // ReplaceStamped replaces the pack's row, its stamps and all its assets, in
 // one transaction. an id already held by another locator fails it, naming
-// both.
+// both. an unreadable pack takes the packs nested in it out with it, so a
+// run stopped after this write leaves none behind.
 func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	p := st.Pack
 	if st.ModTimes != nil && len(st.ModTimes) != len(st.Assets) {
@@ -35,6 +36,11 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	}()
 	if err := clearPack(tx, p.Key); err != nil {
 		return err
+	}
+	if p.Error != "" {
+		if err := clearNested(tx, p.Key); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets, tags_fingerprint, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets), st.Tags.Fingerprint, p.Error); err != nil {
@@ -95,6 +101,33 @@ func clearPack(tx *sql.Tx, key string) error {
 	} {
 		if _, err := tx.Exec(q, key); err != nil {
 			return fmt.Errorf("index %s: clear: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// clearNested clears every pack nested in the pack with key: those keyed in
+// [<key>!/, <key>!0).
+func clearNested(tx *sql.Tx, key string) error {
+	rows, err := tx.Query(`SELECT key FROM packs WHERE key >= ? AND key < ?`, key+"!/", key+"!0")
+	if err != nil {
+		return fmt.Errorf("index %s: list its nested packs: %w", key, err)
+	}
+	defer rows.Close()
+	var nested []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return fmt.Errorf("index %s: list its nested packs: %w", key, err)
+		}
+		nested = append(nested, k)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("index %s: list its nested packs: %w", key, err)
+	}
+	for _, k := range nested {
+		if err := clearPack(tx, k); err != nil {
+			return err
 		}
 	}
 	return nil

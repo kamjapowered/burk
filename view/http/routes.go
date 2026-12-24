@@ -60,7 +60,10 @@ var rawTypes = map[string]string{
 func (s *server) refresh() error {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
-	_, err := s.x.Run(s.roots, false)
+	done, err := s.x.Run(s.roots, false)
+	for _, p := range done.Unreadable {
+		fmt.Fprintf(s.warn, "warning: %s is unreadable: %s\n", p.Key, p.Error)
+	}
 	return err
 }
 

@@ -28,12 +28,21 @@ type Entry struct {
 	CRC32 uint32
 }
 
+// BadZip is the error of a zip whose bytes are not a readable archive: empty,
+// truncated or corrupt. any other error of OpenZip is not the zip's content.
+type BadZip struct{ Err error }
+
+func (e *BadZip) Error() string { return e.Err.Error() }
+
+func (e *BadZip) Unwrap() error { return e.Err }
+
 // Opener opens roots and the zips under them.
 type Opener interface {
 	// OpenRoot opens the folder at path, absolute. a missing path, or one
 	// that is not a folder, is an error naming it.
 	OpenRoot(path string) (FS, error)
 	// OpenZip opens the zip called name inside fsys, a root or another zip.
-	// a zip nested in a zip is read whole into memory.
+	// a zip nested in a zip is read whole into memory. a zip that cannot be
+	// read for what it holds is a *BadZip.
 	OpenZip(fsys fs.FS, name string) (Zip, error)
 }

@@ -16,7 +16,7 @@ import { createGrid, PAGE, viewOfGrid } from "./grid";
 import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
-import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage } from "./pack";
+import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage, packPath } from "./pack";
 import { listenScreenKeys } from "./screen_keys";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
@@ -103,6 +103,15 @@ function boot(): void {
     grid.update(viewOfGrid(grid.element)).catch(say);
   }
 
+  // toUnreadable shows the pack page in place of a search of an unreadable
+  // pack, which holds nothing: the page says why. false for any other search.
+  function toUnreadable(key: string | undefined): boolean {
+    if (key === undefined || !listed.some((p) => p.key === key && p.error !== undefined)) return false;
+    history.replaceState(history.state, "", packPath(key));
+    route(true);
+    return true;
+  }
+
   function showPackFilter(q: SearchQuery): void {
     // the words are find's: typed and not yet searched, they are kept.
     bar.showPackFilter(renderPackFilter(listed, q.pack, (pack) => go({ ...q, q: bar.words.value, pack })));
@@ -136,6 +145,7 @@ function boot(): void {
   // showSearch shows the search in the url: the grid as it was left when
   // it holds that search and fresh is false, else the search run again.
   function showSearch(fresh: boolean): void {
+    if (toUnreadable(queryOfURL(location.search).pack)) return;
     const mine = ++shown;
     message.replaceChildren();
     // a pack's licence may have been confirmed since: its page is one click away.
@@ -262,7 +272,10 @@ function boot(): void {
     .then((p) => {
       listed = p;
       bar.showPacks(p);
-      if (location.pathname === "/") showPackFilter(queryOfURL(location.search));
+      if (location.pathname === "/") {
+        const q = queryOfURL(location.search);
+        if (!toUnreadable(q.pack)) showPackFilter(q);
+      }
       else if (keyOfPackPath(location.pathname) !== null) showPackFilter({ q: "" });
     })
     .catch(say);
