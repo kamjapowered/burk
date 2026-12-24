@@ -76,7 +76,7 @@ export function asked(page: Page): string[] {
 // ms apart (gap 0: at once); "" clears it with a backspace.
 export async function retype(page: Page, words: string, gap = GAP): Promise<void> {
   await page.locator(FIND).click();
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   if (words === "") await page.keyboard.press("Backspace");
   else await page.keyboard.type(words, { delay: gap });
 }

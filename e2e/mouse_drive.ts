@@ -181,7 +181,7 @@ async function linksScenario(page: Page): Promise<Linked> {
   const slot = (id: string) => page.locator(`.tile[data-id="${id}"]`);
   const plainTab = await tabbed(page, context, gem, () => slot(gem).click());
   const selected = await page.locator(".tile.selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-id") ?? ""));
-  const ctrl = await tabbed(page, context, coin, () => slot(coin).click({ modifiers: ["Control"] }));
+  const ctrl = await tabbed(page, context, coin, () => slot(coin).click({ modifiers: ["ControlOrMeta"] }));
   const middle = await tabbed(page, context, heart, () => slot(heart).click({ button: "middle" }));
   await shot(page, "links");
   await openPack(page, url, townKey);
