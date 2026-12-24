@@ -28,21 +28,7 @@ done: `milestones/m19.1.md` (audio metadata), `milestones/m19.2.md` (3d metadata
 
 ### m20: 3d & animation previews + thumbnails (`issues/0003`)
 
-agreed decisions: `decisions/0031` (three.js lazy static bundle `viewer3d.js`), `decisions/0032` (browser-rendered 3d thumbnails cached on disk via `PUT /api/thumbs/{id}`).
-
-`m20.1` (browser 3d & animation viewer) is done: `milestones/m20.1.md`.
-
-#### m20.2: cached 3d thumbnails
-- [x] `domain/service` and `adapter/thumb` support reading and saving cached PNG thumbnails for `.glb` and `.fbx` assets under `~/.cache/burk/thumbs/<crc32>-<size>.png`, validating PNG magic/decodability and bounding upload size (<= 2 MiB)
-- [x] `GET /thumb/{id}` serves the cached PNG for `.glb`/`.fbx` when present (404 when uncached), and `PUT /api/thumbs/{id}` accepts and persists a valid PNG for `.glb`/`.fbx` (obeying the server's write guard, rejecting non-3d assets, invalid PNGs, and oversized bodies)
-- [x] in `burk serve`, `.glb` and `.fbx` grid tiles show `/thumb/{id}` when cached without loading `/static/viewer3d.js`; when uncached, visible tiles render a framed 3/4 PNG via `viewer3d.js` (bounded queue, reusing one offscreen WebGL context, posing animated models cleanly), upload it via `PUT /api/thumbs/{id}`, and swap in the thumbnail; corrupt models stay on their extension tile without uncaught errors
-- [x] `just check` (including Playwright e2e tests proving first-visit render+upload, second-visit cached serve without loading `viewer3d.js`, corrupt model fallback, and bounded WebGL context usage, within the 60 s budget) and `just untouched <tester-sha>` are green
-
-built: `PUT /api/thumbs/{id}` and `/thumb` for `.glb`/`.fbx` (`port.KeptThumbs`, `adapter/thumb/kept.go`); `thumb_queue.ts` draws two at a time through `viewer3d.js`'s `snapshot`, 256×256, on one webgl context. `just check`: 260 e2e pass in 36.62 s (2026-12-24). `just real`: searches and thumbs within budget, full index 8.5 to 8.7 s over its 8 s, as was the tester's commit on the same machine (8.3 and 8.7 s).
-
-decided: an uploaded png is decoded whole before it is kept; a model with no mesh, line or point gives no thumbnail and keeps its extension.
-
-deferred: a model that fails to render is tried again after a reload; a loose model's crc32 is computed from its bytes on a `/thumb` request only while the index holds none for it.
+done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.md` (cached 3d thumbnails), `decisions/0031`, `decisions/0032`.
 
 ### m21: audition shortlists & mcp (`issues/0002`)
 slices (promises written when `m21` starts):

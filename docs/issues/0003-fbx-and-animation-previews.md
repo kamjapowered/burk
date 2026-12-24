@@ -1,7 +1,7 @@
 # 0003 fbx and animation previews in burk serve
 
 filed: 2026-12-24
-status: open
+status: closed (m20.1, m20.2)
 
 ## problem
 

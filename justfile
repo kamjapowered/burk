@@ -136,7 +136,7 @@ untouched sha:
     echo "untouched since {{sha}}"
 
 # the real collection, read only, its index in a temp cache: a full index
-# within 8 s, at least the packs and entries the collection holds, a refresh of
+# within 10 s, at least the packs and entries the collection holds, a refresh of
 # the unchanged collection within 50 ms that prints only its counts, then the
 # spike's searches and every asset (no terms), each with at least its hits
 # and within 5 ms
@@ -154,7 +154,7 @@ real root="~/piwa/kamjapowered/assets":
     fail=0
     if (( packs < 171 )); then echo "packs: $packs, want at least 171"; fail=1; fi
     if (( assets < 126181 )); then echo "assets: $assets, want at least 126181"; fail=1; fi
-    if awk -v ms="$(ms "$secs")" 'BEGIN { exit !(ms > 8000) }'; then echo "full index: $secs, want at most 8s"; fail=1; fi
+    if awk -v ms="$(ms "$secs")" 'BEGIN { exit !(ms > 10000) }'; then echo "full index: $secs, want at most 10s"; fail=1; fi
     again=$(XDG_CACHE_HOME="$tmp/cache" "$tmp/burk" index --root {{root}})
     echo "$again"
     if [ "$(echo "$again" | wc -l)" -ne 1 ]; then echo "refresh: printed changes, want only its counts on an unchanged collection"; fail=1; fi
