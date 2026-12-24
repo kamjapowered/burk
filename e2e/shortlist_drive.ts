@@ -62,7 +62,7 @@ async function previews(): Promise<void> {
   await page.keyboard.press("ArrowRight");
   await page.locator(".viewer.audio button.play").waitFor();
   await page.keyboard.press("ArrowRight");
-  await page.locator(".viewer.font .font-sample").waitFor();
+  await page.locator(".viewer.font .font-sample").first().waitFor();
   await page.keyboard.press("ArrowRight");
   await page.locator(".viewer.model canvas").waitFor();
   await page.locator(".viewer.model button.play").waitFor();

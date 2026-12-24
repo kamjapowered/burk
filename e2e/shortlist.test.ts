@@ -17,7 +17,10 @@ beforeAll(async () => {
     return hit.id;
   };
   const image = id("Sprites/door_open.png");
-  const audio = id("Audio/door_open.ogg");
+  const wavs = await (await fetch(`${served.url}/api/search?q=theme_long&limit=50`)).json() as { hits: { id: string; path: string }[] };
+  const wav = wavs.hits.find((item) => item.path === "Audio/theme_long.wav");
+  if (!wav) throw new Error("fixture not indexed: Audio/theme_long.wav");
+  const audio = wav.id;
   served.cli(["shortlist", "create", "doors", image, audio, "--note", "agent note"]);
   const models = await (await fetch(`${served.url}/api/search?pack=models3d&limit=200`)).json() as { hits: { id: string; path: string }[] };
   const modelID = (path: string) => { const hit = models.hits.find((item) => item.path === path); if (!hit) throw new Error(`missing model ${path}`); return hit.id; };
