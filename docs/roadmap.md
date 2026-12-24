@@ -18,18 +18,9 @@ every milestone ends the same way:
 - [ ] the owner uses burk for a real game's assets
 - [ ] findings written here as new milestones, nothing fixed in passing
 
-## phase d — foundation (`m18`)
-
-agreed owner decisions (2026-12-24):
-- `decisions/0026` to `0030`: stack, paths, `package.json`, broken zips, desktop first
-- track `docs/`, `AGENTS.md`, and `CLAUDE.md` in git
-- starting budgets: 8 s cold full index in `just real`, 60 s for `just e2e` (chromium full + firefox core flows)
-
-`m18.1` to `m18.4` are done, pending my sign-off: `milestones/m18.1.md`, `milestones/m18.2.md`, `milestones/m18.3.md`, `milestones/m18.4.md`.
-
 ## horizon h2 — burk as a daily asset tool
 
-tracked in `docs/issues/0001`–`0005` (details deferred until `m18` closes):
+tracked in `docs/issues/0001`–`0005` (being shaped into milestones):
 - `0001`: embedded per-file metadata in `index.db` + fts5
 - `0002`: first-class audition shortlists and stdio mcp server
 - `0003`: glb + fbx + animation previews and cached thumbnails (absorbs old `m16`/`m17`)
