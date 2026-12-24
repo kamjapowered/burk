@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"io"
+	"math"
 )
 
 // maxProps bounds the properties of one record read into memory. the records
@@ -48,9 +49,10 @@ func (f *fbxRecords) skipTo(to int64) bool {
 	return err == nil
 }
 
-// next reads a record's header. it says false at the record that ends a list,
-// and where the file is cut short or its offsets cannot be.
-func (f *fbxRecords) next() (fbxRecord, bool) {
+// next reads the header of a record that ends by limit. it says false at the
+// record that ends a list, and where the file is cut short or its offsets
+// cannot be.
+func (f *fbxRecords) next(limit int64) (fbxRecord, bool) {
 	var b [25]byte
 	width := 4
 	if f.wide {
@@ -68,7 +70,7 @@ func (f *fbxRecords) next() (fbxRecord, bool) {
 	}
 	r := fbxRecord{end: field(0), count: field(1), size: field(2)}
 	name := make([]byte, head[3*width])
-	if r.end == 0 || !f.read(name) || r.size < 0 || r.end < f.pos || r.size > r.end-f.pos {
+	if r.end == 0 || !f.read(name) || r.size < 0 || r.end < f.pos || r.end > limit || r.size > r.end-f.pos {
 		return fbxRecord{}, false
 	}
 	r.name = string(name)
@@ -79,7 +81,7 @@ func (f *fbxRecords) next() (fbxRecord, bool) {
 // past whatever of it visit left unread.
 func (f *fbxRecords) each(end int64, visit func(fbxRecord)) {
 	for f.pos < end {
-		r, ok := f.next()
+		r, ok := f.next(end)
 		if !ok {
 			return
 		}
@@ -91,19 +93,21 @@ func (f *fbxRecords) each(end int64, visit func(fbxRecord)) {
 }
 
 // props reads r's properties: a string for text, an int64 for a long, nil for
-// any other. nil for properties too large or cut short.
-func (f *fbxRecords) props(r fbxRecord) []any {
+// any other. it says false for a list that is too large, cut short or not the
+// size its record declares, and leaves the reader after that size.
+func (f *fbxRecords) props(r fbxRecord) ([]any, bool) {
 	if r.size > maxProps {
-		return nil
+		f.skipTo(f.pos + r.size)
+		return nil, false
 	}
 	b := make([]byte, r.size)
 	if !f.read(b) {
-		return nil
+		return nil, false
 	}
-	var out []any
+	valid := true
 	take := func(n int) []byte {
 		if n < 0 || n > len(b) {
-			b = nil
+			valid, b = false, nil
 			return nil
 		}
 		p := b[:n]
@@ -116,7 +120,8 @@ func (f *fbxRecords) props(r fbxRecord) []any {
 		}
 		return -1
 	}
-	for range r.count {
+	var out []any
+	for n := int64(0); n < r.count && valid; n++ {
 		kind := take(1)
 		if kind == nil {
 			break
@@ -142,11 +147,14 @@ func (f *fbxRecords) props(r fbxRecord) []any {
 			take(8)
 			take(u32())
 		default:
-			return out
+			valid = false
 		}
 		out = append(out, v)
 	}
-	return out
+	if !valid || len(b) > 0 || int64(len(out)) != r.count {
+		return nil, false
+	}
+	return out, true
 }
 
 // text is the string at props[i], "" when there is none.
@@ -169,7 +177,7 @@ func binaryScene(under io.Reader, br *bufio.Reader) scene {
 	}
 	f.wide = binary.LittleEndian.Uint32(head[len(fbxMagic):]) >= 7500
 	for {
-		r, ok := f.next()
+		r, ok := f.next(math.MaxInt64)
 		if !ok {
 			return s
 		}
@@ -189,7 +197,10 @@ func (f *fbxRecords) object(s *scene, r fbxRecord) {
 		return
 	}
 	// an id, a name and a class; version 6 has no id.
-	props := f.props(r)
+	props, ok := f.props(r)
+	if !ok {
+		return
+	}
 	i := len(props) - 2
 	s.add(fbxObject{record: r.name, name: objectName(text(props, i)), class: text(props, i+1)})
 	if r.name != "AnimationStack" {
@@ -202,7 +213,7 @@ func (f *fbxRecords) object(s *scene, r fbxRecord) {
 		}
 		f.each(list.end, func(p fbxRecord) {
 			// name, type, label, flags, value
-			if v := f.props(p); len(v) == 5 {
+			if v, ok := f.props(p); ok && len(v) == 5 {
 				value, _ := v[4].(int64)
 				time.set(text(v, 0), value)
 			}

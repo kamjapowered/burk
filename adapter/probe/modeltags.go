@@ -8,14 +8,6 @@ import (
 	"burk/domain/model"
 )
 
-// rigs are the bone name prefixes that say which skeleton a model is rigged
-// to. mixamo itself writes its own with a colon.
-var rigs = []struct{ prefix, rig string }{
-	{"mixamorig_", "mixamorig_"}, {"mixamorig:", "mixamorig_"},
-	{"CC_Base_", "CC_Base_"}, {"Bip01_", "Bip01_"},
-	{"ValveBiped_", "ValveBiped_"}, {"DEF-", "DEF-"},
-}
-
 // scene is what a 3d file says it holds, whatever its format.
 type scene struct {
 	clips   []string
@@ -53,6 +45,13 @@ func (s *scene) bone(name string) {
 	s.bones++
 	if s.rig != "" {
 		return
+	}
+	// the name prefixes that say which skeleton a model is rigged to. mixamo
+	// itself writes its own with a colon.
+	rigs := [...]struct{ prefix, rig string }{
+		{"mixamorig_", "mixamorig_"}, {"mixamorig:", "mixamorig_"},
+		{"CC_Base_", "CC_Base_"}, {"Bip01_", "Bip01_"},
+		{"ValveBiped_", "ValveBiped_"}, {"DEF-", "DEF-"},
 	}
 	for _, r := range rigs {
 		if strings.HasPrefix(name, r.prefix) {

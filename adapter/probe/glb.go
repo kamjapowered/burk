@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 
 	"burk/domain/model"
 )
@@ -20,7 +21,7 @@ type gltf struct {
 		Name string `json:"name"`
 	} `json:"nodes"`
 	Skins []struct {
-		Joints []int `json:"joints"`
+		Joints []index `json:"joints"`
 	} `json:"skins"`
 	Accessors []struct {
 		Max []float64 `json:"max"`
@@ -28,10 +29,26 @@ type gltf struct {
 	Animations []struct {
 		Name     string `json:"name"`
 		Samplers []struct {
-			Input *int `json:"input"` // the accessor of its key times
+			Input index `json:"input"` // the accessor of its key times
 		} `json:"samplers"`
 	} `json:"animations"`
 }
+
+// index points into one of a document's lists. it is not ok when it is
+// missing, null or not an integer, which must not read as 0.
+type index struct {
+	n  int
+	ok bool
+}
+
+func (i *index) UnmarshalJSON(b []byte) error {
+	n, err := strconv.Atoi(string(b))
+	*i = index{n, err == nil}
+	return nil
+}
+
+// in says whether i points into a list of length n.
+func (i index) in(n int) bool { return i.ok && i.n >= 0 && i.n < n }
 
 // glbScene reads a binary gltf of size bytes: its header and its JSON chunk,
 // never the binary chunk after it.
@@ -44,7 +61,10 @@ func glbScene(r io.Reader, size int64) (model.Meta, error) {
 	if string(head[:4]) != "glTF" || le.Uint32(head[4:]) != 2 || string(head[16:]) != "JSON" {
 		return model.Meta{}, errors.New("not a binary gltf 2 file")
 	}
-	n := int64(le.Uint32(head[12:]))
+	total, n := int64(le.Uint32(head[8:])), int64(le.Uint32(head[12:]))
+	if total < int64(len(head)) || n > total-int64(len(head)) {
+		return model.Meta{}, fmt.Errorf("a JSON chunk of %d bytes in a declared length of %d", n, total)
+	}
 	if n > maxJSON || n > size-int64(len(head)) {
 		return model.Meta{}, fmt.Errorf("a JSON chunk of %d bytes in a file of %d", n, size)
 	}
@@ -71,9 +91,9 @@ func (doc *gltf) scene() scene {
 	joints := make([]bool, len(doc.Nodes))
 	for _, skin := range doc.Skins {
 		for _, j := range skin.Joints {
-			if j >= 0 && j < len(joints) && !joints[j] {
-				joints[j] = true
-				s.bone(doc.Nodes[j].Name)
+			if j.in(len(joints)) && !joints[j.n] {
+				joints[j.n] = true
+				s.bone(doc.Nodes[j.n].Name)
 			}
 		}
 	}
@@ -81,8 +101,8 @@ func (doc *gltf) scene() scene {
 		s.clip(a.Name)
 		for _, sampler := range a.Samplers {
 			i := sampler.Input
-			if i != nil && *i >= 0 && *i < len(doc.Accessors) && len(doc.Accessors[*i].Max) > 0 {
-				s.lasts(doc.Accessors[*i].Max[0], 1)
+			if i.in(len(doc.Accessors)) && len(doc.Accessors[i.n].Max) > 0 {
+				s.lasts(doc.Accessors[i.n].Max[0], 1)
 			}
 		}
 	}
