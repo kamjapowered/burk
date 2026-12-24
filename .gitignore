@@ -1,7 +1,5 @@
-# internal, never published
-CLAUDE.md
+# local agent state
 .claude/
-docs/
 
 # build output
 /burk

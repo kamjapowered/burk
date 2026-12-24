@@ -55,7 +55,7 @@ configured roots and the configured games folder.
 
 `~/.config/burk/config.json` (or under `$XDG_CONFIG_HOME`), hand-written:
 
-    {"roots": ["~/piwa/kamja/assets"], "games": "~/piwa/kamja/games"}
+    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games"}
 
 `~` is expanded and relative paths resolve against the working folder. two roots
 with the same folder name are refused. under a root, every zip at any depth is a
@@ -158,5 +158,5 @@ on demand.
 | `just e2e` | the browser checks (`decisions/0009`): `bun test ./e2e` builds burk, writes synthetic packs, runs `burk serve` on them in a temp home and drives the chromium headless shell through `playwright-core@1.56.1`. `BURK_CHROME` is the browser, by default the newest `~/.cache/ms-playwright/chromium_headless_shell-*`; without one it says to run `bunx playwright-core@1.56.1 install chromium-headless-shell`. screenshots land in a temp folder it names |
 | `just check` | lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
-| `just real [root]` | `burk index` on the real collection (`~/piwa/kamja/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

@@ -17,8 +17,8 @@ func TestReadConfig(t *testing.T) {
 		want Config
 	}{
 		{"config_json_is_read",
-			`{"roots": ["~/piwa/kamja/assets", "/srv/sorted"], "games": "~/piwa/kamja/games"}`,
-			Config{Roots: []string{"~/piwa/kamja/assets", "/srv/sorted"}, Games: "~/piwa/kamja/games"}},
+			`{"roots": ["~/piwa/kamjapowered/assets", "/srv/sorted"], "games": "~/piwa/kamjapowered/games"}`,
+			Config{Roots: []string{"~/piwa/kamjapowered/assets", "/srv/sorted"}, Games: "~/piwa/kamjapowered/games"}},
 		{"paths_are_returned_as_written_for_cmd_to_resolve",
 			`{"roots": ["~/a"], "games": "~/g"}`,
 			Config{Roots: []string{"~/a"}, Games: "~/g"}},

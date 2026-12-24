@@ -88,7 +88,7 @@ untouched sha:
 # the unchanged collection within 50 ms that prints only its counts, then the
 # spike's searches and every asset (no terms), each with at least its hits
 # and within 5 ms
-real root="~/piwa/kamja/assets":
+real root="~/piwa/kamjapowered/assets":
     #!/usr/bin/env bash
     set -euo pipefail
     tmp=$(mktemp -d)

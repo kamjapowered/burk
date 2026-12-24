@@ -13,8 +13,8 @@ func TestNewRoots(t *testing.T) {
 		want  []Root
 	}{
 		{"a_root_is_named_after_its_folder",
-			[]string{"/home/me/piwa/kamja/assets"},
-			[]Root{{Name: "assets", Path: "/home/me/piwa/kamja/assets"}}},
+			[]string{"/home/me/piwa/kamjapowered/assets"},
+			[]Root{{Name: "assets", Path: "/home/me/piwa/kamjapowered/assets"}}},
 		{"a_trailing_slash_is_ignored",
 			[]string{"/home/me/assets/"},
 			[]Root{{Name: "assets", Path: "/home/me/assets"}}},
