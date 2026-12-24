@@ -1,7 +1,7 @@
 # 0001 embedded per-file metadata in the index
 
 filed: 2026-12-24
-status: open
+status: closed (m19.1, m19.2)
 
 ## problem
 
