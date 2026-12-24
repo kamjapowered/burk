@@ -64,6 +64,7 @@ plain text is the default: one line per hit, columns two spaces apart, nothing d
 - serve keeps each zip on disk open, reopened when its size or mtime changes. a nested zip is read into memory on demand. the cli opens per command.
 - `/raw/{id}`: a deflated entry cannot be read from the middle, so it is decompressed whole into an lru capped at 256 MB and served with `http.ServeContent`, which lets audio seek. svg is only ever shown through `<img>`, where its scripts do not run.
 - `/thumb/{id}`: images with both sides up to 256 px are served as they are. larger ones are scaled nearest-neighbour and cached. a decode over 256 MB is refused before it starts, and two run at once.
+- a pack's file is untrusted: `/raw` and `/thumb` answer with `Content-Security-Policy: sandbox; default-src 'none'`, so an svg or html file opened in a tab gets an opaque origin and runs no script. keep it on any new route that serves pack bytes. sprites get `default-src 'none'`, and the app's page allows only its own origin.
 - `view/http/api.go` holds every json shape the browser reads. `view/ui/src/api.ts` mirrors them by hand, and `view/http/contract_test.go` fails when a field is missing.
 
 ## the browser app

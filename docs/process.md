@@ -7,7 +7,7 @@ how agents build burk, on top of [hall's multi-agent laws](/Users/vistor/piwa/ha
 the owner says what to build ("build m18.3"). that session is the orchestrator: it reads `docs/status.md` and `docs/roadmap.md`, and runs the three roles in turn.
 
 1. tester: reads the milestone's entry, the docs and decisions it needs. writes acceptance tests covering every `[ ]`, adds only the stubs they need to compile, confirms each fails for the right reason, commits `mN: tests — <title>`.
-2. builder: makes them pass without editing the tester's `_test.go`, `testdata/`, `*.test.ts` or `e2e/` files. a test that looks wrong is reported, not fixed. updates the roadmap entry and `README.md`, commits `mN: <title>`.
+2. builder: makes them pass without editing the tester's `_test.go`, `testdata/`, `*.test.ts` or `e2e/` files. a test that looks wrong is reported, not fixed. with `just check` green, tries the milestone's command or `just real` on the real collection, read only. updates the roadmap entry and `README.md`, commits `mN: <title>`.
 3. reviewer: did not write the code and gets the milestone and two shas, not the builder's report. checks both commits against the docs: scope, special-casing of tests, layers, comments. runs `just check` and `just untouched <sha>`.
 
 findings go back to a builder. after two rounds with findings left, stop and ask the owner.

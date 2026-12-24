@@ -6,7 +6,7 @@ active: `m18`, foundation. next slice: `m18.3`, dependable index (outline in `do
 
 - the cli, the server and every screen are built (`docs/milestones/`).
 - the owner's pilot (`m15`) has not resumed.
-- `m18.1` and `m18.2` are built.
+- `m18.1` and `m18.2` are done; `m18.3` is next.
 - `just real` fails on a corrupt zip in the collection until `m18.3`.
 - `just e2e` took 150 s on 2026-12-24, over its 60 s budget, until `m18.4`.
 
