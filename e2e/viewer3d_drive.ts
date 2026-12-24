@@ -340,12 +340,13 @@ async function step(page: Page): Promise<Stepped> {
   await fromGrid(page, "step", "step_1.glb");
   await drawn(page, "step_1.glb");
   const out: Stepped = { seen: [], live: [], canvases: [] };
-  const trip = ["ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft"];
+  const heading = "section.asset .panel .heading h2";
+  const trip = ["ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowRight"];
   for (const key of [...trip, ...trip, ...trip]) {
-    const was = await text(page, "section.asset .heading h2");
+    const was = await text(page, heading);
     await page.keyboard.press(key);
-    await page.waitForFunction((w) => document.querySelector("section.asset .heading h2")?.textContent?.trim() !== w, was);
-    const name = await text(page, "section.asset .heading h2");
+    await page.waitForFunction((w) => document.querySelector("section.asset .panel .heading h2")?.textContent?.trim() !== w, was);
+    const name = await text(page, heading);
     await drawn(page, name);
     out.seen.push(name);
     out.live.push((await contexts(page)).live);

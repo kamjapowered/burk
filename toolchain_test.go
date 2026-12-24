@@ -37,13 +37,13 @@ func TestToolchain(t *testing.T) {
 			}
 		}
 		exact := regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-		for _, name := range []string{"typescript", "playwright-core"} {
+		for _, name := range []string{"typescript", "playwright-core", "three", "@types/three"} {
 			if !exact.MatchString(all[name]) {
 				t.Errorf("package.json pins %s at %q, want an exact version", name, all[name])
 			}
 		}
-		if len(all) != 2 {
-			t.Errorf("package.json is not minimal, want typescript and playwright-core only: %v", all)
+		if len(all) != 4 {
+			t.Errorf("package.json is not minimal, want typescript, playwright-core, three and @types/three only: %v", all)
 		}
 	})
 
@@ -52,7 +52,7 @@ func TestToolchain(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read bun.lock: %v", err)
 		}
-		for _, want := range []string{`"typescript@`, `"playwright-core@`} {
+		for _, want := range []string{`"typescript@`, `"playwright-core@`, `"three@`, `"@types/three@`} {
 			if !strings.Contains(string(b), want) {
 				t.Errorf("bun.lock does not lock %s", want)
 			}
