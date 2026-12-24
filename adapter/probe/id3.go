@@ -9,38 +9,62 @@ import (
 	"unicode/utf16"
 )
 
-// id3Keys are the id3v2 frames kept, by their ids.
-var id3Keys = map[string]string{"TIT2": "title", "TPE1": "artist", "TCON": "genre", "COMM": "comment"}
+// id3Keys are the id3v2 frames kept, by their ids: 2.2's have 3 letters.
+var id3Keys = map[string]string{
+	"TIT2": "title", "TPE1": "artist", "TCON": "genre", "COMM": "comment",
+	"TT2": "title", "TP1": "artist", "TCO": "genre", "COM": "comment",
+}
 
-// id3v2Tags reads the frames of an id3v2.3 or 2.4 tag from r, which stands
-// after the tag's header h, up to padding or the first frame that overruns
-// the tag's n bytes. it returns how many of them it read.
+// id3v2Tags reads the frames of an id3v2.2, 2.3 or 2.4 tag from r, which
+// stands after the tag's header h, up to padding or the first frame that
+// overruns the tag's n bytes. it returns how many of them it read.
 func id3v2Tags(r io.Reader, h []byte, n int64, tags textTags) int64 {
 	version, flags := h[3], h[5]
-	if version != 3 && version != 4 {
+	// 2.2's flag 0x40 is a compression that no spec defines.
+	if version < 2 || version > 4 || version == 2 && flags&0x40 != 0 {
 		return 0
 	}
 	c := &counted{r: r}
 	frames := io.LimitReader(c, n)
-	if flags&0x40 != 0 && !skipExtendedHeader(frames, version) {
+	// before 2.4 the tag is unsynchronised as a whole, its frames' sizes
+	// counting the bytes before that; in 2.4 each frame's body is by itself.
+	if version != 4 && flags&0x80 != 0 {
+		frames = &resync{r: frames}
+	}
+	if version != 2 && flags&0x40 != 0 && !skipExtendedHeader(frames, version) {
 		return c.n
 	}
 	var f [10]byte
-	for readFull(frames, f[:]) == nil && f[0] != 0 {
+	head := f[:]
+	if version == 2 {
+		head = f[:6]
+	}
+	for readFull(frames, head) == nil && f[0] != 0 {
+		var id string
 		var size int64
-		if version == 4 {
+		var format byte // the frame's format flags
+		switch version {
+		case 2:
+			id, size = string(f[:3]), int64(f[3])<<16|int64(f[4])<<8|int64(f[5])
+		case 3:
+			id, size, format = string(f[:4]), int64(binary.BigEndian.Uint32(f[4:8])), f[9]
+		case 4:
+			id, format = string(f[:4]), f[9]
 			for _, b := range f[4:8] {
 				size = size<<7 | int64(b&0x7f)
 			}
-		} else {
-			size = int64(binary.BigEndian.Uint32(f[4:8]))
 		}
 		if size > n-c.n {
 			break
 		}
-		key, ok := id3Keys[string(f[:4])]
-		// a compressed, encrypted or unsynchronised frame is passed over.
-		if !ok || f[9] != 0 || size > maxBlock {
+		unsynced := false
+		if version == 4 {
+			unsynced = flags&0x80 != 0 || format&0x02 != 0
+			format &^= 0x02
+		}
+		key, ok := id3Keys[id]
+		// a compressed, encrypted or otherwise transformed frame is passed over.
+		if !ok || format != 0 || size > maxBlock {
 			if skip(frames, size) != nil {
 				break
 			}
@@ -49,6 +73,9 @@ func id3v2Tags(r io.Reader, h []byte, n int64, tags textTags) int64 {
 		body := make([]byte, size)
 		if readFull(frames, body) != nil {
 			break
+		}
+		if unsynced {
+			body = bytes.ReplaceAll(body, []byte{0xff, 0x00}, []byte{0xff})
 		}
 		id3Frame(key, body, tags)
 	}
@@ -67,6 +94,30 @@ func skipExtendedHeader(r io.Reader, version byte) bool {
 		n = int64(b[0])<<21 | int64(b[1])<<14 | int64(b[2])<<7 | int64(b[3]) - 4
 	}
 	return skip(r, n) == nil
+}
+
+// resync undoes unsynchronisation as it reads r: it drops the nul that
+// follows each 0xff.
+type resync struct {
+	r  io.Reader
+	ff bool // the last byte read was 0xff
+}
+
+func (u *resync) Read(p []byte) (int, error) {
+	for {
+		k, err := u.r.Read(p)
+		kept := 0
+		for _, b := range p[:k] {
+			if !u.ff || b != 0 {
+				p[kept] = b
+				kept++
+			}
+			u.ff = b == 0xff
+		}
+		if kept > 0 || k == 0 || err != nil {
+			return kept, err
+		}
+	}
 }
 
 // counted counts the bytes read from r.

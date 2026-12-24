@@ -13,7 +13,7 @@ var vorbisKeys = map[string]bool{
 
 // vorbisTags reads a vorbis comment list, ogg's or flac's: the vendor, a
 // count, then NAME=value entries, each with its length, up to the first that
-// overruns the list.
+// overruns the list. the distinct values of a repeated name are joined.
 func vorbisTags(b []byte, tags textTags) {
 	next := func() ([]byte, bool) {
 		if len(b) < 4 {
@@ -32,14 +32,22 @@ func vorbisTags(b []byte, tags textTags) {
 	}
 	count := binary.LittleEndian.Uint32(b)
 	b = b[4:]
+	values := map[string][]string{}
+	seen := map[[2]string]bool{}
 	for range count {
 		entry, ok := next()
 		if !ok {
-			return
+			break
 		}
 		name, value, found := strings.Cut(string(entry), "=")
-		if key := strings.ToLower(name); found && vorbisKeys[key] {
-			tags.set(key, strings.ToValidUTF8(value, "�"))
+		key := strings.ToLower(name)
+		value = trimText(strings.ToValidUTF8(value, "�"))
+		if found && vorbisKeys[key] && value != "" && !seen[[2]string{key, value}] {
+			seen[[2]string{key, value}] = true
+			values[key] = append(values[key], value)
 		}
+	}
+	for key, v := range values {
+		tags.set(key, strings.Join(v, ", "))
 	}
 }

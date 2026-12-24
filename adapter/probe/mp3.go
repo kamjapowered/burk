@@ -12,8 +12,10 @@ const mp3Window = 64 << 10
 
 // mp3Length reads an mp3's length: from the frame count of a Xing, Info or
 // VBRI header in its first frame, else from the first frame's bitrate and
-// the bytes from it to the end, as a cbr stream's. the text of an id3v2 tag
-// in front is read, then an id3v1 tag at the end fills what it left out.
+// the bytes from it to the end, less an id3v1 tag, as a cbr stream's. the
+// text of an id3v2 tag in front is read, then the id3v1 tag fills what it
+// left out. an id3v2 header whose size cannot be right is not trusted: the
+// first frame is then looked for from the header on.
 func mp3Length(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 	buf := make([]byte, mp3Window)
 	n, err := io.ReadFull(r, buf[:10])
@@ -22,14 +24,12 @@ func mp3Length(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 	}
 	start := int64(0)
 	if n == 10 && string(buf[:3]) == "ID3" {
-		tag, err := id3Size(buf[:10])
-		if err != nil {
-			return 0, err
+		if tag, err := id3Size(buf[:10]); err == nil && 10+tag <= size {
+			if err := skip(r, tag-id3v2Tags(r, buf[:10], tag, tags)); err != nil {
+				return 0, err
+			}
+			start, n = 10+tag, 0
 		}
-		if err := skip(r, tag-id3v2Tags(r, buf[:10], tag, tags)); err != nil {
-			return 0, err
-		}
-		start, n = 10+tag, 0
 	}
 	k, err := io.ReadFull(r, buf[n:])
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -43,7 +43,7 @@ func mp3Length(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 	// the frame count is taken first: reading the end's tag moves r.
 	frames := vbrFrames(buf[at:], f)
 	audio := size - start - int64(at)
-	if len(tags) < len(id3Keys) && id3v1Tags(r, tags) {
+	if id3v1Tags(r, tags) {
 		audio -= id3v1Size
 	}
 	if frames > 0 {

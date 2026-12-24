@@ -13,10 +13,13 @@ const maxBlock = 1 << 20
 // textTags is the text a sound's tags hold, under model.Meta's keys.
 type textTags map[string]string
 
+// trimText is s without the space and nuls around it.
+func trimText(s string) string { return strings.Trim(s, " \t\r\n\x00") }
+
 // set keeps value under key, trimmed of space and nuls. an empty value is
 // left out and the first value of a key stays, so a source read earlier wins.
 func (t textTags) set(key, value string) {
-	value = strings.Trim(value, " \t\r\n\x00")
+	value = trimText(value)
 	if value != "" && t[key] == "" {
 		t[key] = value
 	}

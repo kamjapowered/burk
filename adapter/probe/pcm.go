@@ -34,8 +34,10 @@ func wavLength(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 		}
 		at += 8
 		n := int64(binary.LittleEndian.Uint32(ch[4:]))
-		switch string(ch[0:4]) {
-		case "fmt ":
+		// after the data a fmt chunk has nothing left to say: it is passed
+		// over like any other, so a malformed one costs nothing.
+		switch id := string(ch[0:4]); {
+		case id == "fmt " && !found:
 			if n < 16 {
 				return 0, fmt.Errorf("a %d-byte fmt chunk", n)
 			}
@@ -47,7 +49,7 @@ func wavLength(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 			if err := skip(r, n-16+n%2); err != nil {
 				return 0, err
 			}
-		case "data":
+		case id == "data":
 			if found {
 				return dur, nil
 			}
@@ -69,7 +71,7 @@ func wavLength(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 				return dur, nil
 			}
 		default:
-			if err := wavChunk(r, string(ch[0:4]), n, tags); err != nil {
+			if err := wavChunk(r, id, n, tags); err != nil {
 				if found {
 					return dur, nil
 				}
