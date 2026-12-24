@@ -5,7 +5,7 @@ import { icon } from "./components";
 import { h } from "./dom";
 import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
-import { makeThumb } from "./thumb_queue";
+import type { ThumbQueue } from "./thumb_queue";
 
 // durationText is an audio tile's length: seconds with one decimal under a
 // minute ("0.5 s", "12.0 s"), m:ss from a minute on ("1:05").
@@ -52,7 +52,7 @@ export function thumbOf(a: Asset, name: string, box: number): HTMLElement {
 // modelThumbOf is an <img> of a model's /thumb. with none kept yet it gives
 // way to the extension, and the thumbnail is drawn (thumb_queue.ts) and put
 // in the extension's place; a model that gives none stays so.
-function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx"): HTMLElement {
+function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx", thumbs?: ThumbQueue): HTMLElement {
   const extension = () => document.createTextNode(extensionText(name, a.kind));
   // a render shrunk into the slot is smoothed, unlike a pack's pixel art.
   const image = (onerror: () => void) => {
@@ -63,7 +63,7 @@ function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx"): HTMLElemen
   const img: HTMLImageElement = image(() => {
     const text = extension();
     img.replaceWith(text);
-    void makeThumb(a, format, text).then((made) => {
+    void thumbs?.make(a, format, text).then((made) => {
       if (!made) return;
       const drawn: HTMLImageElement = image(() => drawn.replaceWith(extension()));
       text.replaceWith(drawn);
@@ -75,7 +75,7 @@ function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx"): HTMLElemen
 // faceOf is what a slot's face holds: an image its thumbnail on the
 // checkerboard, a .glb or .fbx its thumbnail, an audio its glyph and
 // length, a font "Aa", anything else the file glyph and its extension.
-function faceOf(a: Asset, name: string): Node[] {
+function faceOf(a: Asset, name: string, thumbs?: ThumbQueue): Node[] {
   switch (a.kind) {
     case "image":
       return [thumbOf(a, name, SPRITE_BOX)];
@@ -85,7 +85,7 @@ function faceOf(a: Asset, name: string): Node[] {
       return [h("span", { class: "face-font" }, "Aa")];
   }
   const format = a.kind === "model" ? modelFormat(a.path) : null;
-  if (format !== null) return [modelThumbOf(a, name, format)];
+  if (format !== null) return [modelThumbOf(a, name, format, thumbs)];
   return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
 }
 
@@ -113,12 +113,12 @@ function bagMark(): HTMLElement {
 // click, carrying data-id, data-index and data-kind, its .face.frame, and a
 // .name under it holding the file's name, not its folders. it is out of the
 // tab order (tabindex -1): arrows move through the grid, tab past it.
-export function renderTile(a: Asset, index: number, inBag = false): HTMLElement {
+export function renderTile(a: Asset, index: number, inBag = false, thumbs?: ThumbQueue): HTMLElement {
   const name = baseName(a.path);
   const el = h(
     "a",
     { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path },
-    h("div", { class: "face frame" }, ...faceOf(a, name)),
+    h("div", { class: "face frame" }, ...faceOf(a, name, thumbs)),
     h("div", { class: "name" }, name),
   );
   if (inBag) markTile(el, false, true);

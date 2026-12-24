@@ -20,6 +20,7 @@ import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage, packPat
 import { listenScreenKeys } from "./screen_keys";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
+import { createThumbQueue } from "./thumb_queue";
 import { assetTitle, routeTitle, titled } from "./title";
 import { selectedIDs } from "./tray";
 import { loadTray, renderTrayPage } from "./tray_page";
@@ -36,7 +37,9 @@ function boot(): void {
   const player = createGridPlayer((id) => side.playing(id), say);
   const side = createSide({ open: openAsset, play: (a) => player.play(a), put: (a) => bag.toggle(a.id), inBag, follow, packInfo, asset,
     pick: (id) => grid.selectID(id), takeOut: (id) => bag.takeOut(id), putPicked: (as) => bag.togglePicked(as.map((a) => a.id)) });
+  const thumbs = createThumbQueue();
   const grid = createGrid({
+    thumbs,
     open: openAsset,
     counted: (total) => results.counted(total),
     chosen: (a) => {
@@ -214,7 +217,7 @@ function boot(): void {
       const [a, p] = await readAsset(id, grid.selectedAsset, (key) => side.packOf(key));
       if (mine !== shown) return;
       document.title = assetTitle(a);
-      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage });
+      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage, thumbs });
       screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine !== shown) return;

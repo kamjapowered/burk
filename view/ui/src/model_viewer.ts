@@ -83,12 +83,20 @@ export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks:
     element.querySelector(".clip-controls")?.remove();
     report("render", e);
   };
+  // uncached says whether a's thumbnail is still to be made; a failed ask is no.
+  const uncached = async () => {
+    const res = await fetch(`/thumb/${encodeURIComponent(a.id)}`, { method: "HEAD", signal: left.signal });
+    return res.status === 404;
+  };
+  // a thumbnail that is not kept is made again by the grid: nothing to report.
+  const keep = (png: Blob) => void hooks.thumbs?.keep(a.id, png).catch(() => undefined);
   const open = async () => {
+    const missing = hooks.thumbs !== undefined && (await uncached().catch(() => false));
     const bundle = (await import(BUNDLE)) as typeof import("./viewer3d");
     const res = await fetch(raw, { signal: left.signal });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     let draw: () => void = () => undefined;
-    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke);
+    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke, missing ? keep : undefined);
     if (left.signal.aborted) return opened.dispose();
     scene = opened;
     if (opened.clips.length === 0) return;

@@ -26,6 +26,8 @@ the index is a cache (`decisions/0002`): no migrations. the schema version is `P
 
 a root's name is its folder's name and must be unique.
 
+`.glb` and `.fbx` thumbnails are rendered in the browser and cached in `~/.cache/burk/thumbs/<crc32>-<size>.png` (`decisions/0032`).
+
 ## packs, assets and ids
 
 - a pack is identified by its key: the root's name and its path, with `!/` stepping into a zip. its name is the basename without `.zip`, used for display and `--pack`. a `--pack` that matches several names is an error listing their keys.

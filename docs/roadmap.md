@@ -42,7 +42,7 @@ built: `PUT /api/thumbs/{id}` and `/thumb` for `.glb`/`.fbx` (`port.KeptThumbs`,
 
 decided: an uploaded png is decoded whole before it is kept; a model with no mesh, line or point gives no thumbnail and keeps its extension.
 
-deferred: a model that fails to render is tried again after a reload; a loose model's crc32 is computed from its bytes on every `/thumb` request.
+deferred: a model that fails to render is tried again after a reload; a loose model's crc32 is computed from its bytes on a `/thumb` request only while the index holds none for it.
 
 ### m21: audition shortlists & mcp (`issues/0002`)
 slices (promises written when `m21` starts):

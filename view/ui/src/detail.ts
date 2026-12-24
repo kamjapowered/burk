@@ -10,6 +10,7 @@ import { h } from "./dom";
 import { field } from "./header";
 import { baseName, durationText } from "./tile";
 import { bagVerb, foldersOf, GAME_KEY } from "./tray";
+import type { ThumbQueue } from "./thumb_queue";
 import { viewerOf } from "./viewer";
 
 export { imageScale, scaleText } from "./scale";
@@ -64,6 +65,7 @@ export async function readAsset(id: string, hint: Asset | null, packOf: (key: st
 export interface AssetPageOptions {
   put: (id: string) => void; // put in bag, or take out
   follow: (path: string) => void; // an in-app link
+  thumbs?: ThumbQueue; // keeps a model's thumbnail; none is when left out
   inBag?: boolean; // whether the bag holds the asset now; false when left out
   steps?: boolean; // whether ← and → step to the grid's other assets (asset_step.ts)
   store?: Pick<Storage, "getItem">; // sessionStorage: the game chosen (burk.game) and the folders, for copy export
@@ -85,6 +87,7 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
   const message = h("p", { class: "message" });
   const heading = h("div", { class: "heading" }, h("h2", {}, baseName(a.path)));
   const viewer = viewerOf(a, {
+    thumbs: opts.thumbs,
     scaled: (text) => {
       let scale = heading.querySelector(".scale");
       if (scale === null) heading.append((scale = h("span", { class: "scale" })));

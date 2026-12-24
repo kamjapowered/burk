@@ -56,7 +56,7 @@ function lit(object: Object3D): { scene: Scene; camera: PerspectiveCamera } {
 function free(object: Object3D): void {
   object.traverse((o) => {
     if (o instanceof SkinnedMesh) o.skeleton.dispose();
-    if (!(o instanceof Mesh)) return;
+    if (!(o instanceof Mesh || o instanceof Line || o instanceof Points)) return;
     o.geometry.dispose();
     for (const material of [o.material].flat()) {
       for (const value of Object.values(material)) {
@@ -69,9 +69,36 @@ function free(object: Object3D): void {
   });
 }
 
+// drawable says whether object has anything a thumbnail would show.
+function drawable(object: Object3D): boolean {
+  let found = false;
+  object.traverse((o) => {
+    found ||= o instanceof Mesh || o instanceof Line || o instanceof Points;
+  });
+  return found;
+}
+
+// pngOf is canvas as it is now: read before the browser clears it.
+function pngOf(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((png) => (png === null ? reject(new Error("the canvas gave no png")) : resolve(png)), "image/png");
+  });
+}
+
+// squareOf is the middle square of canvas at a thumbnail's size: frame() fits
+// the whole model in it, whatever the canvas's shape.
+function squareOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const side = Math.min(canvas.width, canvas.height);
+  const square = document.createElement("canvas");
+  [square.width, square.height] = [SHOT, SHOT];
+  square.getContext("2d")!.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, SHOT, SHOT);
+  return square;
+}
+
 // openScene draws the model of data into stage, calling drawn every frame.
 // it rejects on a model that does not load; aborted, it makes no context. a
 // frame that does not draw ends the scene, disposed, and is told to failed.
+// shot, when given, gets a thumbnail of the first frame drawn.
 export async function openScene(
   stage: HTMLElement,
   data: ArrayBuffer,
@@ -79,6 +106,7 @@ export async function openScene(
   signal: AbortSignal,
   drawn: () => void,
   failed: (e: unknown) => void,
+  shot?: (png: Blob) => void,
 ): Promise<ModelScene> {
   const { object, clips } = await loadModel(data, format);
   if (signal.aborted) {
@@ -116,6 +144,7 @@ export async function openScene(
 
   const timer = new Timer();
   let request = 0;
+  let unshot = shot !== undefined && drawable(object);
   const dispose = () => {
     cancelAnimationFrame(request);
     observer.disconnect();
@@ -134,6 +163,11 @@ export async function openScene(
       timer.update();
       if (playing) mixer.update(timer.getDelta());
       renderer.render(scene, camera);
+      if (unshot && stage.clientWidth > 0 && stage.clientHeight > 0) {
+        unshot = false;
+        // a png the canvas does not give leaves the thumbnail to the grid.
+        pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
+      }
       drawn();
     } catch (e) {
       dispose();
@@ -186,11 +220,7 @@ function shooterOf(): WebGLRenderer {
 export async function snapshot(data: ArrayBuffer, format: "glb" | "fbx"): Promise<Blob> {
   const { object, clips } = await loadModel(data, format);
   try {
-    let drawable = false;
-    object.traverse((o) => {
-      drawable ||= o instanceof Mesh || o instanceof Line || o instanceof Points;
-    });
-    if (!drawable) throw new Error("the model has nothing to draw");
+    if (!drawable(object)) throw new Error("the model has nothing to draw");
     if (clips.length > 0) {
       const mixer = new AnimationMixer(object);
       mixer.clipAction(clips[0]!).play();
@@ -200,10 +230,7 @@ export async function snapshot(data: ArrayBuffer, format: "glb" | "fbx"): Promis
     camera.lookAt(frame(object, camera));
     const renderer = shooterOf();
     renderer.render(scene, camera);
-    // toBlob reads the canvas as it is now, before the browser clears it.
-    return await new Promise<Blob>((resolve, reject) => {
-      renderer.domElement.toBlob((png) => (png === null ? reject(new Error("the canvas gave no png")) : resolve(png)), "image/png");
-    });
+    return await pngOf(renderer.domElement);
   } finally {
     free(object);
   }

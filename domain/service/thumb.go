@@ -118,8 +118,10 @@ func isOwnThumb(a model.Asset) bool {
 
 // PutThumb keeps png as the thumbnail of the .glb or .fbx with id, which
 // the browser drew; false when the index holds no asset with id. another
-// asset is model.ErrNoThumb.
-func (x *Index) PutThumb(roots []model.Root, id string, png []byte) (bool, error) {
+// asset is model.ErrNoThumb. keeping it
+// decodes png, so it waits for one of thumbDecodes turns, and gives its place
+// up when ctx is done first.
+func (x *Index) PutThumb(ctx context.Context, roots []model.Root, id string, png []byte) (bool, error) {
 	a, ok, err := x.index.Asset(id)
 	if err != nil || !ok {
 		return false, err
@@ -133,6 +135,14 @@ func (x *Index) PutThumb(roots []model.Root, id string, png []byte) (bool, error
 	kept, key, err := x.keptThumb(roots, a)
 	if err != nil {
 		return true, err
+	}
+	if x.decodes != nil {
+		select {
+		case x.decodes <- struct{}{}:
+			defer func() { <-x.decodes }()
+		case <-ctx.Done():
+			return true, ctx.Err()
+		}
 	}
 	if err := kept.Keep(key, png); err != nil {
 		return true, fmt.Errorf("keep the thumbnail of %s: %w", a.Locator, err)

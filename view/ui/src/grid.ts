@@ -11,6 +11,7 @@ import {
 import { listenTile } from "./grid_mouse";
 import { createPicking } from "./grid_pick";
 import { hitAtIn, seekIn, type Reach, type Reaching } from "./grid_reach";
+import type { ThumbQueue } from "./thumb_queue";
 import { markTile, renderTile } from "./tile";
 
 export { durationText, renderTile } from "./tile";
@@ -26,6 +27,7 @@ export interface GridOptions {
   chosen?: (a: Asset | null) => void; // the selected tile's asset, each time the selection changes
   picked?: (assets: Asset[]) => void; // the picked tiles' assets, in the grid's order, each time they change
   inBag?: (id: string) => boolean; // whether a tile carries the bag's mark; none when left out
+  thumbs?: ThumbQueue; // draws the models' missing thumbnails; none are when left out
   tiles?: Tiles; // TILES when left out
   overscan?: number; // OVERSCAN when left out
   ahead?: number; // AHEAD when left out
@@ -150,7 +152,7 @@ export function createGrid(opts: GridOptions): Grid {
     }
     for (let i = first; i < end; i++) {
       if (drawn.has(i)) continue;
-      const el = renderTile(hits[i], i, inBag(hits[i].id));
+      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs);
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;

@@ -10,10 +10,12 @@ import { h } from "./dom";
 import { field } from "./header";
 import { modelFormat, modelViewer } from "./model_viewer";
 import { imageScale, scaleText } from "./scale";
+import type { ThumbQueue } from "./thumb_queue";
 import { baseName, durationText, extensionText } from "./tile";
 
 // ViewerHooks are what a viewer tells the page around it.
 export interface ViewerHooks {
+  thumbs?: ThumbQueue; // where a model's thumbnail goes when none is kept
   scaled?: (text: string) => void; // an image's scale, as the heading writes it
   failed?: (message: string) => void; // the error line
   playable?: () => void; // toggle was set, after the viewer was made

@@ -684,7 +684,15 @@ function modelViewer(a, format, raw, hooks) {
     element.querySelector(".clip-controls")?.remove();
     report("render", e);
   };
+  const uncached = async () => {
+    const res = await fetch(`/thumb/${encodeURIComponent(a.id)}`, { method: "HEAD", signal: left.signal });
+    return res.status === 404;
+  };
+  const keep = (png) => void hooks.thumbs?.keep(a.id, png).catch(() => {
+    return;
+  });
   const open = async () => {
+    const missing = hooks.thumbs !== undefined && await uncached().catch(() => false);
     const bundle = await import(BUNDLE);
     const res = await fetch(raw, { signal: left.signal });
     if (!res.ok)
@@ -692,7 +700,7 @@ function modelViewer(a, format, raw, hooks) {
     let draw = () => {
       return;
     };
-    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke);
+    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw(), broke, missing ? keep : undefined);
     if (left.signal.aborted)
       return opened.dispose();
     scene = opened;
@@ -717,69 +725,6 @@ function imageScale(width, height, boxWidth, boxHeight) {
 }
 function scaleText(k) {
   return `×${Number(k.toFixed(2))}`;
-}
-
-// view/ui/src/thumb_queue.ts
-var AT_ONCE = 2;
-var jobs = new Map;
-var waiting = [];
-var failed = new Set;
-var running = 0;
-function makeThumb(a, format, place) {
-  if (failed.has(a.id))
-    return Promise.resolve(false);
-  let job = jobs.get(a.id);
-  if (job === undefined) {
-    let finish = () => {
-      return;
-    };
-    const done = new Promise((resolve) => finish = resolve);
-    job = { asset: a, format, places: [], done, finish };
-    jobs.set(a.id, job);
-    waiting.push(job);
-  }
-  job.places.push(place);
-  queueMicrotask(next);
-  return job.done;
-}
-function next() {
-  while (running < AT_ONCE) {
-    const job = waiting.shift();
-    if (job === undefined)
-      return;
-    if (!job.places.some((p) => p.isConnected)) {
-      end(job, false);
-      continue;
-    }
-    running++;
-    draw(job).then(() => end(job, true), () => {
-      failed.add(job.asset.id);
-      end(job, false);
-    }).finally(() => {
-      running--;
-      next();
-    });
-  }
-}
-function end(job, made) {
-  jobs.delete(job.asset.id);
-  job.finish(made);
-}
-async function draw(job) {
-  const bundle = await import(BUNDLE);
-  const res = await fetch(`/raw/${encodeURIComponent(job.asset.id)}`);
-  if (!res.ok)
-    throw new Error(`${res.status} ${res.statusText}`);
-  const png = await bundle.snapshot(await res.arrayBuffer(), job.format);
-  await putThumb(job.asset.id, { png: await base64Of(png) });
-}
-function base64Of(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader;
-    reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
 }
 
 // view/ui/src/tile.ts
@@ -811,7 +756,7 @@ function thumbOf(a, name, box) {
   }
   return img;
 }
-function modelThumbOf(a, name, format) {
+function modelThumbOf(a, name, format, thumbs) {
   const extension = () => document.createTextNode(extensionText(name, a.kind));
   const image = (onerror) => {
     const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
@@ -821,7 +766,7 @@ function modelThumbOf(a, name, format) {
   const img = image(() => {
     const text = extension();
     img.replaceWith(text);
-    makeThumb(a, format, text).then((made) => {
+    thumbs?.make(a, format, text).then((made) => {
       if (!made)
         return;
       const drawn = image(() => drawn.replaceWith(extension()));
@@ -830,7 +775,7 @@ function modelThumbOf(a, name, format) {
   });
   return img;
 }
-function faceOf(a, name) {
+function faceOf(a, name, thumbs) {
   switch (a.kind) {
     case "image":
       return [thumbOf(a, name, SPRITE_BOX)];
@@ -841,7 +786,7 @@ function faceOf(a, name) {
   }
   const format = a.kind === "model" ? modelFormat(a.path) : null;
   if (format !== null)
-    return [modelThumbOf(a, name, format)];
+    return [modelThumbOf(a, name, format, thumbs)];
   return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
 }
 function markTile(el, selected, inBag) {
@@ -860,9 +805,9 @@ function markTile(el, selected, inBag) {
 function bagMark() {
   return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
 }
-function renderTile(a, index, inBag = false) {
+function renderTile(a, index, inBag = false, thumbs) {
   const name = baseName(a.path);
-  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
+  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name, thumbs)), h("div", { class: "name" }, name));
   if (inBag)
     markTile(el, false, true);
   return el;
@@ -1019,6 +964,7 @@ function renderAssetPage(a, p, opts) {
   const message = h("p", { class: "message" });
   const heading = h("div", { class: "heading" }, h("h2", {}, baseName(a.path)));
   const viewer = viewerOf(a, {
+    thumbs: opts.thumbs,
     scaled: (text) => {
       let scale = heading.querySelector(".scale");
       if (scale === null)
@@ -1614,7 +1560,7 @@ function createGrid(opts) {
     for (let i = first;i < end; i++) {
       if (drawn.has(i))
         continue;
-      const el = renderTile(hits[i], i, inBag(hits[i].id));
+      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs);
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
@@ -2187,6 +2133,75 @@ function createSide(opts) {
   return side;
 }
 
+// view/ui/src/thumb_queue.ts
+var AT_ONCE = 2;
+function createThumbQueue() {
+  const jobs = new Map;
+  const waiting = [];
+  const failed = new Set;
+  let running = 0;
+  function make(a, format, place) {
+    if (failed.has(a.id))
+      return Promise.resolve(false);
+    let job = jobs.get(a.id);
+    if (job === undefined) {
+      let finish = () => {
+        return;
+      };
+      const done = new Promise((resolve) => finish = resolve);
+      job = { asset: a, format, places: [], done, finish };
+      jobs.set(a.id, job);
+      waiting.push(job);
+    }
+    job.places.push(place);
+    queueMicrotask(next);
+    return job.done;
+  }
+  function next() {
+    while (running < AT_ONCE) {
+      const job = waiting.shift();
+      if (job === undefined)
+        return;
+      if (!job.places.some((p) => p.isConnected)) {
+        end(job, false);
+        continue;
+      }
+      running++;
+      draw(job).then(() => end(job, true), () => {
+        failed.add(job.asset.id);
+        end(job, false);
+      }).finally(() => {
+        running--;
+        next();
+      });
+    }
+  }
+  function end(job, made) {
+    jobs.delete(job.asset.id);
+    job.finish(made);
+  }
+  async function draw(job) {
+    const bundle = await import(BUNDLE);
+    const res = await fetch(`/raw/${encodeURIComponent(job.asset.id)}`);
+    if (!res.ok)
+      throw new Error(`${res.status} ${res.statusText}`);
+    const png = await bundle.snapshot(await res.arrayBuffer(), job.format);
+    await keep(job.asset.id, png);
+  }
+  async function keep(id, png) {
+    await putThumb(id, { png: await base64Of(png) });
+  }
+  return { make, keep };
+}
+function base64Of(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader;
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
 // view/ui/src/title.ts
 var APP = "burk";
 function titled(name) {
@@ -2438,7 +2453,9 @@ function boot() {
     takeOut: (id) => bag.takeOut(id),
     putPicked: (as) => bag.togglePicked(as.map((a) => a.id))
   });
+  const thumbs = createThumbQueue();
   const grid = createGrid({
+    thumbs,
     open: openAsset,
     counted: (total) => results.counted(total),
     chosen: (a) => {
@@ -2591,7 +2608,7 @@ function boot() {
       if (mine !== shown)
         return;
       document.title = assetTitle(a);
-      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage });
+      assetPage = renderAssetPage(a, p, { put: (id) => bag.toggle(id), follow, inBag: inBag(a.id), steps: stepper.steps(a.id), store: sessionStorage, thumbs });
       screen.replaceChildren(assetPage.element);
     } catch (e) {
       if (mine !== shown)

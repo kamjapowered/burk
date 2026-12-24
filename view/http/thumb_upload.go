@@ -33,8 +33,10 @@ func (s *server) putThumb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	ok, err := s.x.PutThumb(s.roots, id, png)
+	ok, err := s.x.PutThumb(r.Context(), s.roots, id, png)
 	switch {
+	case r.Context().Err() != nil:
+		return // the browser went away: nobody reads an answer
 	case errors.Is(err, model.ErrThumbTooBig):
 		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case errors.Is(err, model.ErrNoThumb), errors.Is(err, model.ErrBadThumb):
