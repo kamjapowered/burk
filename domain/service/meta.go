@@ -2,7 +2,9 @@ package service
 
 import (
 	"io/fs"
+	"path"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -10,15 +12,23 @@ import (
 	"burk/domain/port"
 )
 
-// probed are the kinds the probe reads: an image's size, a sound's length.
-func probed(k model.Kind) bool {
-	return k == model.KindImage || k == model.KindAudio
+// probed says whether the probe reads a: an image's size, a sound's length, a
+// glb's or an fbx's scene. it reads no other model format.
+func probed(a model.Asset) bool {
+	switch a.Kind {
+	case model.KindImage, model.KindAudio:
+		return true
+	case model.KindModel:
+		ext := strings.ToLower(path.Ext(a.Path))
+		return ext == ".glb" || ext == ".fbx"
+	}
+	return false
 }
 
-// probeAll sets the metadata of the assets of a kind the probe reads, each
-// read from the file at its path in fsys, and returns how many it could not
-// read. the files are probed in parallel: a deflated ogg is read whole to
-// reach its last page, and a zip holds tens of thousands of images.
+// probeAll sets the metadata of the assets the probe reads, each read from
+// the file at its path in fsys, and returns how many it could not read. the
+// files are probed in parallel: a deflated ogg is read whole to reach its
+// last page, and a zip holds tens of thousands of images.
 func probeAll(probe port.Prober, fsys fs.FS, assets []model.Asset) int {
 	if probe == nil {
 		return 0
@@ -42,11 +52,11 @@ func probeAll(probe port.Prober, fsys fs.FS, assets []model.Asset) int {
 	return int(failed.Load())
 }
 
-// probeOne sets a's metadata from the file called name in fsys, when a is
-// of a kind the probe reads. it says false for a file the probe cannot read,
+// probeOne sets a's metadata from the file called name in fsys, when a is one
+// the probe reads. it says false for a file the probe cannot read,
 // or that cannot be opened or read: a keeps its row, without metadata.
 func probeOne(probe port.Prober, fsys fs.FS, name string, a *model.Asset) bool {
-	if probe == nil || !probed(a.Kind) {
+	if probe == nil || !probed(*a) {
 		return true
 	}
 	f, err := fsys.Open(name)

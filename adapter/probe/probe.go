@@ -1,5 +1,5 @@
-// Package probe reads an image's size, a sound's length and the text of its
-// tags from their headers or framing, hand-written from the formats' specs,
+// Package probe reads an image's size, a sound's length, the text of its
+// tags and a 3d model's scene from their headers, framing or records, hand-written from the formats' specs,
 // stdlib only. It is the only package besides adapter/thumb that imports
 // image decoders.
 package probe
@@ -20,14 +20,14 @@ import (
 	"burk/domain/port"
 )
 
-// Prober reads png, jpg, gif and svg sizes, and wav, flac, ogg (vorbis,
-// opus) and mp3 lengths and tags.
+// Prober reads png, jpg, gif and svg sizes, wav, flac, ogg (vorbis, opus)
+// and mp3 lengths and tags, and glb and fbx clips, rig, meshes and bones.
 type Prober struct{}
 
 var _ port.Prober = Prober{}
 
 // Probe reads the metadata of the file called name from r, size bytes. it
-// reads only a header and the tags, except an ogg's last page, which a reader
+// reads only a header and the tags, except a model's scene and an ogg's last page, which a reader
 // that cannot seek reaches by reading the pages before it. tags at a file's
 // end are read only from a reader that seeks. a missing or corrupt tag is
 // left out, not an error.
@@ -44,6 +44,10 @@ func (Prober) Probe(name string, r io.Reader, size int64) (model.Meta, error) {
 		m, err = imageConfig(gif.DecodeConfig, r)
 	case ".svg":
 		m, err = svgSize(r)
+	case ".glb":
+		m, err = glbScene(r, size)
+	case ".fbx":
+		m, err = fbxScene(r)
 	case ".wav":
 		m.Duration, err = wavLength(r, size, tags)
 	case ".flac":
