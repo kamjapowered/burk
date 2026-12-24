@@ -46,6 +46,7 @@
 //	conflict  kenney's Sprites/roof.png and town pack's Tiles/roof.png into
 //	          the game other, then the second one's folder set to town
 import { chromium, type Page } from "playwright-core";
+import { thumbMiss } from "./asset_page";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -323,7 +324,7 @@ try {
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
     // a refused folder's 400 is the browser's own console line, not the page's error.
-    if (m.type() === "error" && !m.text().includes("400")) report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m) && !m.text().includes("400")) report.errors.push(`console: ${m.text()}`);
   });
   const run = scenarios[scenario];
   if (run === undefined) throw new Error(`no scenario ${scenario}: want one of ${Object.keys(scenarios).join(", ")}`);

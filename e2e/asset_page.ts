@@ -24,7 +24,7 @@
 //	                                   input.tag-input and a keycap "enter"
 //	    section.keys.frame             h2 "keys", a .key per key: its .keycap
 //	                                   and what it does
-import type { Page } from "playwright-core";
+import type { ConsoleMessage, Page } from "playwright-core";
 
 // Box is an element's bounding box, in css px.
 export interface Box {
@@ -101,13 +101,20 @@ export async function bagCount(page: Page): Promise<string> {
   return textOf(page, 'header.bar [data-counter="bag"] .counter-n');
 }
 
+// thumbMiss says whether m is the browser's own line for a /thumb it was
+// answered 404: an uncached 3d thumbnail, which the grid then renders.
+export function thumbMiss(m: ConsoleMessage): boolean {
+  const at = m.location().url;
+  return at !== "" && new URL(at).pathname.startsWith("/thumb/") && m.text().includes("404");
+}
+
 // watch records the page's script and console errors into errors, but
-// for a console line that allowed matches (an answer the page asked for and
+// for a thumbMiss and a console line that allowed matches (an answer the page asked for and
 // was refused, which the browser logs itself).
 export function watch(page: Page, errors: string[], allowed: RegExp | null = null): void {
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() !== "error") return;
+    if (m.type() !== "error" || thumbMiss(m)) return;
     if (allowed !== null && allowed.test(m.text())) return;
     errors.push(`console: ${m.text()}`);
   });

@@ -35,6 +35,7 @@
 //	back    /?q=cell scrolled down, a tile opened, then escape; again, then
 //	        the browser's back
 import { chromium, type Page } from "playwright-core";
+import { thumbMiss } from "./asset_page";
 import { join } from "node:path";
 
 // Shown is an image's <img> on the asset page once it has loaded.
@@ -490,7 +491,7 @@ try {
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
     // the refused tag's 400 is the browser's own console line, not the page's error.
-    if (m.type() === "error" && !(scenario === "tags" && m.text().includes("400"))) report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m) && !(scenario === "tags" && m.text().includes("400"))) report.errors.push(`console: ${m.text()}`);
   });
   const run = scenarios[scenario];
   if (run === undefined) throw new Error(`no scenario ${scenario}: want one of ${Object.keys(scenarios).join(", ")}`);

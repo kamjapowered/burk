@@ -27,6 +27,7 @@
 //	type        the six text styles as computed, and the two fonts loaded
 //	page        burk's own page /, under its csp: the fonts it loads
 import { chromium, type Browser, type Page } from "playwright-core";
+import { thumbMiss } from "./asset_page";
 import { join } from "node:path";
 
 // Run is a run of pixels showing one thing: bg, edge, accent or other.
@@ -142,7 +143,7 @@ async function openFixture(browser: Browser, scale: number, colorScheme: "dark" 
   page.setDefaultTimeout(5_000);
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error") report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m)) report.errors.push(`console: ${m.text()}`);
   });
   await page.route(`${url}/__foundations`, (r) => r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: fixture }));
   await page.goto(`${url}/__foundations`);
@@ -319,7 +320,7 @@ async function paged(browser: Browser): Promise<Paged> {
   page.setDefaultTimeout(5_000);
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error") report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m)) report.errors.push(`console: ${m.text()}`);
   });
   const fonts: FontLoad[] = [];
   page.on("response", (r) => {

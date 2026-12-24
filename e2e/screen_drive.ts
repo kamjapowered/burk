@@ -60,6 +60,7 @@
 //	         on pickup.zip, and /?q=zzzz (nothing found)
 //	shots    every search frame, light and dark, into <frames dir>
 import { chromium, type Browser, type Page } from "playwright-core";
+import { thumbMiss } from "./asset_page";
 import { join } from "node:path";
 
 // Box is an element's bounding box, in css px.
@@ -735,7 +736,7 @@ async function shotsScenario(browser: Browser): Promise<Shotted> {
 function watch(page: Page): void {
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error") report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m)) report.errors.push(`console: ${m.text()}`);
   });
 }
 

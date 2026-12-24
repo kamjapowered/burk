@@ -14,7 +14,20 @@ beforeAll(async () => {
   served = await serve();
   // serve refreshes before each search, so the pack is indexed by the first.
   writeModels(join(dirname(served.games), "assets"));
+  await cacheThumbs(served.url);
 }, 120_000);
+
+// cacheThumbs uploads a thumbnail for every model, so no grid these checks
+// pass through renders one with a webgl context of its own. a server with no
+// upload route renders none either.
+async function cacheThumbs(url: string): Promise<void> {
+  const res = await fetch(`${url}/api/search?pack=models3d&limit=200`);
+  const { hits } = (await res.json()) as { hits: { id: string; path: string }[] };
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  for (const hit of hits.filter((h) => /\.(glb|fbx)$/.test(h.path))) {
+    await fetch(`${url}/api/thumbs/${hit.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ png }) });
+  }
+}
 
 afterAll(async () => {
   await served?.stop();

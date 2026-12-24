@@ -16,6 +16,7 @@
 //	thumbs  /?q=stone, /?q=door and /?q=cell, each until every tile's image
 //	        has loaded, watching what the page fetches
 import { chromium, type Page } from "playwright-core";
+import { thumbMiss } from "./asset_page";
 import { join } from "node:path";
 
 // Scrolled is the scroll scenario's report.
@@ -295,7 +296,7 @@ try {
   page.setDefaultTimeout(5_000);
   page.on("pageerror", (e) => report.errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error") report.errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !thumbMiss(m)) report.errors.push(`console: ${m.text()}`);
   });
   const run = scenarios[scenario];
   if (run === undefined) throw new Error(`no scenario ${scenario}: want one of ${Object.keys(scenarios).join(", ")}`);
