@@ -12,10 +12,14 @@ import (
 )
 
 // Packs writes one line per pack: key, name, kind, size, and how many
-// assets it holds itself.
+// assets it holds itself, then why it is unreadable when it is.
 func Packs(w io.Writer, packs []model.Pack) error {
 	for _, p := range packs {
-		if _, err := fmt.Fprintf(w, "%s  %s  %s  %d  %d\n", p.Key, p.Name, p.Kind, p.Size, p.Assets); err != nil {
+		why := ""
+		if p.Error != "" {
+			why = "  unreadable: " + p.Error
+		}
+		if _, err := fmt.Fprintf(w, "%s  %s  %s  %d  %d%s\n", p.Key, p.Name, p.Kind, p.Size, p.Assets, why); err != nil {
 			return err
 		}
 	}
@@ -29,6 +33,7 @@ type packJSON struct {
 	Kind   string `json:"kind"`
 	Size   int64  `json:"size"`
 	Assets int    `json:"assets"`
+	Error  string `json:"error,omitempty"`
 }
 
 // PacksJSON writes the packs as one json document.
@@ -37,7 +42,7 @@ func PacksJSON(w io.Writer, packs []model.Pack) error {
 		Packs []packJSON `json:"packs"`
 	}{Packs: make([]packJSON, 0, len(packs))}
 	for _, p := range packs {
-		doc.Packs = append(doc.Packs, packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size, Assets: p.Assets})
+		doc.Packs = append(doc.Packs, packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size, Assets: p.Assets, Error: p.Error})
 	}
 	return writeJSON(w, doc)
 }
@@ -75,7 +80,7 @@ func PackInfoJSON(w io.Writer, p model.PackInfo) error {
 		Candidates *[]string      `json:"candidates,omitempty"`
 	}
 	j := packInfoJSON{
-		packJSON: packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size, Assets: p.Assets},
+		packJSON: packJSON{Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size, Assets: p.Assets, Error: p.Error},
 		Kinds:    map[string]int{}, Tags: append([]string{}, p.Tags...),
 		Licence: toLicenceJSON(p.Licence),
 	}

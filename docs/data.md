@@ -7,13 +7,15 @@
 | config: roots, games folder | `~/.config/burk/config.json` | the owner's, hand-edited |
 | confirmed licences | `~/.config/burk/licences.json` | the owner's, written by `burk licence` and the pack page |
 | tags | `~/.config/burk/tags.json` | the owner's (`decisions/0011`) |
-| index | `~/.cache/burk/index.db` | a cache |
+| index | `~/.cache/burk/index-<hash>.db` | a cache, one per set of roots |
 | thumbnails | `~/.cache/burk/thumbs/<crc32>-<size>.png` | a cache |
 | exported assets and manifest | `games/<name>/assets/` | the game's, committed with it |
 
 `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` move the two folders (`decisions/0027`).
 
 the index is a cache (`decisions/0002`): no migrations. the schema version is `PRAGMA user_version`; a db with another version is rebuilt in one transaction under the write lock. nothing the owner decides goes in the db.
+
+`<hash>` is of the run's roots, absolute, cleaned and sorted, so `--root` elsewhere leaves the configured index as it was. an older `index.db` is no longer read.
 
 ```json
 {
@@ -36,6 +38,7 @@ a root's name is its folder's name and must be unique.
 - every command first stats the roots and re-indexes only what changed, by size and mtime (`decisions/0004`). `burk index` does the same and prints what changed; `--full` drops the db first.
 - the index mirrors the roots of the run: a pack not under them is removed.
 - a changed pack is listed from the zip's table of contents, with no extraction; a nested zip is read whole into memory. rows are replaced per pack in one transaction.
+- a zip that cannot be read, nested or not, is a pack with no assets, its size, mtime and an `error` (`decisions/0029`). the run that reads it warns on stderr; it is read again when its size or mtime changes. a system error (permissions, the disk) still stops the run.
 - image sizes and audio lengths are read in the same pass, from headers. a full index took 2.05 s (2026-11-09, `just real`).
 - sqlite runs in wal with a busy timeout, so `burk search` works while `burk serve` refreshes.
 

@@ -135,7 +135,7 @@ export function createPackPage(p: PackInfo, all: Pack[], opts: PackPageOptions):
 }
 
 // renderAbout is section.about: dl.facts (kind, size, inside when it holds
-// something), the pack's tags and the packs nested in it.
+// something, why when it is unreadable), the pack's tags and the packs nested in it.
 function renderAbout(p: PackInfo, nested: Pack[], message: HTMLElement, follow: (path: string) => void): HTMLElement {
   const rows: [string, string][] = [
     ["kind", p.kind],
@@ -143,6 +143,7 @@ function renderAbout(p: PackInfo, nested: Pack[], message: HTMLElement, follow: 
   ];
   const inside = insideText(nested.length, p.kinds.archive ?? 0);
   if (inside !== "") rows.push(["inside", inside]);
+  if (p.error !== undefined) rows.push(["unreadable", p.error]);
   const facts = h("dl", { class: "facts" });
   for (const [term, value] of rows) facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
   return panel("about", "about", null, facts, renderPackTags(p, message, follow), renderNested(nested, follow));
@@ -186,9 +187,13 @@ export function renderPackTags(p: PackInfo, message: HTMLElement, follow: (path:
 }
 
 // renderNested is a .nested: a link to the page of each of packs, by name;
-// empty when there are none.
+// empty when there are none. an unreadable one says so.
 export function renderNested(packs: Pack[], follow: (path: string) => void): HTMLElement {
-  return h("div", { class: "nested" }, ...packs.map((p) => appLink(packPath(p.key), "nested-pack", p.name, follow)));
+  const link = (p: Pack) =>
+    p.error === undefined
+      ? appLink(packPath(p.key), "nested-pack", p.name, follow)
+      : appLink(packPath(p.key), "nested-pack unreadable", `${p.name} (unreadable)`, follow);
+  return h("div", { class: "nested" }, ...packs.map(link));
 }
 
 // appLink is a link to another of the app's pages: a plain click follows

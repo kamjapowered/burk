@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"burk/domain/model"
@@ -68,6 +70,9 @@ type Indexed struct {
 	// Unprobed counts the files this run read whose metadata the probe
 	// could not read: they keep their rows, without metadata.
 	Unprobed int
+	// Unreadable are the packs this run tried to read and could not, sorted
+	// by key, each with its Error. one unchanged since is not tried again.
+	Unreadable []model.Pack
 }
 
 // Wrote says whether the run changed the index.
@@ -128,6 +133,7 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	}
 	slices.Sort(r.done.New)
 	slices.Sort(r.done.Changed)
+	slices.SortFunc(r.done.Unreadable, func(a, b model.Pack) int { return strings.Compare(a.Key, b.Key) })
 	r.done.Packs, r.done.Assets, err = x.index.Counts()
 	return r.done, err
 }
@@ -240,16 +246,17 @@ func checksum(fsys fs.FS, name string) (uint32, error) {
 // zip writes each zip the zip p, called name in fsys, holds as a pack of its
 // own, then p itself. mtime is the zip's on disk, zero for a nested one. p's
 // stamp is committed last: a run stopped halfway leaves the old stamp, so the
-// next run reads the zip again instead of keeping stale nested packs.
+// next run reads the zip again instead of keeping stale nested packs. a zip
+// that cannot be read is written as unreadable (decisions/0029).
 func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) error {
 	z, err := r.open.OpenZip(fsys, name)
 	if err != nil {
-		return fmt.Errorf("index %s: %w", p.Key, err)
+		return r.unreadable(p, mtime, err)
 	}
 	defer z.Close()
 	entries, err := z.Entries()
 	if err != nil {
-		return fmt.Errorf("index %s: %w", p.Key, err)
+		return r.unreadable(p, mtime, err)
 	}
 	var assets []model.Asset
 	var nested []port.Entry
@@ -276,6 +283,23 @@ func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) er
 	}
 	r.done.Unprobed += probeAll(r.probe, z, assets)
 	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
+}
+
+// unreadable writes p with no assets and why it could not be read. an error
+// of the system (permissions, the disk) stops the run instead: its end
+// changes neither size nor mtime, so the zip would never be tried again.
+func (r *refresh) unreadable(p model.Pack, mtime time.Time, err error) error {
+	var errno syscall.Errno
+	if errors.As(err, &errno) {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	// the opener's wrapping names the file, which p's key already does.
+	if cause := errors.Unwrap(err); cause != nil {
+		err = cause
+	}
+	p.Error = err.Error()
+	r.done.Unreadable = append(r.done.Unreadable, p)
+	return r.write(port.Stamped{Pack: p, ModTime: mtime})
 }
 
 // write replaces the pack in the index, with the tags that apply to it, and

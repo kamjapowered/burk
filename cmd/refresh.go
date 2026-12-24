@@ -17,22 +17,22 @@ import (
 // refreshIndex opens the index and brings it in step with the packs under
 // roots (decisions/0004), emptying it first when full.
 func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err error) {
-	err = withIndex(func(x *service.Index) error {
+	err = withIndex(roots, func(x *service.Index) error {
 		done, err = x.Run(roots, full)
 		return err
 	})
 	return done, err
 }
 
-// withIndex opens the index, calls fn with the index use case over it, the
+// withIndex opens the index of roots, calls fn with the index use case over it, the
 // licence confirmations and the tags, and closes it.
-func withIndex(fn func(*service.Index) error) error {
-	return withIndexOver(packfs.Opener{}, fn)
+func withIndex(roots []model.Root, fn func(*service.Index) error) error {
+	return withIndexOver(packfs.Opener{}, roots, fn)
 }
 
 // withIndexOver is withIndex, the packs opened through open.
-func withIndexOver(open port.Opener, fn func(*service.Index) error) (err error) {
-	st, err := openIndex()
+func withIndexOver(open port.Opener, roots []model.Root, fn func(*service.Index) error) (err error) {
+	st, err := openIndex(roots)
 	if err != nil {
 		return err
 	}
@@ -53,8 +53,8 @@ func withIndexOver(open port.Opener, fn func(*service.Index) error) (err error) 
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with
-// the index use case, and says on stderr what the refresh changed, if it
-// changed anything.
+// the index use case, and says on stderr which packs the refresh could not
+// read and what it changed, if it changed anything.
 func refreshThen(c *cobra.Command, flagRoot string, fn func(*service.Index) error) error {
 	start := time.Now()
 	paths, err := rootPaths(flagRoot)
@@ -66,8 +66,11 @@ func refreshThen(c *cobra.Command, flagRoot string, fn func(*service.Index) erro
 		return err
 	}
 	var done service.Indexed
-	err = withIndex(func(x *service.Index) error {
+	err = withIndex(roots, func(x *service.Index) error {
 		if done, err = x.Run(roots, false); err != nil {
+			return err
+		}
+		if err := text.Unreadable(c.ErrOrStderr(), done.Unreadable); err != nil {
 			return err
 		}
 		return fn(x)

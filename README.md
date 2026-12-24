@@ -16,8 +16,8 @@ burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
 | `burk` | prints help |
 | `burk --version`, `-v` | prints `burk <version>`: the version go stamped from git, or `dev` under `go run` |
 | `burk --help`, `-h` | prints help |
-| `burk packs` | refreshes the index, then lists every pack it holds, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, its own asset count (a zip nested in it counts its own), sorted by key across the roots. a zip nested in a zip is a `zip` pack keyed `<zip>!/<path>.zip`. when the refresh read or removed anything it says so on stderr, as `burk index` would |
-| `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size", "assets"}]}` |
+| `burk packs` | refreshes the index, then lists every pack it holds, one per line: key, name, kind (`zip`, `folder`, `loose`), size in bytes, its own asset count (a zip nested in it counts its own), sorted by key across the roots. a broken zip holds 0 assets and its line ends `unreadable: <why>`. a zip nested in a zip is a `zip` pack keyed `<zip>!/<path>.zip`. when the refresh read or removed anything it says so on stderr, as `burk index` would |
+| `burk packs --json` | the same packs as one json document: `{"packs": [{"key", "name", "kind", "size", "assets"}]}`, an unreadable one with `error` too |
 | `burk packs --unlicensed` | only the packs whose licence is not confirmed in `licences.json`; with `--json` too |
 | `burk packs --root <path>` | scans that folder instead of the configured roots; needs no config |
 | `burk search [terms]` | refreshes the index, then finds the assets whose file name, folders, pack name or tags hold every word of terms, sorted by fts rank, then path, then id. with no terms (or only `""`, `*`, `-`) and no `--tag`, it lists every asset, by pack key, then path, a nested zip after its pack. `_`, `-`, quotes and anything not a letter or digit split words, nothing else is fts syntax; a trailing `*` makes a word a prefix: quote it, as zsh globs a bare `*` (`burk search 'door*'`). one line per hit: id, kind, `64x64` or `0.42s` (`-` when unknown), pack name, path; when hits are left out, a last line `<n> more: --limit <total> lists all`. no hit prints nothing and exits 0 |
@@ -102,7 +102,7 @@ error naming the entry.
 
 ## the index
 
-`~/.cache/burk/index.db` (or under `$XDG_CACHE_HOME`): sqlite with fts5, a cache.
+`~/.cache/burk/index-<hash>.db` (or under `$XDG_CACHE_HOME`), one per set of roots: sqlite with fts5, a cache.
 deleting it costs a re-index; a db from another schema version is rebuilt.
 every command refreshes it first: a zip whose size or mtime changed is read
 again, with the zips nested in it; a folder or the loose pack is read again when
@@ -159,5 +159,5 @@ on demand.
 | `just docs-check` | the docs: layout, line limits of `AGENTS.md` and `docs/status.md`, dead links, stale paths |
 | `just check` | docs-check, lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
-| `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 3 s, under 95 packs or under 118,037 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 8 s, under 171 packs or under 126,181 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

@@ -126,7 +126,7 @@ func (s *server) packs(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]Pack, 0, len(packs))
 	for _, p := range packs {
-		out = append(out, Pack{Key: p.Key, Name: p.Name, Assets: p.Assets})
+		out = append(out, Pack{Key: p.Key, Name: p.Name, Assets: p.Assets, Error: p.Error})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

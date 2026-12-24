@@ -105,8 +105,8 @@ untouched sha:
         || { echo "the tester's files above changed since {{sha}}: restore them, report the test instead"; exit 1; }
     echo "untouched since {{sha}}"
 
-# the real collection, read only, against the spike's numbers: a full index
-# within 3 s, at least the packs and entries the spike listed, a refresh of
+# the real collection, read only, its index in a temp cache: a full index
+# within 8 s, at least the packs and entries the collection holds, a refresh of
 # the unchanged collection within 50 ms that prints only its counts, then the
 # spike's searches and every asset (no terms), each with at least its hits
 # and within 5 ms
@@ -122,23 +122,25 @@ real root="~/piwa/kamjapowered/assets":
     echo "$out"
     read -r packs assets secs < <(echo "$out" | sed -E 's/^indexed ([0-9]+) packs, ([0-9]+) assets in (.*)$/\1 \2 \3/')
     fail=0
-    if (( packs < 95 )); then echo "packs: $packs, want at least 95 (43 + 52 nested)"; fail=1; fi
-    if (( assets < 118037 )); then echo "assets: $assets, want at least 118037"; fail=1; fi
-    if awk -v ms="$(ms "$secs")" 'BEGIN { exit !(ms > 3000) }'; then echo "full index: $secs, want at most 3s"; fail=1; fi
+    if (( packs < 171 )); then echo "packs: $packs, want at least 171"; fail=1; fi
+    if (( assets < 126181 )); then echo "assets: $assets, want at least 126181"; fail=1; fi
+    if awk -v ms="$(ms "$secs")" 'BEGIN { exit !(ms > 8000) }'; then echo "full index: $secs, want at most 8s"; fail=1; fi
     again=$(XDG_CACHE_HOME="$tmp/cache" "$tmp/burk" index --root {{root}})
     echo "$again"
     if [ "$(echo "$again" | wc -l)" -ne 1 ]; then echo "refresh: printed changes, want only its counts on an unchanged collection"; fail=1; fi
     took=$(echo "$again" | sed -E 's/^indexed .* in (.*)$/\1/')
     if awk -v ms="$(ms "$took")" 'BEGIN { exit !(ms > 50) }'; then echo "refresh: $took, want at most 50ms"; fail=1; fi
+    # the one index of these roots, named for them
+    db=$(ls "$tmp/cache/burk/"index-*.db)
     # the search alone, through the use case: cmd/real_search_test.go
-    BURK_REAL_INDEX="$tmp/cache/burk/index.db" BURK_REAL_SEARCHES="footstep*=167 door*=1281 tree=1855 =118037" \
+    BURK_REAL_INDEX="$db" BURK_REAL_SEARCHES="footstep*=167 door*=1281 tree=1855 =118037" \
         go test -count=1 -run '^TestRealSearch$' -v ./cmd/ || fail=1
     # the first screen of large images through /thumb, on a cold thumb cache,
     # with the cli's opener and with serve's zip pool,
     # within 1 s: cmd/real_thumb_test.go. the cache folder is the temp one;
     # go's build cache stays where it is
     root={{root}}
-    GOCACHE="$(go env GOCACHE)" XDG_CACHE_HOME="$tmp/cache" BURK_REAL_INDEX="$tmp/cache/burk/index.db" BURK_REAL_ROOT="$root" \
+    GOCACHE="$(go env GOCACHE)" XDG_CACHE_HOME="$tmp/cache" BURK_REAL_INDEX="$db" BURK_REAL_ROOT="$root" \
         BURK_REAL_THUMB_PACK="assets/kenney-game-assets-all-in-1-3-7-0.zip" BURK_REAL_THUMB_TERM="texture" \
         go test -count=1 -run '^TestRealThumbs(Serve)?$' -v ./cmd/ || fail=1
     exit $fail

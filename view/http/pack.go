@@ -128,7 +128,7 @@ func packInfoOf(p model.PackInfo) PackInfo {
 	out := PackInfo{
 		Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size,
 		Assets: p.Assets, Kinds: map[string]int{}, Tags: append([]string{}, p.Tags...),
-		IDs: map[string]string{},
+		IDs: map[string]string{}, Error: p.Error,
 	}
 	for k, n := range p.Kinds {
 		out.Kinds[string(k)] = n

@@ -53,10 +53,13 @@ func newServe() *cobra.Command {
 		}
 		pool := newZipPool()
 		defer pool.Close()
-		return withIndexOver(pool, func(x *service.Index) error {
+		return withIndexOver(pool, roots, func(x *service.Index) error {
 			start := time.Now()
 			done, err := x.Run(roots, false)
 			if err != nil {
+				return err
+			}
+			if err := text.Unreadable(c.ErrOrStderr(), done.Unreadable); err != nil {
 				return err
 			}
 			if done.Wrote() {

@@ -1068,6 +1068,8 @@ function renderAbout(p, nested, message, follow) {
   const inside = insideText(nested.length, p.kinds.archive ?? 0);
   if (inside !== "")
     rows.push(["inside", inside]);
+  if (p.error !== undefined)
+    rows.push(["unreadable", p.error]);
   const facts = h("dl", { class: "facts" });
   for (const [term, value] of rows)
     facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, value)));
@@ -1098,7 +1100,8 @@ function renderPackTags(p, message, follow) {
   return h("div", { class: "tags" }, list, field("add", input, keycap("enter")));
 }
 function renderNested(packs, follow) {
-  return h("div", { class: "nested" }, ...packs.map((p) => appLink(packPath(p.key), "nested-pack", p.name, follow)));
+  const link = (p) => p.error === undefined ? appLink(packPath(p.key), "nested-pack", p.name, follow) : appLink(packPath(p.key), "nested-pack unreadable", `${p.name} (unreadable)`, follow);
+  return h("div", { class: "nested" }, ...packs.map(link));
 }
 function appLink(path, cls, text, follow) {
   return h("a", {

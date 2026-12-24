@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"burk/adapter/conf"
@@ -106,10 +108,21 @@ func expandHome(path, home string) string {
 	return path
 }
 
-// indexFile is where burk keeps its index: ~/.cache/burk, or under
-// $XDG_CACHE_HOME when it is set.
+// indexFile is where burk keeps the index of roots: index-<hash>.db in
+// ~/.cache/burk, or under $XDG_CACHE_HOME when it is set. one set of roots
+// has one file, however it is ordered or spelled.
 func indexFile(roots ...string) (string, error) {
-	return inCacheDir("index.db")
+	set := make([]string, len(roots))
+	for i, r := range roots {
+		abs, err := filepath.Abs(r)
+		if err != nil {
+			return "", fmt.Errorf("resolve root %s: %w", r, err)
+		}
+		set[i] = abs
+	}
+	slices.Sort(set)
+	sum := sha256.Sum256([]byte(strings.Join(slices.Compact(set), "\x00")))
+	return inCacheDir(fmt.Sprintf("index-%x.db", sum[:8]))
 }
 
 // thumbsDir is where burk keeps its thumbnails: ~/.cache/burk/thumbs, or

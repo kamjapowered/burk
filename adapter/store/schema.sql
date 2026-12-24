@@ -11,7 +11,8 @@ CREATE TABLE packs (
     assets INTEGER NOT NULL DEFAULT 0, -- how many, so a refresh counts without a scan
     -- of the owner's tags its assets' search terms hold, '' for none: a
     -- refresh rewrites the terms of a pack whose tags.json entries differ
-    tags_fingerprint TEXT NOT NULL DEFAULT ''
+    tags_fingerprint TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '' -- why the pack could not be read
 );
 
 -- an asset's seq is its rowid in assets_fts. it is declared, not implicit,

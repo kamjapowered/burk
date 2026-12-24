@@ -10,13 +10,19 @@ import (
 	"burk/adapter/probe"
 	"burk/adapter/store"
 	"burk/adapter/thumb"
+	"burk/domain/model"
 	"burk/domain/port"
 	"burk/domain/service"
 )
 
-// openIndex opens the index in the cache folder, creating the folder.
-func openIndex() (*store.Store, error) {
-	path, err := indexFile()
+// openIndex opens the index of roots in the cache folder, creating the
+// folder.
+func openIndex(roots []model.Root) (*store.Store, error) {
+	paths := make([]string, len(roots))
+	for i, r := range roots {
+		paths[i] = r.Path
+	}
+	path, err := indexFile(paths...)
 	if err != nil {
 		return nil, err
 	}

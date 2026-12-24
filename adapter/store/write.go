@@ -36,8 +36,8 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	if err := clearPack(tx, p.Key); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets, tags_fingerprint) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets), st.Tags.Fingerprint); err != nil {
+	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets, tags_fingerprint, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets), st.Tags.Fingerprint, p.Error); err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
 	if err := insertAssets(tx, p, st); err != nil {

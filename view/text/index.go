@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"burk/domain/model"
 	"burk/domain/service"
 )
 
@@ -43,4 +44,14 @@ func Unprobed(w io.Writer, n int) error {
 	}
 	_, err := fmt.Fprintf(w, "kept %d files without metadata: the probe could not read them\n", n)
 	return err
+}
+
+// Unreadable writes a warning per pack a refresh could not read.
+func Unreadable(w io.Writer, packs []model.Pack) error {
+	for _, p := range packs {
+		if _, err := fmt.Fprintf(w, "warning: %s is unreadable: %s\n", p.Key, p.Error); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -12,7 +12,7 @@ import (
 // Packs returns every pack, sorted by key, each with the count of its own
 // assets that its last write stored.
 func (s *Store) Packs() ([]model.Pack, error) {
-	rows, err := s.db.Query(`SELECT key, name, kind, path, size, assets FROM packs ORDER BY key`)
+	rows, err := s.db.Query(`SELECT key, name, kind, path, size, assets, error FROM packs ORDER BY key`)
 	if err != nil {
 		return nil, fmt.Errorf("list packs: %w", err)
 	}
@@ -21,7 +21,7 @@ func (s *Store) Packs() ([]model.Pack, error) {
 	for rows.Next() {
 		var p model.Pack
 		var kind string
-		if err := rows.Scan(&p.Key, &p.Name, &kind, &p.Path, &p.Size, &p.Assets); err != nil {
+		if err := rows.Scan(&p.Key, &p.Name, &kind, &p.Path, &p.Size, &p.Assets, &p.Error); err != nil {
 			return nil, fmt.Errorf("list packs: %w", err)
 		}
 		p.Kind = model.PackKind(kind)
