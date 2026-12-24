@@ -8,7 +8,7 @@ import (
 
 // body is a json shape a write route takes.
 type body interface {
-	TagEdit | Licence | PackTagEdit | ExportRequest
+	TagEdit | Licence | PackTagEdit | ExportRequest | ThumbUpload
 }
 
 // decodeOne decodes the one json document dec reads into v, refusing

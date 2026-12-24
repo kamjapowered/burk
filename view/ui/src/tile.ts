@@ -3,7 +3,9 @@
 import type { Asset } from "./api";
 import { icon } from "./components";
 import { h } from "./dom";
+import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
+import { makeThumb } from "./thumb_queue";
 
 // durationText is an audio tile's length: seconds with one decimal under a
 // minute ("0.5 s", "12.0 s"), m:ss from a minute on ("1:05").
@@ -47,9 +49,32 @@ export function thumbOf(a: Asset, name: string, box: number): HTMLElement {
   return img;
 }
 
+// modelThumbOf is an <img> of a model's /thumb. with none kept yet it gives
+// way to the extension, and the thumbnail is drawn (thumb_queue.ts) and put
+// in the extension's place; a model that gives none stays so.
+function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx"): HTMLElement {
+  const extension = () => document.createTextNode(extensionText(name, a.kind));
+  // a render shrunk into the slot is smoothed, unlike a pack's pixel art.
+  const image = (onerror: () => void) => {
+    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
+    el.style.imageRendering = "auto";
+    return el;
+  };
+  const img: HTMLImageElement = image(() => {
+    const text = extension();
+    img.replaceWith(text);
+    void makeThumb(a, format, text).then((made) => {
+      if (!made) return;
+      const drawn: HTMLImageElement = image(() => drawn.replaceWith(extension()));
+      text.replaceWith(drawn);
+    });
+  });
+  return img;
+}
+
 // faceOf is what a slot's face holds: an image its thumbnail on the
-// checkerboard, an audio its glyph and length, a font "Aa", anything else
-// the file glyph and its extension.
+// checkerboard, a .glb or .fbx its thumbnail, an audio its glyph and
+// length, a font "Aa", anything else the file glyph and its extension.
 function faceOf(a: Asset, name: string): Node[] {
   switch (a.kind) {
     case "image":
@@ -59,6 +84,8 @@ function faceOf(a: Asset, name: string): Node[] {
     case "font":
       return [h("span", { class: "face-font" }, "Aa")];
   }
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  if (format !== null) return [modelThumbOf(a, name, format)];
   return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
 }
 

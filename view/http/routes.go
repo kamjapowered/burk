@@ -200,7 +200,8 @@ func serveRaw(w http.ResponseWriter, r *http.Request, raw service.Raw) {
 	}
 }
 
-// thumb is GET /thumb/{id}: what a tile shows of an image. a small image or
+// thumb is GET /thumb/{id}: what a tile shows of an image or a model, a
+// model's once the browser has put it. a small image or
 // an svg is served as /raw serves it; a larger one is its png thumbnail,
 // sandboxed the same. what has no thumbnail is a 404, so the tile draws its
 // own face.

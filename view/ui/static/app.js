@@ -44,6 +44,15 @@ async function putTags(edit) {
     throw new Error(await errorOf(res));
   return await res.json();
 }
+async function putThumb(id, up) {
+  const res = await fetch(`/api/thumbs/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(up)
+  });
+  if (!res.ok)
+    throw new Error(await errorOf(res));
+}
 async function packInfo(key) {
   const res = await fetch(packAPI(key));
   if (!res.ok)
@@ -607,81 +616,6 @@ function link(opts, path) {
   };
 }
 
-// view/ui/src/scale.ts
-function imageScale(width, height, boxWidth, boxHeight) {
-  if (width <= 0 || height <= 0)
-    return 1;
-  const fit = Math.min(boxWidth / width, boxHeight / height);
-  return fit >= 1 ? Math.floor(fit) : fit;
-}
-function scaleText(k) {
-  return `×${Number(k.toFixed(2))}`;
-}
-
-// view/ui/src/tile.ts
-function durationText(ms) {
-  if (ms < 60000)
-    return `${(ms / 1000).toFixed(1)} s`;
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-function baseName(path) {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-function extensionText(name, kind) {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
-}
-var SPRITE_BOX = 100;
-function thumbOf(a, name, box) {
-  const img = h("img", {
-    src: `/thumb/${a.id}`,
-    alt: "",
-    draggable: "false",
-    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind)))
-  });
-  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
-    const scale = imageScale(a.width, a.height, box, box);
-    img.style.width = `${Math.round(a.width * scale)}px`;
-    img.style.height = `${Math.round(a.height * scale)}px`;
-  }
-  return img;
-}
-function faceOf(a, name) {
-  switch (a.kind) {
-    case "image":
-      return [thumbOf(a, name, SPRITE_BOX)];
-    case "audio":
-      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
-    case "font":
-      return [h("span", { class: "face-font" }, "Aa")];
-  }
-  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
-}
-function markTile(el, selected, inBag) {
-  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
-  el.setAttribute("aria-selected", selected ? "true" : "false");
-  const f = el.childNodes[0];
-  if (f === undefined)
-    return;
-  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
-  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && (n.getAttribute("class") ?? "").includes("bag-mark"));
-  if (inBag && mark === undefined)
-    f.appendChild(bagMark());
-  if (!inBag && mark !== undefined)
-    mark.parentNode?.removeChild(mark);
-}
-function bagMark() {
-  return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
-}
-function renderTile(a, index, inBag = false) {
-  const name = baseName(a.path);
-  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
-  if (inBag)
-    markTile(el, false, true);
-  return el;
-}
-
 // view/ui/src/model_viewer.ts
 var BUNDLE = "/static/viewer3d.js";
 function modelFormat(path) {
@@ -772,6 +706,166 @@ function modelViewer(a, format, raw, hooks) {
   };
   open().catch((e) => report("load", e));
   return viewer;
+}
+
+// view/ui/src/scale.ts
+function imageScale(width, height, boxWidth, boxHeight) {
+  if (width <= 0 || height <= 0)
+    return 1;
+  const fit = Math.min(boxWidth / width, boxHeight / height);
+  return fit >= 1 ? Math.floor(fit) : fit;
+}
+function scaleText(k) {
+  return `×${Number(k.toFixed(2))}`;
+}
+
+// view/ui/src/thumb_queue.ts
+var AT_ONCE = 2;
+var jobs = new Map;
+var waiting = [];
+var failed = new Set;
+var running = 0;
+function makeThumb(a, format, place) {
+  if (failed.has(a.id))
+    return Promise.resolve(false);
+  let job = jobs.get(a.id);
+  if (job === undefined) {
+    let finish = () => {
+      return;
+    };
+    const done = new Promise((resolve) => finish = resolve);
+    job = { asset: a, format, places: [], done, finish };
+    jobs.set(a.id, job);
+    waiting.push(job);
+  }
+  job.places.push(place);
+  queueMicrotask(next);
+  return job.done;
+}
+function next() {
+  while (running < AT_ONCE) {
+    const job = waiting.shift();
+    if (job === undefined)
+      return;
+    if (!job.places.some((p) => p.isConnected)) {
+      end(job, false);
+      continue;
+    }
+    running++;
+    draw(job).then(() => end(job, true), () => {
+      failed.add(job.asset.id);
+      end(job, false);
+    }).finally(() => {
+      running--;
+      next();
+    });
+  }
+}
+function end(job, made) {
+  jobs.delete(job.asset.id);
+  job.finish(made);
+}
+async function draw(job) {
+  const bundle = await import(BUNDLE);
+  const res = await fetch(`/raw/${encodeURIComponent(job.asset.id)}`);
+  if (!res.ok)
+    throw new Error(`${res.status} ${res.statusText}`);
+  const png = await bundle.snapshot(await res.arrayBuffer(), job.format);
+  await putThumb(job.asset.id, { png: await base64Of(png) });
+}
+function base64Of(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader;
+    reader.onload = () => resolve(reader.result.split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+// view/ui/src/tile.ts
+function durationText(ms) {
+  if (ms < 60000)
+    return `${(ms / 1000).toFixed(1)} s`;
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function baseName(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+function extensionText(name, kind) {
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
+}
+var SPRITE_BOX = 100;
+function thumbOf(a, name, box) {
+  const img = h("img", {
+    src: `/thumb/${a.id}`,
+    alt: "",
+    draggable: "false",
+    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind)))
+  });
+  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
+    const scale = imageScale(a.width, a.height, box, box);
+    img.style.width = `${Math.round(a.width * scale)}px`;
+    img.style.height = `${Math.round(a.height * scale)}px`;
+  }
+  return img;
+}
+function modelThumbOf(a, name, format) {
+  const extension = () => document.createTextNode(extensionText(name, a.kind));
+  const image = (onerror) => {
+    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
+    el.style.imageRendering = "auto";
+    return el;
+  };
+  const img = image(() => {
+    const text = extension();
+    img.replaceWith(text);
+    makeThumb(a, format, text).then((made) => {
+      if (!made)
+        return;
+      const drawn = image(() => drawn.replaceWith(extension()));
+      text.replaceWith(drawn);
+    });
+  });
+  return img;
+}
+function faceOf(a, name) {
+  switch (a.kind) {
+    case "image":
+      return [thumbOf(a, name, SPRITE_BOX)];
+    case "audio":
+      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "font":
+      return [h("span", { class: "face-font" }, "Aa")];
+  }
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  if (format !== null)
+    return [modelThumbOf(a, name, format)];
+  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
+}
+function markTile(el, selected, inBag) {
+  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
+  el.setAttribute("aria-selected", selected ? "true" : "false");
+  const f = el.childNodes[0];
+  if (f === undefined)
+    return;
+  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
+  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && (n.getAttribute("class") ?? "").includes("bag-mark"));
+  if (inBag && mark === undefined)
+    f.appendChild(bagMark());
+  if (!inBag && mark !== undefined)
+    mark.parentNode?.removeChild(mark);
+}
+function bagMark() {
+  return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
+}
+function renderTile(a, index, inBag = false) {
+  const name = baseName(a.path);
+  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name)), h("div", { class: "name" }, name));
+  if (inBag)
+    markTile(el, false, true);
+  return el;
 }
 
 // view/ui/src/viewer.ts

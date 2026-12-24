@@ -10,7 +10,7 @@ import type { Viewer, ViewerHooks } from "./viewer";
 import type { ModelScene } from "./viewer3d";
 
 // a variable, so that app.js's bundle does not take the module in.
-const BUNDLE: string = "/static/viewer3d.js";
+export const BUNDLE: string = "/static/viewer3d.js";
 
 // modelFormat is what viewer3d.js reads path as, null when it reads it not.
 export function modelFormat(path: string): "glb" | "fbx" | null {

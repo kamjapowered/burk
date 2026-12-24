@@ -27,15 +27,16 @@ func (x *Index) WithThumbs(thumbs port.Thumbs) *Index {
 
 // Thumb is what a tile shows of an image: the image itself (Raw) when it
 // is vector or both its sides are within model.ThumbSide, else PNG, its
-// thumbnail, with Raw.Asset set and nothing to read. the caller closes it.
+// thumbnail, or a model's kept one, with Raw.Asset set and nothing to read. the caller closes it.
 type Thumb struct {
 	Raw
 	PNG []byte
 }
 
 // Thumb returns the thumbnail of the asset with id, out of its pack under
-// roots; false when the index holds no asset with id. an asset that is not
-// an image, or an image thumbs cannot decode, is model.ErrNoThumb. a
+// roots; false when the index holds no asset with id. a .glb or .fbx has
+// only the one PutThumb kept. one with none, any other asset that is not an
+// image, or an image thumbs cannot decode, is model.ErrNoThumb. a
 // thumbnail is kept under the asset's crc32 and size; an asset whose crc32
 // the index does not hold yet is keyed by the crc32 of its bytes.
 func (x *Index) Thumb(roots []model.Root, id string) (Thumb, bool, error) {
@@ -49,6 +50,9 @@ func (x *Index) ThumbContext(ctx context.Context, roots []model.Root, id string)
 	a, ok, err := x.index.Asset(id)
 	if err != nil || !ok {
 		return Thumb{}, false, err
+	}
+	if isShotModel(a) {
+		return x.modelThumb(roots, a)
 	}
 	if a.Kind != model.KindImage {
 		return Thumb{}, false, fmt.Errorf("%w: %s is %s, not an image", model.ErrNoThumb, a.Locator, a.Kind)
@@ -96,7 +100,7 @@ func (x *Index) ThumbContext(ctx context.Context, roots []model.Root, id string)
 		}
 		return io.NopCloser(bytes.NewReader(data)), nil
 	}
-	png, err := x.thumbs.Thumb(fmt.Sprintf("%08x-%d", crc, a.Size), a.Path, open)
+	png, err := x.thumbs.Thumb(thumbKey(crc, a.Size), a.Path, open)
 	if err != nil {
 		return Thumb{}, false, fmt.Errorf("thumb %s: %w", a.Locator, err)
 	}
@@ -110,4 +114,70 @@ func isOwnThumb(a model.Asset) bool {
 		return true
 	}
 	return a.Width > 0 && a.Height > 0 && a.Width <= model.ThumbSide && a.Height <= model.ThumbSide
+}
+
+// PutThumb keeps png as the thumbnail of the .glb or .fbx with id, which
+// the browser drew; false when the index holds no asset with id. another
+// asset is model.ErrNoThumb.
+func (x *Index) PutThumb(roots []model.Root, id string, png []byte) (bool, error) {
+	a, ok, err := x.index.Asset(id)
+	if err != nil || !ok {
+		return false, err
+	}
+	if !isShotModel(a) {
+		return true, fmt.Errorf("%w: %s is not a .glb or .fbx", model.ErrNoThumb, a.Locator)
+	}
+	if len(png) > model.ThumbUploadBytes {
+		return true, fmt.Errorf("%w: %d bytes, over %d", model.ErrThumbTooBig, len(png), model.ThumbUploadBytes)
+	}
+	kept, key, err := x.keptThumb(roots, a)
+	if err != nil {
+		return true, err
+	}
+	if err := kept.Keep(key, png); err != nil {
+		return true, fmt.Errorf("keep the thumbnail of %s: %w", a.Locator, err)
+	}
+	return true, nil
+}
+
+// modelThumb is the thumbnail kept for the model a.
+func (x *Index) modelThumb(roots []model.Root, a model.Asset) (Thumb, bool, error) {
+	kept, key, err := x.keptThumb(roots, a)
+	if err != nil {
+		return Thumb{}, false, err
+	}
+	png, ok, err := kept.Kept(key)
+	if err != nil {
+		return Thumb{}, false, fmt.Errorf("thumb %s: %w", a.Locator, err)
+	}
+	if !ok {
+		return Thumb{}, false, fmt.Errorf("%w: %s: none kept yet", model.ErrNoThumb, a.Locator)
+	}
+	return Thumb{Raw: Raw{Asset: a}, PNG: png}, true, nil
+}
+
+// keptThumb is where the model a's thumbnail is kept, and under which key:
+// its crc32 and size, the crc32 of its bytes when the index holds none yet.
+func (x *Index) keptThumb(roots []model.Root, a model.Asset) (port.KeptThumbs, string, error) {
+	kept, ok := x.thumbs.(port.KeptThumbs)
+	if !ok {
+		return nil, "", fmt.Errorf("%w: %s: no thumb cache", model.ErrNoThumb, a.Locator)
+	}
+	crc := a.CRC32
+	if !a.HasCRC32 {
+		data, err := x.readAsset(roots, a)
+		if err != nil {
+			return nil, "", fmt.Errorf("read %s: %w", a.Locator, err)
+		}
+		crc = crc32.ChecksumIEEE(data)
+	}
+	return kept, thumbKey(crc, a.Size), nil
+}
+
+func thumbKey(crc uint32, size int64) string { return fmt.Sprintf("%08x-%d", crc, size) }
+
+// isShotModel says whether a is a model the browser draws thumbnails of.
+func isShotModel(a model.Asset) bool {
+	ext := strings.ToLower(path.Ext(a.Path))
+	return a.Kind == model.KindModel && (ext == ".glb" || ext == ".fbx")
 }

@@ -143,3 +143,9 @@ type ExportStep struct {
 	Path    string `json:"path"`
 	Owner   string `json:"owner,omitempty"`
 }
+
+// ThumbUpload is PUT /api/thumbs/{id}'s request: the thumbnail the browser
+// drew of a .glb or .fbx, a png as base64.
+type ThumbUpload struct {
+	PNG string `json:"png"`
+}

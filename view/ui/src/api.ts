@@ -57,6 +57,12 @@ export interface TagEdit {
   remove?: boolean;
 }
 
+// ThumbUpload is PUT /api/thumbs/<id>'s request: the thumbnail drawn of a
+// .glb or .fbx, a png as base64.
+export interface ThumbUpload {
+  png: string;
+}
+
 // PackInfo is /api/packs/<key>'s answer, and that of a pack's edits: burk
 // info <pack> --json's pack, and ids: the id of the asset at each file its
 // licence and candidates name, for /raw/<id>. its licence is null until
@@ -196,6 +202,17 @@ export async function putTags(edit: TagEdit): Promise<Asset> {
   });
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as Asset;
+}
+
+// putThumb sends up as PUT /api/thumbs/<id>, as json; a non-ok answer
+// throws the server's error.
+export async function putThumb(id: string, up: ThumbUpload): Promise<void> {
+  const res = await fetch(`/api/thumbs/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(up),
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
 }
 
 // packInfo asks /api/packs/<key>, the key one escaped path segment: the

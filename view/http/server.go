@@ -50,6 +50,7 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	mux.HandleFunc("GET /api/packs/{key}", s.pack)
 	mux.HandleFunc("PUT /api/packs/{key}/licence", s.putLicence)
 	mux.HandleFunc("PUT /api/packs/{key}/tags", s.putPackTags)
+	mux.HandleFunc("PUT /api/thumbs/{id}", s.putThumb)
 	mux.HandleFunc("GET /api/games", s.games)
 	mux.HandleFunc("POST /api/export", s.export)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

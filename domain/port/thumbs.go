@@ -13,3 +13,13 @@ type Thumbs interface {
 	// wrapping model.ErrNoThumb, and nothing is kept.
 	Thumb(key, name string, open func() (io.ReadCloser, error)) ([]byte, error)
 }
+
+// KeptThumbs holds thumbnails made elsewhere, the browser's of a model, by
+// the same keys.
+type KeptThumbs interface {
+	// Kept returns the png kept under key, false when there is none.
+	Kept(key string) ([]byte, bool, error)
+	// Keep keeps png under key. what is not a whole png is an error
+	// wrapping model.ErrBadThumb, and nothing is kept.
+	Keep(key string, png []byte) error
+}
