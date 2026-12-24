@@ -1,7 +1,7 @@
 # 0002 first-class audition shortlists and mcp server
 
 filed: 2026-12-24
-status: open
+status: closed (m21.1, m21.2; mcp deferred to backlog)
 
 ## problem
 
