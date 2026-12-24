@@ -1,30 +1,7 @@
-# 0009 — the browser is checked by playwright, through bun (2026-11-09, agreed)
+# 0009 browser checks run with playwright through bun (2026-11-09, agreed; amended 2026-12-24)
 
-**decision.** from the first page (m9), `just e2e` runs in `just check`: `go run
-./e2e/gen` writes synthetic packs (generated images, audio, fonts, a nested zip) to
-a temp root, `burk serve --root` starts on them, and `bun test e2e/` drives the
-installed chromium headless shell through `playwright-core`, pinned in the import
-(`playwright-core@1.56.1`). the browser's path is `BURK_CHROME`, defaulted by the
-justfile to the newest `chromium_headless_shell-*` in playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on linux).
+decision: `just e2e` runs in `just check`: `go run ./e2e/gen` writes synthetic packs (images, audio, fonts, nested zip) to a temp root, `burk serve --root` starts on them, and `bun test --parallel=8 ./e2e` drives Playwright's Chromium headless shell (`BURK_CHROME`) for the full suite and Firefox (`BURK_FIREFOX`) for core flows, using `playwright-core` from the locked `package.json` (`decisions/0028`). Each browser defaults to the newest install in Playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on Linux).
 
-**why.** the process is automated (`docs/process.md`): without browser
-checks every screen needs the owner to look at it. measured 2026-11-09: bun
-installs an import with a version into its global cache when no `node_modules`
-exists, and `playwright-core` drives the headless shell already on disk
-(1243). no `package.json`, no `node_modules`, no browser download.
+why: automated browser checks verify real DOM, range-request audio seeking, font rendering, licences, and export without manual inspection on every change. Each e2e test file shares one browser instance so the full suite stays within the 60 s budget.
 
-**what a check checks.** behaviour, not pixels: the grid renders tiles for the
-results, scrolling 10k synthetic assets keeps the dom small, a tile opens its
-asset page, audio plays and seeks (range requests), a font renders, a licence is
-confirmed, an export lands in a temp game. screenshots are written for the owner
-and the reviewer, never compared.
-
-**consequences.** the gate needs the headless shell on the machine. `just e2e`
-says how to install it when it is missing.
-
-**revisit if** the checks get slow (over ~20 s) or flaky: then fewer, broader ones.
-
-**amendment (2026-11-09, proposed).** measured at m9 with bun 1.4.3: `bun test`
-never installs a versioned import, only `bun run` does. so `bun test e2e/` starts
-burk and runs each browser step as `bun run e2e/drive.ts`, which imports
-`playwright-core@1.56.1`. still no `package.json`, no `node_modules`, no download.
+consequences: the gate requires `bun install --frozen-lockfile` and installed Chromium headless shell + Firefox binaries. `just e2e` prints install hints when either browser is missing. screenshots are written to a temp folder for inspection, never pixel-diffed.
