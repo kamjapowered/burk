@@ -15,4 +15,4 @@ active: `m22` (pack update diff & pack key rename, `issues/0004`), starting with
 
 ## open issues
 
-`0004`, `0005` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`.)
+`0004`, `0005`, `0006`, `0007`, `0008`, `0009`, `0010`, `0011` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`.)
