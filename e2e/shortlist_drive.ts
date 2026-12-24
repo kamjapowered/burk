@@ -36,13 +36,13 @@ async function audition(): Promise<void> {
   assert((await main.innerText()).includes("agent note"), "agent note missing");
   assert((await main.innerText()).includes("1 / 2"), "item index missing");
   await page.locator(".viewer.image img").waitFor();
-  for (const name of ["pick", "reject", "reset", "put in bag", "send picked to bag", "close shortlist"]) await page.getByRole("button", { name: new RegExp(name, "i") }).waitFor();
+  for (const name of ["pick", "reject", "reset", "put in bag", "send picked to bag", "close shortlist"]) await page.getByRole("button", { name: new RegExp(`^${name}$`, "i") }).waitFor();
   for (const key of ["←", "→", "p", "r", "u", "x", "esc"]) assert(await page.getByText(key, { exact: true }).count() > 0, `keycap ${key}`);
   await shot("burk-dark-audition");
   await page.emulateMedia({ colorScheme: "light" });
   await shot("burk-light-audition");
   await page.keyboard.press("ArrowRight");
-  await page.locator(".viewer.audio audio").waitFor();
+  await page.locator(".viewer.audio button.play").waitFor();
   await page.keyboard.press("Space");
   await page.waitForFunction(() => document.querySelector(".viewer.audio audio") instanceof HTMLAudioElement && !(document.querySelector(".viewer.audio audio") as HTMLAudioElement).paused);
   await page.keyboard.press("Space");
@@ -51,7 +51,7 @@ async function audition(): Promise<void> {
   await page.locator("section.keys .keycap").filter({ hasText: "←" }).first().click();
   await page.locator(".viewer.image img").waitFor();
   await page.locator("section.keys .keycap").filter({ hasText: "→" }).first().click();
-  await page.locator(".viewer.audio audio").waitFor();
+  await page.locator(".viewer.audio button.play").waitFor();
   await page.locator("section.keys .keycap").filter({ hasText: "esc" }).first().click();
   await page.waitForURL("**/shortlists");
 }
@@ -60,7 +60,7 @@ async function previews(): Promise<void> {
   await page.getByRole("heading", { name: "previews" }).waitFor();
   await page.locator(".viewer.image img").waitFor();
   await page.keyboard.press("ArrowRight");
-  await page.locator(".viewer.audio audio").waitFor();
+  await page.locator(".viewer.audio button.play").waitFor();
   await page.keyboard.press("ArrowRight");
   await page.locator(".viewer.font .font-sample").waitFor();
   await page.keyboard.press("ArrowRight");
@@ -106,6 +106,10 @@ async function decisions(): Promise<void> {
   await page.waitForFunction(() => (document.querySelector('header [data-counter="bag"] .counter-n')?.textContent ?? "").trim() === "1");
   assert((await page.evaluate(() => sessionStorage.getItem("burk.selection") ?? "")) !== "", "bag not stored");
   await page.getByRole("button", { name: /close shortlist/i }).click();
+  await page.waitForFunction(() => {
+    const b = [...document.querySelectorAll("button")].find((el) => /^pick$/i.test((el.textContent ?? "").trim()));
+    return b instanceof HTMLButtonElement && b.disabled;
+  });
   assert(await page.getByRole("button", { name: /^pick$/i }).isDisabled(), "closed pick enabled");
   assert(await page.getByRole("button", { name: /^reject$/i }).isDisabled(), "closed reject enabled");
   assert(await page.getByRole("button", { name: /^reset$/i }).isDisabled(), "closed reset enabled");
