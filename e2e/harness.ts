@@ -5,7 +5,7 @@
 // headless shell through playwright-core, run with bun run (drive.ts says
 // why). screenshots go to a temp folder for the reviewer, never compared.
 import { expect } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,33 +25,49 @@ export interface Served {
 // chromium_headless_shell-<n>.
 const LAYOUTS = ["linux64", "mac-arm64", "mac-x64"];
 
-// newestInstall is the chromium_headless_shell-<n> folder with the highest n
-// in playwright's cache, "" when there is none.
-function newestInstall(): string {
+// isShell says whether path is a regular file this user can execute.
+function isShell(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+// shellIn is the headless shell inside a chromium_headless_shell-<n> folder,
+// "" when it holds none.
+function shellIn(install: string): string {
+  const shells = LAYOUTS.map((l) => join(install, `chrome-headless-shell-${l}`, "chrome-headless-shell"));
+  return shells.find(isShell) ?? "";
+}
+
+// newestShell is the shell of the highest numbered install in playwright's
+// cache that holds one, "" when none does.
+function newestShell(): string {
   const home = process.env.HOME || homedir();
   const caches =
     process.platform === "darwin" ? join(home, "Library", "Caches") : process.env.XDG_CACHE_HOME || join(home, ".cache");
   const cache = join(caches, "ms-playwright");
   if (!existsSync(cache)) return "";
   const prefix = "chromium_headless_shell-";
-  const newest = readdirSync(cache)
+  const installs = readdirSync(cache)
     .filter((d) => d.startsWith(prefix))
-    .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)))
-    .pop();
-  return newest === undefined ? "" : join(cache, newest);
+    .sort((a, b) => Number(b.slice(prefix.length)) - Number(a.slice(prefix.length)));
+  for (const d of installs) {
+    const shell = shellIn(join(cache, d));
+    if (shell !== "") return shell;
+  }
+  return "";
 }
 
 // chromeBinary is the headless shell's binary: BURK_CHROME, the binary or the
 // chromium_headless_shell-<n> folder playwright installed it in, else the
 // newest one installed.
 function chromeBinary(): string {
-  const given = process.env.BURK_CHROME || newestInstall();
-  let bin = given;
-  if (given !== "" && existsSync(given) && statSync(given).isDirectory()) {
-    const shells = LAYOUTS.map((l) => join(given, `chrome-headless-shell-${l}`, "chrome-headless-shell"));
-    bin = shells.find((s) => existsSync(s)) ?? "";
-  }
-  if (bin === "" || !existsSync(bin)) {
+  const given = process.env.BURK_CHROME || newestShell();
+  const bin = existsSync(given) && statSync(given).isDirectory() ? shellIn(given) : given;
+  if (!isShell(bin)) {
     throw new Error(
       `no chromium headless shell at BURK_CHROME=${JSON.stringify(given)}: run just e2e, ` +
         `or install it with bunx playwright-core@1.56.1 install chromium-headless-shell`,

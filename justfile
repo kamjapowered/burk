@@ -59,17 +59,24 @@ e2e:
     else
         cache="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
     fi
-    if [ -z "${BURK_CHROME:-}" ]; then
-        BURK_CHROME=$(ls -d "$cache"/chromium_headless_shell-* 2>/dev/null | sort -V | tail -n 1 || true)
-    fi
-    bin="$BURK_CHROME"
-    if [ -d "$bin" ]; then
+    # shell_in prints the executable headless shell inside an install folder
+    shell_in() {
         for layout in linux64 mac-arm64 mac-x64; do
-            found="$BURK_CHROME/chrome-headless-shell-$layout/chrome-headless-shell"
-            if [ -x "$found" ]; then bin="$found"; break; fi
+            found="$1/chrome-headless-shell-$layout/chrome-headless-shell"
+            if [ -f "$found" ] && [ -x "$found" ]; then echo "$found"; return; fi
         done
+    }
+    bin="${BURK_CHROME:-}"
+    if [ -z "$bin" ]; then
+        # newest first: an install with no shell in it does not hide an older one
+        while IFS= read -r install; do
+            bin=$(shell_in "$install")
+            if [ -n "$bin" ]; then BURK_CHROME="$bin"; break; fi
+        done < <(ls -d "$cache"/chromium_headless_shell-* 2>/dev/null | sort -Vr || true)
+    elif [ -d "$bin" ]; then
+        bin=$(shell_in "$bin")
     fi
-    if [ -z "$bin" ] || [ -d "$bin" ] || [ ! -x "$bin" ]; then
+    if [ ! -f "$bin" ] || [ ! -x "$bin" ]; then
         echo "no chromium headless shell at BURK_CHROME=\"${BURK_CHROME:-}\" nor in $cache"
         echo "install it with: bunx playwright-core@1.56.1 install chromium-headless-shell"
         exit 1
