@@ -48,19 +48,29 @@ js-test:
     bun test ./view/ui
 
 # the browser checks (decisions/0009): burk serve on synthetic packs, driven
-# through playwright-core in the chromium headless shell at BURK_CHROME,
-# by default the newest one playwright installed
+# through playwright-core in the chromium headless shell at BURK_CHROME (the
+# binary or its chromium_headless_shell-<n> folder), by default the newest
+# one playwright installed
 e2e:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -z "${BURK_CHROME:-}" ]; then
+    if [ "$(uname)" = Darwin ]; then
+        cache="$HOME/Library/Caches/ms-playwright"
+    else
         cache="${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright"
+    fi
+    if [ -z "${BURK_CHROME:-}" ]; then
         BURK_CHROME=$(ls -d "$cache"/chromium_headless_shell-* 2>/dev/null | sort -V | tail -n 1 || true)
     fi
     bin="$BURK_CHROME"
-    if [ -d "$bin" ]; then bin="$bin/chrome-headless-shell-linux64/chrome-headless-shell"; fi
-    if [ -z "$bin" ] || [ ! -x "$bin" ]; then
-        echo "no chromium headless shell at BURK_CHROME=\"${BURK_CHROME:-}\" nor in ~/.cache/ms-playwright"
+    if [ -d "$bin" ]; then
+        for layout in linux64 mac-arm64 mac-x64; do
+            found="$BURK_CHROME/chrome-headless-shell-$layout/chrome-headless-shell"
+            if [ -x "$found" ]; then bin="$found"; break; fi
+        done
+    fi
+    if [ -z "$bin" ] || [ -d "$bin" ] || [ ! -x "$bin" ]; then
+        echo "no chromium headless shell at BURK_CHROME=\"${BURK_CHROME:-}\" nor in $cache"
         echo "install it with: bunx playwright-core@1.56.1 install chromium-headless-shell"
         exit 1
     fi

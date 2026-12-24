@@ -11,34 +11,47 @@ import (
 	"burk/adapter/conf"
 )
 
+// inConfigDir is name in burk's config folder.
+func inConfigDir(name string) (string, error) {
+	return xdgPath("XDG_CONFIG_HOME", ".config", name)
+}
+
+// inCacheDir is name in burk's cache folder.
+func inCacheDir(name string) (string, error) {
+	return xdgPath("XDG_CACHE_HOME", ".cache", name)
+}
+
+// xdgPath is name in the burk folder under $env, or under ~/def when env is
+// unset or empty. The same on every OS, so not os.UserConfigDir or
+// os.UserCacheDir.
+func xdgPath(env, def, name string) (string, error) {
+	dir := os.Getenv(env)
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("find the home folder: %w", err)
+		}
+		dir = filepath.Join(home, def)
+	}
+	return filepath.Join(dir, "burk", name), nil
+}
+
 // configFile is where burk reads config.json: ~/.config/burk, or under
 // $XDG_CONFIG_HOME when it is set.
 func configFile() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("find the config folder: %w", err)
-	}
-	return filepath.Join(dir, "burk", "config.json"), nil
+	return inConfigDir("config.json")
 }
 
 // licencesJSONPath is where burk keeps the owner's licence confirmations,
 // next to config.json, out of the cache (decisions/0002).
 func licencesJSONPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("find the config folder: %w", err)
-	}
-	return filepath.Join(dir, "burk", "licences.json"), nil
+	return inConfigDir("licences.json")
 }
 
 // tagsJSONPath is where burk keeps the owner's tags, next to config.json,
 // out of the cache (decisions/0011).
 func tagsJSONPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", fmt.Errorf("find the config folder: %w", err)
-	}
-	return filepath.Join(dir, "burk", "tags.json"), nil
+	return inConfigDir("tags.json")
 }
 
 // rootPaths returns the roots to scan, absolute: the --root flag when given,
@@ -96,21 +109,13 @@ func expandHome(path, home string) string {
 // indexFile is where burk keeps its index: ~/.cache/burk, or under
 // $XDG_CACHE_HOME when it is set.
 func indexFile() (string, error) {
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("find the cache folder: %w", err)
-	}
-	return filepath.Join(dir, "burk", "index.db"), nil
+	return inCacheDir("index.db")
 }
 
 // thumbsDir is where burk keeps its thumbnails: ~/.cache/burk/thumbs, or
 // under $XDG_CACHE_HOME when it is set.
 func thumbsDir() (string, error) {
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("find the cache folder: %w", err)
-	}
-	return filepath.Join(dir, "burk", "thumbs"), nil
+	return inCacheDir("thumbs")
 }
 
 // gamesPath returns the games folder export writes into, absolute: games in

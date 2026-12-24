@@ -79,12 +79,17 @@ agreed owner decisions (2026-12-24):
 - desktop-first exception to `webapps/0005_design.md`'s phone-viewport requirements
 
 ### m18.1 — green on this Mac (frozen)
-- [ ] `docs/`, `AGENTS.md`, and `CLAUDE.md` are tracked in git, and the `kamja` -> `kamjapowered` path edits are committed
-- [ ] `cmd/paths.go` resolves config to `$XDG_CONFIG_HOME/burk` (default `~/.config/burk`) and cache to `$XDG_CACHE_HOME/burk` (default `~/.cache/burk`) on every OS, tested with XDG both set and unset
-- [ ] `just e2e` and `e2e/harness.ts` locate Playwright's Chromium headless shell on macOS (`~/Library/Caches/ms-playwright`, `chrome-headless-shell-mac-*`) and Linux (`~/.cache/ms-playwright`, `chrome-headless-shell-linux64`), as well as explicit `BURK_CHROME`
-- [ ] macOS modifier keybindings in `e2e/` pass (e.g. `ControlOrMeta` instead of Linux-only `Control`)
-- [ ] `view/ui/static/app.js` is rebuilt with the pinned bun (`1.5.0`) so `just js-check` passes
-- [ ] `just check` (`lint`, `ts`, `js-check`, `js-test`, `test`, `e2e`) is 100% green on macOS
+- [x] `docs/`, `AGENTS.md`, and `CLAUDE.md` are tracked in git, and the `kamja` -> `kamjapowered` path edits are committed
+- [x] `cmd/paths.go` resolves config to `$XDG_CONFIG_HOME/burk` (default `~/.config/burk`) and cache to `$XDG_CACHE_HOME/burk` (default `~/.cache/burk`) on every OS, tested with XDG both set and unset
+- [x] `just e2e` and `e2e/harness.ts` locate Playwright's Chromium headless shell on macOS (`~/Library/Caches/ms-playwright`, `chrome-headless-shell-mac-*`) and Linux (`~/.cache/ms-playwright`, `chrome-headless-shell-linux64`), as well as explicit `BURK_CHROME`
+- [x] macOS modifier keybindings in `e2e/` pass (e.g. `ControlOrMeta` instead of Linux-only `Control`)
+- [x] `view/ui/static/app.js` is rebuilt with the pinned bun (`1.5.0`) so `just js-check` passes
+- [x] `just check` (`lint`, `ts`, `js-check`, `js-test`, `test`, `e2e`) is 100% green on macOS
+
+built: `cmd/paths.go` resolves its own XDG folders; `just e2e` and `e2e/harness.ts`
+find the shell on both OSes; `app.js` rebuilt. `just check` green (234 e2e, 150 s,
+over the 60 s budget: `m18.4`). no old macOS config existed to move.
+deferred: `just real` fails on a corrupt zip in the collection (`m18.3`).
 
 ### m18.2 — docs a fresh agent can trust (outline)
 - align layout with `~/piwa/hall/laws` (`AGENTS.md` law links, `docs/status.md`, `docs/product.md`, `docs/architecture.md` + `docs/data.md`, `docs/design.md`, `docs/process.md`, frozen `docs/milestones/<id>.md`, spike numbers -> `docs/audits/`, remove `docs/README.md` and expired `0008`/`0014`), add doc/link check

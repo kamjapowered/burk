@@ -5,8 +5,8 @@
 // headless shell through playwright-core, run with bun run (drive.ts says
 // why). screenshots go to a temp folder for the reviewer, never compared.
 import { expect } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 const repo = join(import.meta.dir, "..");
@@ -21,13 +21,35 @@ export interface Served {
   stop: () => Promise<void>;
 }
 
-// chromeBinary is BURK_CHROME: the headless shell's binary, or the
-// chromium_headless_shell-<n> folder playwright installed it in.
+// the folders playwright unpacks the headless shell into, inside
+// chromium_headless_shell-<n>.
+const LAYOUTS = ["linux64", "mac-arm64", "mac-x64"];
+
+// newestInstall is the chromium_headless_shell-<n> folder with the highest n
+// in playwright's cache, "" when there is none.
+function newestInstall(): string {
+  const home = process.env.HOME || homedir();
+  const caches =
+    process.platform === "darwin" ? join(home, "Library", "Caches") : process.env.XDG_CACHE_HOME || join(home, ".cache");
+  const cache = join(caches, "ms-playwright");
+  if (!existsSync(cache)) return "";
+  const prefix = "chromium_headless_shell-";
+  const newest = readdirSync(cache)
+    .filter((d) => d.startsWith(prefix))
+    .sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)))
+    .pop();
+  return newest === undefined ? "" : join(cache, newest);
+}
+
+// chromeBinary is the headless shell's binary: BURK_CHROME, the binary or the
+// chromium_headless_shell-<n> folder playwright installed it in, else the
+// newest one installed.
 function chromeBinary(): string {
-  const given = process.env.BURK_CHROME ?? "";
+  const given = process.env.BURK_CHROME || newestInstall();
   let bin = given;
   if (given !== "" && existsSync(given) && statSync(given).isDirectory()) {
-    bin = join(given, "chrome-headless-shell-linux64", "chrome-headless-shell");
+    const shells = LAYOUTS.map((l) => join(given, `chrome-headless-shell-${l}`, "chrome-headless-shell"));
+    bin = shells.find((s) => existsSync(s)) ?? "";
   }
   if (bin === "" || !existsSync(bin)) {
     throw new Error(

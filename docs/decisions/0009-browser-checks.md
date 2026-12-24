@@ -5,7 +5,7 @@
 a temp root, `burk serve --root` starts on them, and `bun test e2e/` drives the
 installed chromium headless shell through `playwright-core`, pinned in the import
 (`playwright-core@1.56.1`). the browser's path is `BURK_CHROME`, defaulted by the
-justfile to the newest `~/.cache/ms-playwright/chromium_headless_shell-*`.
+justfile to the newest `chromium_headless_shell-*` in playwright's cache (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` on linux).
 
 **why.** the process is automated (`engineering/process.md`): without browser
 checks every screen needs the owner to look at it. measured 2026-11-09: bun

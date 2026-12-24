@@ -378,7 +378,7 @@ function togglePicked(store, ids) {
   const after = held.filter((id) => !out.has(id));
   store.setItem(SELECTION_KEY, JSON.stringify(after));
   const folders = foldersOf(store);
-  if (picked.some((id) => (id in folders))) {
+  if (picked.some((id) => id in folders)) {
     for (const id of picked)
       delete folders[id];
     store.setItem(FOLDERS_KEY, JSON.stringify(folders));
