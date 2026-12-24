@@ -63,6 +63,8 @@ test("the bar on every screen: logo, find with its / key, the pack select, coins
       counters: {
         assets: { n: numberText(assets), label: "assets", href: "" },
         packs: { n: numberText(packs), label: "packs", href: "" },
+        shortlists: { n: "0", label: "shortlists", href: "/shortlists" },
+
         bag: { n: "2", label: "in bag", href: "/export" },
       },
     });

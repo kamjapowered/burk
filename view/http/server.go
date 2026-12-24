@@ -51,10 +51,10 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 	mux.HandleFunc("PUT /api/packs/{key}/licence", s.putLicence)
 	mux.HandleFunc("PUT /api/packs/{key}/tags", s.putPackTags)
 	mux.HandleFunc("PUT /api/thumbs/{id}", s.putThumb)
-	mux.HandleFunc("GET /api/shortlists", s.shortlistStub)
-	mux.HandleFunc("GET /api/shortlists/{name}", s.shortlistStub)
-	mux.HandleFunc("PUT /api/shortlists/{name}/decide", s.shortlistStub)
-	mux.HandleFunc("POST /api/shortlists/{name}/close", s.shortlistStub)
+	mux.HandleFunc("GET /api/shortlists", s.shortlists)
+	mux.HandleFunc("GET /api/shortlists/{name}", s.shortlist)
+	mux.HandleFunc("PUT /api/shortlists/{name}/decide", s.decideShortlist)
+	mux.HandleFunc("POST /api/shortlists/{name}/close", s.closeShortlist)
 	mux.HandleFunc("GET /api/games", s.games)
 	mux.HandleFunc("POST /api/export", s.export)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +190,7 @@ func (s *server) css(w http.ResponseWriter, r *http.Request) {
 
 // shape is a json shape of api.go.
 type shape interface {
-	Asset | SearchResult | []Pack | PackInfo | Games | ExportPlan | ErrorBody
+	ShortlistsResponse | ShortlistResponse | Asset | SearchResult | []Pack | PackInfo | Games | ExportPlan | ErrorBody
 }
 
 // writeJSON answers v as json with status.

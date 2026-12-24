@@ -1,0 +1,18 @@
+.shortlists { flex: 1; overflow: auto; }
+.shortlist-list { display: grid; gap: var(--space-m); margin-top: var(--space-m); }
+.shortlist-row { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: var(--space-s); padding: var(--space-m); color: var(--ink); text-decoration: none; }
+.shortlist-row span:last-child { grid-column: 1 / -1; color: var(--muted); }
+.audition { display: flex; flex: 1; min-height: 0; gap: var(--space-l); }
+.audition-main { display: flex; flex: 1; min-width: 0; min-height: 0; flex-direction: column; gap: var(--space-s); }
+.audition-main > .heading { display: flex; justify-content: space-between; align-items: center; }
+.audition-main h1 { margin: 0; }
+.shortlist-note { padding: var(--space-s); margin: 0; }
+.audition-main .viewer { min-height: 240px; }
+.shortlist-items { display: grid; gap: var(--space-s); overflow: auto; max-height: 160px; }
+.shortlist-items button { text-align: left; }
+.audition-side { width: 300px; flex: none; overflow: auto; display: flex; flex-direction: column; gap: var(--space-m); }
+.audition-side section { padding: var(--space-m); }
+.shortlist-fact { display: flex; justify-content: space-between; gap: var(--space-s); overflow-wrap: anywhere; }
+.shortlist-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-top: var(--space-m); }
+.shortlist-summary button { margin: var(--space-s) var(--space-s) 0 0; }
+@media (max-width: 700px) { .audition { flex-direction: column; overflow: auto; } .audition-main { flex: none; } .audition-side { width: auto; overflow: visible; } }

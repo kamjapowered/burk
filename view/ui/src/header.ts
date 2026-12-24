@@ -21,6 +21,7 @@ export interface Bar {
   showPacks(packs: Pack[]): void; // the coins and jars
   showPackFilter(filter: HTMLElement): void; // the pack select, a select.pack-filter
   countBag(n: number): void;
+  countShortlists(n: number): void;
 }
 
 // field is a labelled field: label.field.frame, its .field-label, then the
@@ -53,6 +54,7 @@ export function createBar(opts: BarOptions): Bar {
   const packSlot = h("span", { class: "field-control" });
   const assets = h("span", { class: "counter-n" }, "0");
   const jars = h("span", { class: "counter-n" }, "0");
+  const shortlists = h("span", { class: "counter-n" }, "0");
   const bag = h("span", { class: "counter-n" }, "0");
   const element = h(
     "header",
@@ -62,6 +64,7 @@ export function createBar(opts: BarOptions): Bar {
     field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")),
     counter("assets", "coin", "assets", assets),
     counter("packs", "jar", "packs", jars),
+    h("a", { class: "counter-link", href: "/shortlists", onclick: link(opts, "/shortlists") }, counter("shortlists", "jar", "shortlists", shortlists)),
     h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)),
   );
   return {
@@ -74,6 +77,7 @@ export function createBar(opts: BarOptions): Bar {
     showPackFilter(filter: HTMLElement): void {
       packSlot.replaceChildren(filter);
     },
+    countShortlists(n: number): void { shortlists.replaceChildren(numberText(n)); },
     countBag(n: number): void {
       bag.replaceChildren(numberText(n));
     },

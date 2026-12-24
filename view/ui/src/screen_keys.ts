@@ -14,6 +14,7 @@ export interface ScreenKeys {
   bag: { toggle(id: string): void; togglePicked(ids: string[]): void };
   stepper: { key(key: string): boolean };
   assetPage: () => { key(key: string): boolean } | null;
+  auditionPage: () => { key(key: string): boolean } | null;
   find: HTMLElement;
   play: (a: Asset) => void;
   open: (a: Asset) => void;
@@ -32,6 +33,8 @@ export function listenScreenKeys(k: ScreenKeys): void {
 // answer does what e's key does on the screen shown, and says whether it did.
 function answer(k: ScreenKeys, e: KeyboardEvent): boolean {
   const { grid } = k;
+  if (location.pathname.startsWith("/shortlists/")) return k.auditionPage()?.key(e.key) ?? false;
+  if (location.pathname === "/shortlists") return false;
   if (location.pathname.startsWith("/a/")) {
     if (e.key === "Escape") k.back();
     else if (!k.stepper.key(e.key) && k.assetPage()?.key(e.key) !== true) return false;

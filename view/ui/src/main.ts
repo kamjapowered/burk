@@ -17,6 +17,7 @@ import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage, packPath } from "./pack";
+import { audition, loadShortlist, shortlistCount, shortlistList } from "./shortlist";
 import { listenScreenKeys } from "./screen_keys";
 import { createSearchPanel } from "./search";
 import { createSide } from "./side";
@@ -31,6 +32,7 @@ function boot(): void {
   const page = h("div", { class: "page" });
   // assetPage is the asset shown, null on any other screen.
   let assetPage: AssetPage | null = null;
+  let auditionPage: ReturnType<typeof audition> | null = null;
   // packPage is the pack page last drawn; shown while its element is in the page.
   let packPage: PackPage | null = null;
   const inBag = (id: string) => bag.has(id);
@@ -239,17 +241,39 @@ function boot(): void {
     screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }));
   }
 
+  const countShortlists = () => { void shortlistCount().then((n) => bar.countShortlists(n)).catch(say); };
+  async function showShortlists(name: string | null): Promise<void> {
+    const mine = ++shown;
+    page.replaceChildren(screen);
+    screen.replaceChildren(message);
+    try {
+      if (name === null) {
+        const list = await shortlistList(follow);
+        if (mine === shown) screen.replaceChildren(list);
+      } else {
+        const data = await loadShortlist(name);
+        if (mine !== shown) return;
+        auditionPage = audition(data, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
+        screen.replaceChildren(auditionPage.element);
+      }
+    } catch (e) { if (mine === shown) say(e); }
+  }
+
   // route shows the screen of the url; fresh runs its search again even
   // when the grid holds it.
   function route(fresh: boolean): void {
     typing.end();
     spots.leave(gridPage, here());
+    auditionPage?.leave();
+    auditionPage = null;
     assetPage?.leave();
     assetPage = null;
     document.title = routeTitle(location.pathname, location.search, listed, grid.selectedAsset);
     const asset = assetOfPath(location.pathname);
     const pack = keyOfPackPath(location.pathname);
-    if (asset !== "") void showAsset(asset);
+    if (location.pathname === "/shortlists") void showShortlists(null);
+    else if (location.pathname.startsWith("/shortlists/")) void showShortlists(decodeURIComponent(location.pathname.slice(12)));
+    else if (asset !== "") void showAsset(asset);
     else if (pack !== null) void showPack(pack, fresh);
     else if (location.pathname === "/export") void showTray();
     else showSearch(fresh);
@@ -262,7 +286,7 @@ function boot(): void {
     else follow("/");
   }
 
-  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
+  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, auditionPage: () => auditionPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
@@ -270,6 +294,7 @@ function boot(): void {
   document.body.replaceChildren(bar.element, page, player.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
+  countShortlists();
   if (location.pathname === "/") bar.words.focus();
   listing
     .then((p) => {

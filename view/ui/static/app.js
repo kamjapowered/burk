@@ -592,8 +592,9 @@ function createBar(opts) {
   const packSlot = h("span", { class: "field-control" });
   const assets = h("span", { class: "counter-n" }, "0");
   const jars = h("span", { class: "counter-n" }, "0");
+  const shortlists = h("span", { class: "counter-n" }, "0");
   const bag = h("span", { class: "counter-n" }, "0");
-  const element = h("header", { class: "bar" }, h("a", { class: "logo", href: "/", onclick: link(opts, "/") }, sprite("jar"), h("span", { class: "logo-name" }, "burk")), field("find", words, keycap("/")), field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), counter("assets", "coin", "assets", assets), counter("packs", "jar", "packs", jars), h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)));
+  const element = h("header", { class: "bar" }, h("a", { class: "logo", href: "/", onclick: link(opts, "/") }, sprite("jar"), h("span", { class: "logo-name" }, "burk")), field("find", words, keycap("/")), field("pack", packSlot, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), counter("assets", "coin", "assets", assets), counter("packs", "jar", "packs", jars), h("a", { class: "counter-link", href: "/shortlists", onclick: link(opts, "/shortlists") }, counter("shortlists", "jar", "shortlists", shortlists)), h("a", { class: "counter-link", href: "/export", onclick: link(opts, "/export") }, counter("bag", "bag", "in bag", bag)));
   return {
     element,
     words,
@@ -603,6 +604,9 @@ function createBar(opts) {
     },
     showPackFilter(filter) {
       packSlot.replaceChildren(filter);
+    },
+    countShortlists(n) {
+      shortlists.replaceChildren(numberText(n));
     },
     countBag(n) {
       bag.replaceChildren(numberText(n));
@@ -1826,6 +1830,131 @@ function createSpots(grid) {
   };
 }
 
+// view/ui/src/shortlist.ts
+async function request(path, method = "GET", body) {
+  const res = await fetch(path, method === "GET" ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  if (!res.ok)
+    throw new Error((await res.json()).error);
+  return await res.json();
+}
+var pathOf = (name) => `/api/shortlists/${encodeURIComponent(name)}`;
+async function shortlistCount() {
+  return (await request("/api/shortlists")).shortlists.length;
+}
+async function shortlistList(follow) {
+  const list = h("div", { class: "shortlist-list" });
+  const toggle = h("input", { type: "checkbox" });
+  const draw = async () => {
+    const data = await request(`/api/shortlists${toggle.checked ? "?all=1" : ""}`);
+    list.replaceChildren(...data.shortlists.map((s) => {
+      const path = `/shortlists/${encodeURIComponent(s.name)}`;
+      return h("a", { class: "shortlist-row frame", href: path, onclick: (e) => {
+        e.preventDefault();
+        follow(path);
+      } }, h("strong", {}, s.name), h("span", {}, s.closed ? "closed" : "open"), h("span", {}, `${s.picked} picked · ${s.rejected} rejected · ${s.pending} pending`), h("span", {}, s.note ?? ""));
+    }));
+  };
+  toggle.addEventListener("change", () => {
+    draw();
+  });
+  await draw();
+  return h("section", { class: "shortlists" }, h("h1", {}, "shortlists"), h("label", {}, toggle, " include closed"), list);
+}
+function audition(initial, opts) {
+  let data = initial;
+  let index = 0;
+  let viewer = null;
+  let closing = false;
+  const element = h("section", { class: "audition" });
+  const message = h("p", { class: "message" });
+  const fail = (e) => message.replaceChildren(e instanceof Error ? e.message : String(e));
+  const update = async (method, suffix, body) => {
+    try {
+      data = (await request(pathOf(data.name) + suffix, method, body)).shortlist;
+      draw();
+      opts.counted();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const decide = (which) => {
+    const item = data.items[index];
+    if (!item || data.closed || closing)
+      return;
+    const body = { pick: [], reject: [], reset: [] };
+    body[which].push(item.id);
+    update("PUT", "/decide", body);
+  };
+  const key = (k) => {
+    const item = data.items[index];
+    if (k === "Escape")
+      opts.follow("/shortlists");
+    else if (k === "ArrowLeft" || k === "ArrowRight") {
+      index = Math.max(0, Math.min(data.items.length - 1, index + (k === "ArrowLeft" ? -1 : 1)));
+      draw();
+    } else if (k === "p")
+      decide("pick");
+    else if (k === "r")
+      decide("reject");
+    else if (k === "u")
+      decide("reset");
+    else if (k === " " && viewer?.toggle)
+      viewer.toggle();
+    else if (k === "x" && item?.asset) {
+      opts.toggle(item.id);
+      draw();
+    } else
+      return false;
+    return true;
+  };
+  const button = (label, click, disabled = false) => {
+    const b = h("button", { type: "button", class: "button frame pressable", onclick: click }, label);
+    b.disabled = disabled;
+    return b;
+  };
+  const draw = () => {
+    viewer?.leave();
+    viewer = null;
+    const item = data.items[index];
+    const preview = item?.asset ? (viewer = viewerOf(item.asset, { failed: fail, playable: () => drawKeys() })).element : h("div", { class: "viewer frame none" }, "no preview", h("p", {}, "missing asset"));
+    const keys = panel("keys", "keys", null);
+    const drawKeys = () => {
+      keys.replaceChildren(h("div", { class: "heading" }, h("h2", {}, "keys")), ...[["←", "previous"], ["→", "next"], ["p", "pick"], ["r", "reject"], ["u", "reset"], ...viewer?.toggle ? [["space", "play"]] : [], ["x", "put in bag"], ["esc", "back"]].map(([k, v]) => keyRow(k, v)));
+    };
+    drawKeys();
+    const facts = item?.asset ? assetFacts(item.asset).map(([k, v]) => h("div", { class: "shortlist-fact" }, h("span", {}, k), h("span", {}, v))) : [h("p", {}, item?.locator ?? "no items")];
+    const itemPanel = panel("shortlist-item", "item", null, ...facts, h("div", { class: "shortlist-actions" }, button("pick", () => decide("pick"), data.closed || closing || !item), button("reject", () => decide("reject"), data.closed || closing || !item), button("reset", () => decide("reset"), data.closed || closing || !item), button(item && opts.has(item.id) ? "take out" : "put in bag", () => {
+      if (item) {
+        opts.toggle(item.id);
+        draw();
+      }
+    }, !item?.asset)));
+    const counts = ["picked", "rejected", "pending"].map((s) => `${data.items.filter((i) => i.status === s).length} ${s}`).join(" · ");
+    const summary = panel("shortlist-summary", "shortlist", null, h("p", {}, counts), button("send picked to bag", () => {
+      for (const i of data.items)
+        if (i.status === "picked" && i.asset)
+          opts.showBag(addToSelection(sessionStorage, i.id));
+    }), button("close shortlist", () => {
+      closing = true;
+      draw();
+      update("POST", "/close").finally(() => {
+        closing = false;
+        draw();
+      });
+    }, data.closed || closing));
+    const rows = data.items.map((i, n) => button(`${i.status} · ${i.asset?.path ?? i.locator}`, () => {
+      index = n;
+      draw();
+    }));
+    element.replaceChildren(h("div", { class: "audition-main" }, h("div", { class: "heading" }, h("h1", {}, data.name), h("span", {}, `${data.closed ? "closed · " : ""}${data.items.length ? index + 1 : 0} / ${data.items.length}`)), message, ...data.note ? [h("p", { class: "shortlist-note frame" }, data.note)] : [], preview, h("div", { class: "shortlist-items" }, ...rows)), h("aside", { class: "audition-side" }, itemPanel, summary, keys));
+  };
+  draw();
+  return { element, key, leave: () => viewer?.leave() };
+}
+async function loadShortlist(name) {
+  return (await request(pathOf(name))).shortlist;
+}
+
 // view/ui/src/screen_keys.ts
 function listenScreenKeys(k) {
   document.addEventListener("keydown", (e) => {
@@ -1837,6 +1966,10 @@ function listenScreenKeys(k) {
 }
 function answer(k, e) {
   const { grid } = k;
+  if (location.pathname.startsWith("/shortlists/"))
+    return k.auditionPage()?.key(e.key) ?? false;
+  if (location.pathname === "/shortlists")
+    return false;
   if (location.pathname.startsWith("/a/")) {
     if (e.key === "Escape")
       k.back();
@@ -2228,6 +2361,10 @@ function routeTitle(pathname, search, packs, held) {
     const name = packs.find((p) => p.key === key)?.name;
     return name === undefined ? APP : titled(name);
   }
+  if (pathname === "/shortlists")
+    return titled("shortlists");
+  if (pathname.startsWith("/shortlists/"))
+    return titled(decodeURIComponent(pathname.slice(12)));
   if (pathname === "/export")
     return titled("export");
   return searchTitle(search);
@@ -2438,6 +2575,7 @@ function boot() {
   const screen = h("main", {});
   const page = h("div", { class: "page" });
   let assetPage = null;
+  let auditionPage = null;
   let packPage = null;
   const inBag = (id) => bag.has(id);
   const player = createGridPlayer((id) => side.playing(id), say);
@@ -2629,15 +2767,45 @@ function boot() {
       return;
     screen.replaceChildren(renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }));
   }
+  const countShortlists = () => {
+    shortlistCount().then((n) => bar.countShortlists(n)).catch(say);
+  };
+  async function showShortlists(name) {
+    const mine = ++shown;
+    page.replaceChildren(screen);
+    screen.replaceChildren(message);
+    try {
+      if (name === null) {
+        const list = await shortlistList(follow);
+        if (mine === shown)
+          screen.replaceChildren(list);
+      } else {
+        const data = await loadShortlist(name);
+        if (mine !== shown)
+          return;
+        auditionPage = audition(data, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
+        screen.replaceChildren(auditionPage.element);
+      }
+    } catch (e) {
+      if (mine === shown)
+        say(e);
+    }
+  }
   function route(fresh) {
     typing.end();
     spots.leave(gridPage, here());
+    auditionPage?.leave();
+    auditionPage = null;
     assetPage?.leave();
     assetPage = null;
     document.title = routeTitle(location.pathname, location.search, listed, grid.selectedAsset);
     const asset = assetOfPath(location.pathname);
     const pack = keyOfPackPath(location.pathname);
-    if (asset !== "")
+    if (location.pathname === "/shortlists")
+      showShortlists(null);
+    else if (location.pathname.startsWith("/shortlists/"))
+      showShortlists(decodeURIComponent(location.pathname.slice(12)));
+    else if (asset !== "")
       showAsset(asset);
     else if (pack !== null)
       showPack(pack, fresh);
@@ -2652,13 +2820,14 @@ function boot() {
     else
       follow("/");
   }
-  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
+  listenScreenKeys({ grid, side, bag, stepper, assetPage: () => assetPage, auditionPage: () => auditionPage, find: bar.words, play: (a) => player.play(a), open: openAsset, back });
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
   document.body.replaceChildren(bar.element, page, player.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
+  countShortlists();
   if (location.pathname === "/")
     bar.words.focus();
   listing.then((p) => {

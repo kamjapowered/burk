@@ -75,6 +75,12 @@ func newServe() *cobra.Command {
 				<-stop
 				l.Close()
 			}()
+			shortlists, err := newShortlists()
+			if err != nil {
+				return err
+			}
+			x = x.WithShortlists(shortlists)
+
 			x = x.WithCache(newRawCache()).WithThumbs(newThumbs(thumbs))
 			// with no games folder in config.json serve still serves; the
 			// export tray's api says to add one.

@@ -41,6 +41,8 @@ export function routeTitle(pathname: string, search: string, packs: Pack[], held
     const name = packs.find((p) => p.key === key)?.name;
     return name === undefined ? APP : titled(name);
   }
+  if (pathname === "/shortlists") return titled("shortlists");
+  if (pathname.startsWith("/shortlists/")) return titled(decodeURIComponent(pathname.slice(12)));
   if (pathname === "/export") return titled("export");
   return searchTitle(search);
 }
