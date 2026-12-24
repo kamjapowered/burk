@@ -20,7 +20,7 @@ every milestone ends the same way:
 
 ## horizon h2 — burk as a daily asset tool
 
-tracked in `docs/issues/0001`–`0004` (`0005` parked as h3 until `m19`–`m22` are tried in `m15`).
+tracked in `docs/issues/0001`–`0004` and `0006`–`0011` (`0005` parked as h3 until `m19`–`m26` are tried in `m15`).
 
 ### m19: embedded file metadata (`issues/0001`)
 
@@ -34,13 +34,33 @@ done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.m
 
 done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (audition screen in `burk serve`).
 
-### m22: pack update diff & pack key rename (`issues/0004`)
-slices (promises written when `m22` starts):
-- `m22.1`: `burk diff <old-pack> <new-pack>` (`--json` too) and `burk pack-rename <old-key> <new-key>` (migrates `licences.json`, `tags.json`, `shortlists.json` under locks)
+### m22: inventory ui cohesion (`issues/0006`, `issues/0007`, `issues/0008`)
+slices (design in figma before coding; promises written when `m22` starts):
+- `m22.1`: figma design + `docs/design.md` update covering the packs tab (`0007`), tighter inventory-to-asset inspection (`0008`), and integrated shortlists/audition without bolted-on chrome (`0006`)
+- `m22.2`: packs list tab in the inventory window (`0007`) and tighter inventory/asset inspection (`0008`)
+- `m22.3`: shortlists and audition integrated into the inventory window with burk's terse labels (`0006`)
+
+### m23: asset categories (`issues/0009`)
+slices (promises written when `m23` starts):
+- `m23.1`: `(proposed)` decision settling the category model (derived from paths/metadata, built on `tags.json`, or dedicated facet), then index + cli filter support
+- `m23.2`: category browsing and filtering in `burk serve`
+
+### m24: strip audio silence (`issues/0010`)
+slices (promises written when `m24` starts):
+- `m24.1`: leading/trailing silence trimming in backend + cli (`burk export` / audio stream)
+- `m24.2`: silence-strip toggle in `burk serve` preview and export
+
+### m25: animation mannequin player (`issues/0011`)
+slices (promises written when `m25` starts):
+- `m25.1`: default mannequin ("x-bot") in `viewer3d.js` so animation-only `.fbx` and `.glb` clips play visibly
+
+### m26: pack update diff & pack key rename (`issues/0004`)
+slices (promises written when `m26` starts):
+- `m26.1`: `burk diff <old-pack> <new-pack>` (`--json` too) and `burk pack-rename <old-key> <new-key>` (migrates `licences.json`, `tags.json`, `shortlists.json` under locks)
 
 ## horizon h3 — parked
 
-- `0005`: optional offline semantic content search (external sidecar) — revisit after `m19`–`m22` are used in `m15`
+- `0005`: optional offline semantic content search (external sidecar) — revisit after `m19`–`m26` are used in `m15`
 
 ---
 

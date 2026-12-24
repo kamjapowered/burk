@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (pack update diff & pack key rename, `issues/0004`), starting with `m22.1`. `m21` (audition shortlists: `m21.1`, `m21.2`; mcp deferred to backlog) is closed.
+active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), starting with `m22.1` (figma design). `m21` (audition shortlists: `m21.1`, `m21.2`; mcp deferred to backlog) is closed.
 
 ## where things are
 
