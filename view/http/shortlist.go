@@ -2,11 +2,12 @@ package http
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"time"
 
 	"burk/domain/model"
+	"burk/domain/service"
 )
 
 func (s *server) shortlists(w http.ResponseWriter, r *http.Request) {
@@ -23,9 +24,13 @@ func (s *server) shortlists(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) shortlist(w http.ResponseWriter, r *http.Request) {
+	if err := s.refresh(); err != nil {
+		writeError(w, 500, err)
+		return
+	}
 	d, err := s.x.Shortlist(r.PathValue("name"))
 	if err != nil {
-		writeError(w, 404, err)
+		shortlistError(w, err)
 		return
 	}
 	out := ShortlistDetail{Name: d.Name, Note: d.Note, CreatedAt: d.CreatedAt.Format(time.RFC3339), Closed: d.Closed, Items: []ShortlistItem{}}
@@ -42,22 +47,13 @@ func (s *server) shortlist(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) decideShortlist(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	d, err := s.x.Shortlist(name)
-	if err != nil {
-		writeError(w, 404, err)
-		return
-	}
-	if d.Closed {
-		writeError(w, 409, fmt.Errorf("shortlist %q is closed", name))
-		return
-	}
 	var req ShortlistDecision
 	if err := decodeOne(json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)), &req); err != nil {
 		writeError(w, 400, err)
 		return
 	}
 	if err := s.x.DecideShortlist(name, model.Decisions{Pick: req.Pick, Reject: req.Reject, Reset: req.Reset}); err != nil {
-		writeError(w, 400, err)
+		shortlistError(w, err)
 		return
 	}
 	s.shortlist(w, r)
@@ -65,8 +61,21 @@ func (s *server) decideShortlist(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) closeShortlist(w http.ResponseWriter, r *http.Request) {
 	if err := s.x.CloseShortlist(r.PathValue("name")); err != nil {
-		writeError(w, 404, err)
+		shortlistError(w, err)
 		return
 	}
 	s.shortlist(w, r)
+}
+
+func shortlistError(w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	switch {
+	case errors.Is(err, service.ErrShortlistNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, service.ErrShortlistClosed):
+		status = http.StatusConflict
+	case errors.Is(err, service.ErrShortlistInvalid):
+		status = http.StatusBadRequest
+	}
+	writeError(w, status, err)
 }

@@ -11,6 +11,13 @@ import (
 	"burk/domain/port"
 )
 
+// Shortlist errors identify expected failures for callers.
+var (
+	ErrShortlistNotFound = errors.New("shortlist not found")
+	ErrShortlistClosed   = errors.New("shortlist closed")
+	ErrShortlistInvalid  = errors.New("invalid shortlist request")
+)
+
 // WithShortlists makes x read and write the owner's shortlists.
 func (x *Index) WithShortlists(shortlists port.Shortlists) *Index {
 	x.shortlists = shortlists
@@ -118,7 +125,7 @@ func (x *Index) DecideShortlist(name string, d model.Decisions) error {
 			return noShortlist(name)
 		}
 		if l.Closed {
-			return fmt.Errorf("shortlist %q is closed: start another with burk shortlist create", name)
+			return fmt.Errorf("shortlist %q is closed: start another with burk shortlist create: %w", name, ErrShortlistClosed)
 		}
 		held := map[string]bool{}
 		for i, it := range l.Items {
@@ -130,7 +137,7 @@ func (x *Index) DecideShortlist(name string, d model.Decisions) error {
 		}
 		for _, id := range slices.Sorted(maps.Keys(want)) {
 			if !held[id] {
-				return fmt.Errorf("shortlist %q has no item %q: run burk shortlist show %s", name, id, name)
+				return fmt.Errorf("shortlist %q has no item %q: run burk shortlist show %s: %w", name, id, name, ErrShortlistInvalid)
 			}
 		}
 		return nil
@@ -156,6 +163,9 @@ func statusByID(name string, d model.Decisions) (map[string]model.ShortlistStatu
 	if len(want) == 0 {
 		errs = append(errs, fmt.Errorf("nothing to decide: pass --pick, --reject or --reset with ids of burk shortlist show %s", name))
 	}
+	if len(errs) > 0 {
+		errs = append(errs, ErrShortlistInvalid)
+	}
 	return want, errors.Join(errs...)
 }
 
@@ -173,5 +183,5 @@ func (x *Index) CloseShortlist(name string) error {
 }
 
 func noShortlist(name string) error {
-	return fmt.Errorf("no shortlist %q: run burk shortlist list --all", name)
+	return fmt.Errorf("no shortlist %q: run burk shortlist list --all: %w", name, ErrShortlistNotFound)
 }

@@ -42,7 +42,13 @@ export function routeTitle(pathname: string, search: string, packs: Pack[], held
     return name === undefined ? APP : titled(name);
   }
   if (pathname === "/shortlists") return titled("shortlists");
-  if (pathname.startsWith("/shortlists/")) return titled(decodeURIComponent(pathname.slice(12)));
+  if (pathname.startsWith("/shortlists/")) return titled(shortlistName(pathname));
   if (pathname === "/export") return titled("export");
   return searchTitle(search);
+}
+
+// shortlistName decodes a route segment without letting malformed escapes break routing.
+export function shortlistName(pathname: string): string {
+  const segment = pathname.slice(12);
+  try { return decodeURIComponent(segment); } catch { return segment; }
 }

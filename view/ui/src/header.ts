@@ -1,7 +1,7 @@
 // header.ts: the bar on every screen (decisions/0013, docs/design.md): the
-// logo, the find field (its / key; it searches as it is typed into), the pack select, and three counters:
+// logo, the find field (its / key; it searches as it is typed into), the pack select, and four counters:
 // coins (the assets in the index), jars (its packs) and the bag, whose
-// counter opens /export.
+// counter opens /export; the shortlist counter opens /shortlists.
 import type { Pack } from "./api";
 import { numberText } from "./bar";
 import { keycap, sprite, type SpriteName } from "./components";

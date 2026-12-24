@@ -16,3 +16,5 @@
 .shortlist-actions { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-top: var(--space-m); }
 .shortlist-summary button { margin: var(--space-s) var(--space-s) 0 0; }
 @media (max-width: 700px) { .audition { flex-direction: column; overflow: auto; } .audition-main { flex: none; } .audition-side { width: auto; overflow: visible; } }
+
+.shortlist-items button[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }

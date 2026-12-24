@@ -1,5 +1,5 @@
 // screen_keys.ts: the keys pressed on the document, as each screen answers
-// them (docs/design.md): on an asset its steps and its own keys, esc back;
+// them (docs/design.md): on an audition its decisions and steps; on an asset its steps and its own keys, esc back;
 // elsewhere / to find; esc collapses a range picked, else leaves a pack or
 // the export screen; on a grid x, space, enter and the arrows, shift with
 // an arrow picking a range (decisions/0025).

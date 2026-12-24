@@ -13,6 +13,8 @@ active: `m21` (audition shortlists, `issues/0002`; mcp deferred to backlog), bui
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
+- `m21.2` review corrections applied; `just check` green (264 e2e in 35.81 s), `just real` green and frozen tests unchanged on 2026-12-25; awaiting review.
+
 ## open issues
 
 `0002`, `0004`, `0005` in `docs/issues/`. (`0001` closed in `m19`, `0003` closed in `m20`.)

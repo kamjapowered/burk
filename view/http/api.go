@@ -161,6 +161,7 @@ type ShortlistSummary struct {
 	Pending   int    `json:"pending"`
 }
 
+// ShortlistItem describes the shortlist API ShortlistItem.
 type ShortlistItem struct {
 	ID      string `json:"id"`
 	Locator string `json:"locator"`
@@ -169,6 +170,7 @@ type ShortlistItem struct {
 	Missing bool   `json:"missing,omitempty"`
 }
 
+// ShortlistDetail describes the shortlist API ShortlistDetail.
 type ShortlistDetail struct {
 	Name      string          `json:"name"`
 	Note      string          `json:"note,omitempty"`
@@ -177,12 +179,17 @@ type ShortlistDetail struct {
 	Items     []ShortlistItem `json:"items"`
 }
 
+// ShortlistsResponse describes the shortlist API ShortlistsResponse.
 type ShortlistsResponse struct {
 	Shortlists []ShortlistSummary `json:"shortlists"`
 }
+
+// ShortlistResponse describes the shortlist API ShortlistResponse.
 type ShortlistResponse struct {
 	Shortlist ShortlistDetail `json:"shortlist"`
 }
+
+// ShortlistDecision describes the shortlist API ShortlistDecision.
 type ShortlistDecision struct {
 	Pick   []string `json:"pick"`
 	Reject []string `json:"reject"`

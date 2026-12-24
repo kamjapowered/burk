@@ -313,3 +313,17 @@ export interface ShortlistDetail {
 export interface ShortlistsResponse { shortlists: ShortlistSummary[]; }
 export interface ShortlistResponse { shortlist: ShortlistDetail; }
 export interface ShortlistDecision { pick: string[]; reject: string[]; reset: string[]; }
+
+// Shortlist requests use the same error handling as the rest of the API.
+async function shortlistRequest<T>(path: string, method = "GET", body?: object): Promise<T> {
+  const res = await fetch(path, method === "GET" ? {} : {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}),
+  });
+  if (!res.ok) throw new Error(await errorOf(res));
+  return await res.json() as T;
+}
+const shortlistPath = (name: string) => `/api/shortlists/${encodeURIComponent(name)}`;
+export const fetchShortlists = (all = false) => shortlistRequest<ShortlistsResponse>(`/api/shortlists${all ? "?all=1" : ""}`);
+export const loadShortlist = async (name: string) => (await shortlistRequest<ShortlistResponse>(shortlistPath(name))).shortlist;
+export const updateShortlist = async (name: string, suffix: string, method: string, body?: object) =>
+  (await shortlistRequest<ShortlistResponse>(shortlistPath(name) + suffix, method, body)).shortlist;

@@ -102,6 +102,20 @@ async function errorOf(res) {
   } catch {}
   return `${res.status} ${res.statusText}`;
 }
+async function shortlistRequest(path, method = "GET", body) {
+  const res = await fetch(path, method === "GET" ? {} : {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {})
+  });
+  if (!res.ok)
+    throw new Error(await errorOf(res));
+  return await res.json();
+}
+var shortlistPath = (name) => `/api/shortlists/${encodeURIComponent(name)}`;
+var fetchShortlists = (all = false) => shortlistRequest(`/api/shortlists${all ? "?all=1" : ""}`);
+var loadShortlist = async (name) => (await shortlistRequest(shortlistPath(name))).shortlist;
+var updateShortlist = async (name, suffix, method, body) => (await shortlistRequest(shortlistPath(name) + suffix, method, body)).shortlist;
 
 // view/ui/src/asset_step.ts
 var STEP_KEYS = [
@@ -1830,47 +1844,30 @@ function createSpots(grid) {
   };
 }
 
-// view/ui/src/shortlist.ts
-async function request(path, method = "GET", body) {
-  const res = await fetch(path, method === "GET" ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
-  if (!res.ok)
-    throw new Error((await res.json()).error);
-  return await res.json();
-}
-var pathOf = (name) => `/api/shortlists/${encodeURIComponent(name)}`;
-async function shortlistCount() {
-  return (await request("/api/shortlists")).shortlists.length;
-}
-async function shortlistList(follow) {
-  const list = h("div", { class: "shortlist-list" });
-  const toggle = h("input", { type: "checkbox" });
-  const draw = async () => {
-    const data = await request(`/api/shortlists${toggle.checked ? "?all=1" : ""}`);
-    list.replaceChildren(...data.shortlists.map((s) => {
-      const path = `/shortlists/${encodeURIComponent(s.name)}`;
-      return h("a", { class: "shortlist-row frame", href: path, onclick: (e) => {
-        e.preventDefault();
-        follow(path);
-      } }, h("strong", {}, s.name), h("span", {}, s.closed ? "closed" : "open"), h("span", {}, `${s.picked} picked · ${s.rejected} rejected · ${s.pending} pending`), h("span", {}, s.note ?? ""));
-    }));
-  };
-  toggle.addEventListener("change", () => {
-    draw();
-  });
-  await draw();
-  return h("section", { class: "shortlists" }, h("h1", {}, "shortlists"), h("label", {}, toggle, " include closed"), list);
-}
+// view/ui/src/audition.ts
 function audition(initial, opts) {
   let data = initial;
   let index = 0;
   let viewer = null;
   let closing = false;
+  let left = false;
+  let activeID;
+  let preview = null;
   const element = h("section", { class: "audition" });
   const message = h("p", { class: "message" });
-  const fail = (e) => message.replaceChildren(e instanceof Error ? e.message : String(e));
+  const heading = h("div", { class: "heading" });
+  const strip = h("div", { class: "shortlist-items" });
+  const side = h("aside", { class: "audition-side" });
+  const main = h("div", { class: "audition-main" }, heading, message, ...data.note ? [h("p", { class: "shortlist-note frame" }, data.note)] : [], strip);
+  element.append(main, side);
+  const fail = (e) => !left && message.replaceChildren(e instanceof Error ? e.message : String(e));
   const update = async (method, suffix, body) => {
     try {
-      data = (await request(pathOf(data.name) + suffix, method, body)).shortlist;
+      const next = await updateShortlist(data.name, suffix, method, body);
+      if (left)
+        return;
+      data = next;
+      message.replaceChildren();
       draw();
       opts.counted();
     } catch (e) {
@@ -1881,7 +1878,11 @@ function audition(initial, opts) {
     const item = data.items[index];
     if (!item || data.closed || closing)
       return;
-    const body = { pick: [], reject: [], reset: [] };
+    const body = {
+      pick: [],
+      reject: [],
+      reset: []
+    };
     body[which].push(item.id);
     update("PUT", "/decide", body);
   };
@@ -1891,6 +1892,7 @@ function audition(initial, opts) {
       opts.follow("/shortlists");
     else if (k === "ArrowLeft" || k === "ArrowRight") {
       index = Math.max(0, Math.min(data.items.length - 1, index + (k === "ArrowLeft" ? -1 : 1)));
+      message.replaceChildren();
       draw();
     } else if (k === "p")
       decide("pick");
@@ -1913,17 +1915,41 @@ function audition(initial, opts) {
     return b;
   };
   const draw = () => {
-    viewer?.leave();
-    viewer = null;
+    if (left)
+      return;
     const item = data.items[index];
-    const preview = item?.asset ? (viewer = viewerOf(item.asset, { failed: fail, playable: () => drawKeys() })).element : h("div", { class: "viewer frame none" }, "no preview", h("p", {}, "missing asset"));
+    if (preview === null || activeID !== item?.id) {
+      viewer?.leave();
+      viewer = null;
+      activeID = item?.id;
+      const next = item?.asset ? (viewer = viewerOf(item.asset, {
+        failed: fail,
+        playable: () => draw()
+      })).element : h("div", { class: "viewer frame none" }, "no preview", h("p", {}, "missing asset"));
+      if (preview)
+        preview.replaceWith(next);
+      else
+        main.insertBefore(next, strip);
+      preview = next;
+    }
     const keys = panel("keys", "keys", null);
     const drawKeys = () => {
-      keys.replaceChildren(h("div", { class: "heading" }, h("h2", {}, "keys")), ...[["←", "previous"], ["→", "next"], ["p", "pick"], ["r", "reject"], ["u", "reset"], ...viewer?.toggle ? [["space", "play"]] : [], ["x", "put in bag"], ["esc", "back"]].map(([k, v]) => keyRow(k, v)));
+      keys.replaceChildren(h("div", { class: "heading" }, h("h2", {}, "keys")), ...[
+        ["←", "previous"],
+        ["→", "next"],
+        ...!data.closed ? [
+          ["p", "pick"],
+          ["r", "reject"],
+          ["u", "reset"]
+        ] : [],
+        ...viewer?.toggle ? [["space", "play"]] : [],
+        ...item?.asset ? [["x", bagVerb(opts.has(item.id))]] : [],
+        ["esc", "back"]
+      ].map(([k, v]) => keyRow(k, v)));
     };
     drawKeys();
     const facts = item?.asset ? assetFacts(item.asset).map(([k, v]) => h("div", { class: "shortlist-fact" }, h("span", {}, k), h("span", {}, v))) : [h("p", {}, item?.locator ?? "no items")];
-    const itemPanel = panel("shortlist-item", "item", null, ...facts, h("div", { class: "shortlist-actions" }, button("pick", () => decide("pick"), data.closed || closing || !item), button("reject", () => decide("reject"), data.closed || closing || !item), button("reset", () => decide("reset"), data.closed || closing || !item), button(item && opts.has(item.id) ? "take out" : "put in bag", () => {
+    const itemPanel = panel("shortlist-item", "item", null, ...facts, h("div", { class: "shortlist-actions" }, button("pick", () => decide("pick"), data.closed || closing || !item), button("reject", () => decide("reject"), data.closed || closing || !item), button("reset", () => decide("reset"), data.closed || closing || !item), button(bagVerb(!!item && opts.has(item.id)), () => {
       if (item) {
         opts.toggle(item.id);
         draw();
@@ -1934,6 +1960,7 @@ function audition(initial, opts) {
       for (const i of data.items)
         if (i.status === "picked" && i.asset)
           opts.showBag(addToSelection(sessionStorage, i.id));
+      draw();
     }), button("close shortlist", () => {
       closing = true;
       draw();
@@ -1942,17 +1969,69 @@ function audition(initial, opts) {
         draw();
       });
     }, data.closed || closing));
-    const rows = data.items.map((i, n) => button(`${i.status} · ${i.asset?.path ?? i.locator}`, () => {
-      index = n;
-      draw();
-    }));
-    element.replaceChildren(h("div", { class: "audition-main" }, h("div", { class: "heading" }, h("h1", {}, data.name), h("span", {}, `${data.closed ? "closed · " : ""}${data.items.length ? index + 1 : 0} / ${data.items.length}`)), message, ...data.note ? [h("p", { class: "shortlist-note frame" }, data.note)] : [], preview, h("div", { class: "shortlist-items" }, ...rows)), h("aside", { class: "audition-side" }, itemPanel, summary, keys));
+    const rows = data.items.map((i, n) => {
+      const row = button(`${i.status} · ${i.asset?.path ?? i.locator}`, () => {
+        index = n;
+        message.replaceChildren();
+        draw();
+      });
+      if (n === index)
+        row.setAttribute("aria-current", "true");
+      return row;
+    });
+    heading.replaceChildren(h("h1", {}, data.name), h("span", {}, `${data.closed ? "closed · " : ""}${data.items.length ? index + 1 : 0} / ${data.items.length}`));
+    strip.replaceChildren(...rows);
+    side.replaceChildren(itemPanel, summary, keys);
   };
   draw();
-  return { element, key, leave: () => viewer?.leave() };
+  return {
+    element,
+    key,
+    leave: () => {
+      left = true;
+      viewer?.leave();
+      viewer = null;
+    }
+  };
 }
-async function loadShortlist(name) {
-  return (await request(pathOf(name))).shortlist;
+
+// view/ui/src/shortlists.ts
+async function shortlistCount() {
+  return (await fetchShortlists()).shortlists.length;
+}
+async function shortlistList(follow) {
+  const list = h("div", { class: "shortlist-list" });
+  const toggle = h("input", { type: "checkbox" });
+  let generation = 0;
+  const error = h("p", { class: "message" });
+  const draw = async () => {
+    const mine = ++generation;
+    try {
+      const data = await fetchShortlists(toggle.checked);
+      if (mine !== generation)
+        return;
+      error.replaceChildren();
+      list.replaceChildren(...data.shortlists.map((s) => {
+        const path = `/shortlists/${encodeURIComponent(s.name)}`;
+        return h("a", {
+          class: "shortlist-row frame",
+          href: path,
+          onclick: (e) => {
+            e.preventDefault();
+            follow(path);
+          }
+        }, h("strong", {}, s.name), h("span", {}, s.closed ? "closed" : "open"), h("span", {}, `${s.picked} picked · ${s.rejected} rejected · ${s.pending} pending`), h("span", {}, s.note ?? ""));
+      }));
+    } catch (e) {
+      if (mine === generation)
+        error.replaceChildren(e instanceof Error ? e.message : String(e));
+    }
+  };
+  toggle.addEventListener("change", () => {
+    draw();
+  });
+  await draw();
+  return h("section", { class: "shortlists" }, h("h1", {}, "shortlists"), h("label", {}, toggle, " include closed"), error, list);
 }
 
 // view/ui/src/screen_keys.ts
@@ -2364,10 +2443,18 @@ function routeTitle(pathname, search, packs, held) {
   if (pathname === "/shortlists")
     return titled("shortlists");
   if (pathname.startsWith("/shortlists/"))
-    return titled(decodeURIComponent(pathname.slice(12)));
+    return titled(shortlistName(pathname));
   if (pathname === "/export")
     return titled("export");
   return searchTitle(search);
+}
+function shortlistName(pathname) {
+  const segment = pathname.slice(12);
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 // view/ui/src/tray_row.ts
@@ -2772,6 +2859,9 @@ function boot() {
   };
   async function showShortlists(name) {
     const mine = ++shown;
+    message.replaceChildren();
+    bar.words.value = "";
+    showPackFilter({ q: "" });
     page.replaceChildren(screen);
     screen.replaceChildren(message);
     try {
@@ -2804,7 +2894,7 @@ function boot() {
     if (location.pathname === "/shortlists")
       showShortlists(null);
     else if (location.pathname.startsWith("/shortlists/"))
-      showShortlists(decodeURIComponent(location.pathname.slice(12)));
+      showShortlists(shortlistName(location.pathname));
     else if (asset !== "")
       showAsset(asset);
     else if (pack !== null)
@@ -2837,7 +2927,7 @@ function boot() {
       const q = queryOfURL(location.search);
       if (!toUnreadable(q.pack))
         showPackFilter(q);
-    } else if (keyOfPackPath(location.pathname) !== null)
+    } else if (keyOfPackPath(location.pathname) !== null || location.pathname.startsWith("/shortlists"))
       showPackFilter({ q: "" });
   }).catch(say);
 }
