@@ -12,9 +12,9 @@ const mp3Window = 64 << 10
 
 // mp3Length reads an mp3's length: from the frame count of a Xing, Info or
 // VBRI header in its first frame, else from the first frame's bitrate and
-// the bytes from it to the end, as a cbr stream's. an id3v2 tag in front is
-// skipped.
-func mp3Length(r io.Reader, size int64) (time.Duration, error) {
+// the bytes from it to the end, as a cbr stream's. the text of an id3v2 tag
+// in front is read, then an id3v1 tag at the end fills what it left out.
+func mp3Length(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 	buf := make([]byte, mp3Window)
 	n, err := io.ReadFull(r, buf[:10])
 	if err != nil && n == 0 {
@@ -26,7 +26,7 @@ func mp3Length(r io.Reader, size int64) (time.Duration, error) {
 		if err != nil {
 			return 0, err
 		}
-		if err := skip(r, tag); err != nil {
+		if err := skip(r, tag-id3v2Tags(r, buf[:10], tag, tags)); err != nil {
 			return 0, err
 		}
 		start, n = 10+tag, 0
@@ -40,10 +40,15 @@ func mp3Length(r io.Reader, size int64) (time.Duration, error) {
 	if !ok {
 		return 0, errors.New("no mpeg layer iii frame")
 	}
-	if frames := vbrFrames(buf[at:], f); frames > 0 {
+	// the frame count is taken first: reading the end's tag moves r.
+	frames := vbrFrames(buf[at:], f)
+	audio := size - start - int64(at)
+	if len(tags) < len(id3Keys) && id3v1Tags(r, tags) {
+		audio -= id3v1Size
+	}
+	if frames > 0 {
 		return length(float64(frames)*float64(f.samples), float64(f.rate))
 	}
-	audio := size - start - int64(at)
 	return length(float64(audio)*8, float64(f.bitrate))
 }
 

@@ -1,6 +1,7 @@
-// Package probe reads an image's size and a sound's length from their
-// headers or framing, hand-written from the formats' specs, stdlib only. It
-// is the only package besides adapter/thumb that imports image decoders.
+// Package probe reads an image's size, a sound's length and the text of its
+// tags from their headers or framing, hand-written from the formats' specs,
+// stdlib only. It is the only package besides adapter/thumb that imports
+// image decoders.
 package probe
 
 import (
@@ -20,17 +21,20 @@ import (
 )
 
 // Prober reads png, jpg, gif and svg sizes, and wav, flac, ogg (vorbis,
-// opus) and mp3 lengths.
+// opus) and mp3 lengths and tags.
 type Prober struct{}
 
 var _ port.Prober = Prober{}
 
 // Probe reads the metadata of the file called name from r, size bytes. it
-// reads only a header, except an ogg's last page, which a reader that cannot
-// seek reaches by reading the pages before it.
+// reads only a header and the tags, except an ogg's last page, which a reader
+// that cannot seek reaches by reading the pages before it. tags at a file's
+// end are read only from a reader that seeks. a missing or corrupt tag is
+// left out, not an error.
 func (Prober) Probe(name string, r io.Reader, size int64) (model.Meta, error) {
 	var m model.Meta
 	var err error
+	tags := textTags{}
 	switch ext := strings.ToLower(path.Ext(name)); ext {
 	case ".png":
 		m, err = imageConfig(png.DecodeConfig, r)
@@ -41,18 +45,21 @@ func (Prober) Probe(name string, r io.Reader, size int64) (model.Meta, error) {
 	case ".svg":
 		m, err = svgSize(r)
 	case ".wav":
-		m.Duration, err = wavLength(r, size)
+		m.Duration, err = wavLength(r, size, tags)
 	case ".flac":
-		m.Duration, err = flacLength(r)
+		m.Duration, err = flacLength(r, tags)
 	case ".ogg":
-		m.Duration, err = oggLength(r)
+		m.Duration, err = oggLength(r, tags)
 	case ".mp3":
-		m.Duration, err = mp3Length(r, size)
+		m.Duration, err = mp3Length(r, size, tags)
 	default:
 		err = fmt.Errorf("no probe reads %q files", ext)
 	}
 	if err != nil {
 		return model.Meta{}, fmt.Errorf("probe %s: %w", name, err)
+	}
+	if len(tags) > 0 {
+		m.Metadata = tags
 	}
 	return m, nil
 }

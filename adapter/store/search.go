@@ -12,7 +12,7 @@ import (
 )
 
 // assetColumns are the columns scanAsset reads, of assets as a.
-const assetColumns = `a.id, a.locator, a.pack, a.path, a.kind, a.size, a.crc32, a.width, a.height, a.duration_ms`
+const assetColumns = `a.id, a.locator, a.pack, a.path, a.kind, a.size, a.crc32, a.width, a.height, a.duration_ms, a.metadata`
 
 // Search returns the assets matching q, at most q.Limit of them, starting
 // after q.After, how many matched in all, and how many of each kind matched
@@ -267,12 +267,14 @@ func (s *Store) KindCounts(key string) (map[model.Kind]int, error) {
 func scanAsset(row interface{ Scan(...any) error }, a *model.Asset, extra ...any) error {
 	var kind string
 	var crc, width, height, ms sql.NullInt64
-	dest := append([]any{&a.ID, &a.Locator, &a.Pack, &a.Path, &kind, &a.Size, &crc, &width, &height, &ms}, extra...)
+	var md string
+	dest := append([]any{&a.ID, &a.Locator, &a.Pack, &a.Path, &kind, &a.Size, &crc, &width, &height, &ms, &md}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return err
 	}
 	a.Kind = model.Kind(kind)
 	a.CRC32, a.HasCRC32 = uint32(crc.Int64), crc.Valid
-	a.Meta = meta(width, height, ms)
-	return nil
+	var err error
+	a.Meta, err = meta(width, height, ms, md)
+	return err
 }

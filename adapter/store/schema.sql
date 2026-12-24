@@ -30,7 +30,8 @@ CREATE TABLE assets (
     -- what the probe read; null when it did not or could not
     width       INTEGER, -- an image's, in pixels
     height      INTEGER,
-    duration_ms INTEGER  -- a sound's length
+    duration_ms INTEGER, -- a sound's length
+    metadata    TEXT NOT NULL DEFAULT '' -- a json object of its tags' text, '' for none
 );
 
 -- every asset, of a pack or of a kind, comes in these orders: a page of the
@@ -54,10 +55,10 @@ CREATE TABLE pack_kinds (
 -- so a page's cursor knows whether the order it came from still holds.
 CREATE TABLE generation (n INTEGER NOT NULL);
 
--- name search: the file's name, its folders, its pack's name, and the
--- owner's tags (decisions/0011). the default unicode61 tokenizer splits
--- words at _ and -.
+-- search: the file's name, its folders, its pack's name, the owner's tags
+-- (decisions/0011), and the text of its embedded tags. the default unicode61
+-- tokenizer splits words at _ and -.
 CREATE VIRTUAL TABLE assets_fts USING fts5 (
-    name, folders, pack, tags,
+    name, folders, pack, tags, metadata,
     content = '', contentless_delete = 1
 );

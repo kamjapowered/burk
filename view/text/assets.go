@@ -47,6 +47,8 @@ type assetJSON struct {
 	DurationMS int64  `json:"duration_ms,omitempty"`
 	// Tags is nil in burk search --json, a list in burk info --json.
 	Tags *[]string `json:"tags,omitempty"`
+	// Metadata is only in burk info --json: a search's hits stay compact.
+	Metadata map[string]string `json:"metadata,omitempty"`
 }
 
 // toAssetJSON is a's json, with its crc32 when withCRC32 and it is known.
@@ -83,8 +85,8 @@ func SearchJSON(w io.Writer, p model.Page) error {
 }
 
 // Asset writes one line per fact of an asset: id, kind, pack, path, size,
-// then crc32, size in pixels or length when known, and its tags when it has
-// any.
+// then crc32, size in pixels or length when known, its embedded metadata, and
+// its tags when it has any.
 func Asset(w io.Writer, a model.AssetInfo) error {
 	facts := [][2]string{
 		{"id", a.ID}, {"kind", string(a.Kind)}, {"pack", a.Pack}, {"path", a.Path},
@@ -99,6 +101,7 @@ func Asset(w io.Writer, a model.AssetInfo) error {
 	if a.Duration > 0 {
 		facts = append(facts, [2]string{"duration", meta(a.Meta)})
 	}
+	facts = append(facts, metadataFacts(a.Metadata)...)
 	return writeFacts(w, append(facts, tagFacts(a.Tags)...))
 }
 
@@ -108,6 +111,7 @@ func AssetJSON(w io.Writer, a model.AssetInfo) error {
 	j := toAssetJSON(a.Asset, true)
 	tags := append([]string{}, a.Tags...)
 	j.Tags = &tags
+	j.Metadata = a.Metadata
 	return writeJSON(w, struct {
 		Asset assetJSON `json:"asset"`
 	}{j})

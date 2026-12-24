@@ -99,7 +99,7 @@ func (s *Store) Stamps() (port.Stored, error) {
 		return st, fmt.Errorf("read the stamps: %w", err)
 	}
 	// IN, not a join: sqlite would scan every asset for the join.
-	rows, err = s.db.Query(`SELECT pack, path, size, mtime, crc32, width, height, duration_ms FROM assets WHERE pack IN (SELECT key FROM packs WHERE kind != 'zip')`)
+	rows, err = s.db.Query(`SELECT pack, path, size, mtime, crc32, width, height, duration_ms, metadata FROM assets WHERE pack IN (SELECT key FROM packs WHERE kind != 'zip')`)
 	if err != nil {
 		return st, fmt.Errorf("read the stamps: %w", err)
 	}
@@ -108,12 +108,15 @@ func (s *Store) Stamps() (port.Stored, error) {
 		var pack, path string
 		var f port.StoredFile
 		var mtime, crc, width, height, ms sql.NullInt64
-		if err := rows.Scan(&pack, &path, &f.Size, &mtime, &crc, &width, &height, &ms); err != nil {
+		var md string
+		if err := rows.Scan(&pack, &path, &f.Size, &mtime, &crc, &width, &height, &ms, &md); err != nil {
 			return st, fmt.Errorf("read the stamps: %w", err)
 		}
 		f.ModTime = fromUnixNano(mtime)
 		f.CRC32, f.HasCRC32 = uint32(crc.Int64), crc.Valid
-		f.Meta = meta(width, height, ms)
+		if f.Meta, err = meta(width, height, ms, md); err != nil {
+			return st, fmt.Errorf("read the stamps: %w", err)
+		}
 		if st.Files[pack] == nil {
 			st.Files[pack] = map[string]port.StoredFile{}
 		}
@@ -133,9 +136,10 @@ func (s *Store) Counts() (packs, assets int, err error) {
 	return packs, assets, nil
 }
 
-// meta is the metadata a row holds: null columns are unknown, zero.
-func meta(width, height, ms sql.NullInt64) model.Meta {
-	return model.Meta{Width: int(width.Int64), Height: int(height.Int64), Duration: time.Duration(ms.Int64) * time.Millisecond}
+// meta is the metadata a row holds: null and empty columns are unknown, zero.
+func meta(width, height, ms sql.NullInt64, metadata string) (model.Meta, error) {
+	md, err := decodeMetadata(metadata)
+	return model.Meta{Width: int(width.Int64), Height: int(height.Int64), Duration: time.Duration(ms.Int64) * time.Millisecond, Metadata: md}, err
 }
 
 // fromUnixNano is the time n holds, or the zero time for null.

@@ -10,8 +10,9 @@ import (
 )
 
 // wavLength reads a wav's length from its fmt chunk's byte rate and its data
-// chunk's size, walking the chunks between them.
-func wavLength(r io.Reader, size int64) (time.Duration, error) {
+// chunk's size, walking the chunks between them for their tags, and those
+// after the data when r can seek past it.
+func wavLength(r io.Reader, size int64, tags textTags) (time.Duration, error) {
 	var head [12]byte
 	if err := readFull(r, head[:]); err != nil {
 		return 0, err
@@ -21,9 +22,14 @@ func wavLength(r io.Reader, size int64) (time.Duration, error) {
 	}
 	at := int64(12)
 	var byteRate uint32
+	var dur time.Duration
+	found := false
 	for {
 		var ch [8]byte
 		if err := readFull(r, ch[:]); err != nil {
+			if found {
+				return dur, nil
+			}
 			return 0, fmt.Errorf("no data chunk: %w", err)
 		}
 		at += 8
@@ -42,17 +48,31 @@ func wavLength(r io.Reader, size int64) (time.Duration, error) {
 				return 0, err
 			}
 		case "data":
+			if found {
+				return dur, nil
+			}
 			if byteRate == 0 {
 				return 0, errors.New("a data chunk before a fmt chunk with a byte rate")
 			}
 			// a stream writer leaves the size unset (0 or all ones): the
 			// data then runs to the end of the file.
-			if n == 0 || n == 0xffffffff || at+n > size {
+			toEnd := n == 0 || n == 0xffffffff || at+n > size
+			if toEnd {
 				n = size - at
 			}
-			return length(float64(n), float64(byteRate))
+			d, err := length(float64(n), float64(byteRate))
+			if err != nil {
+				return 0, err
+			}
+			dur, found = d, true
+			if _, seeks := r.(io.Seeker); !seeks || toEnd || skip(r, n+n%2) != nil {
+				return dur, nil
+			}
 		default:
-			if err := skip(r, n+n%2); err != nil {
+			if err := wavChunk(r, string(ch[0:4]), n, tags); err != nil {
+				if found {
+					return dur, nil
+				}
 				return 0, err
 			}
 		}
@@ -61,8 +81,9 @@ func wavLength(r io.Reader, size int64) (time.Duration, error) {
 }
 
 // flacLength reads a flac's length from its STREAMINFO block: its sample
-// count over its sample rate. an id3v2 tag in front is skipped.
-func flacLength(r io.Reader) (time.Duration, error) {
+// count over its sample rate, and its tags from the blocks after it. an id3v2
+// tag in front is skipped.
+func flacLength(r io.Reader, tags textTags) (time.Duration, error) {
 	var magic [4]byte
 	if err := readFull(r, magic[:]); err != nil {
 		return 0, err
@@ -92,7 +113,28 @@ func flacLength(r io.Reader) (time.Duration, error) {
 	packed := binary.BigEndian.Uint64(block[4+10:])
 	rate := packed >> 44
 	samples := packed & (1<<36 - 1)
+	if block[0]&0x80 == 0 {
+		flacTags(r, tags)
+	}
 	return length(float64(samples), float64(rate))
+}
+
+// flacTags walks the metadata blocks to the VORBIS_COMMENT one.
+func flacTags(r io.Reader, tags textTags) {
+	var h [4]byte
+	for readFull(r, h[:]) == nil {
+		n := int64(h[1])<<16 | int64(h[2])<<8 | int64(h[3])
+		if h[0]&0x7f == 4 {
+			body, err := io.ReadAll(io.LimitReader(r, min(n, maxBlock)))
+			if err == nil {
+				vorbisTags(body, tags)
+			}
+			return
+		}
+		if h[0]&0x80 != 0 || skip(r, n) != nil {
+			return
+		}
+	}
 }
 
 // id3Rest reads the rest of an id3v2 tag's 10-byte header, of which head

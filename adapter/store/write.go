@@ -137,7 +137,7 @@ func clearNested(tx *sql.Tx, key string) error {
 // st.ModTimes[i] as st.Assets[i]'s mtime when it is given, and st.Tags.
 func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 	assets, mtimes := st.Assets, st.ModTimes
-	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime, width, height, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime, width, height, duration_ms, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
@@ -156,7 +156,7 @@ func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 			mtime = unixNano(mtimes[i])
 		}
 		res, err := row.Exec(a.ID, a.Locator, a.Pack, a.Path, string(a.Kind), a.Size, crc, mtime,
-			nullZero(int64(a.Width)), nullZero(int64(a.Height)), nullZero(a.Duration.Milliseconds()))
+			nullZero(int64(a.Width)), nullZero(int64(a.Height)), nullZero(a.Duration.Milliseconds()), encodeMetadata(a.Metadata))
 		if err != nil {
 			var held string
 			if tx.QueryRow(`SELECT locator FROM assets WHERE locator = ?`, a.Locator).Scan(&held) == nil {
@@ -171,16 +171,16 @@ func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 		if err != nil {
 			return fmt.Errorf("index %s: %s: %w", p.Key, a.Locator, err)
 		}
-		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name, assetWords(st.Tags, a.Locator)); err != nil {
+		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name, assetWords(st.Tags, a.Locator), metadataWords(a.Metadata)); err != nil {
 			return fmt.Errorf("index %s: search terms of %s: %w", p.Key, a.Locator, err)
 		}
 	}
 	return nil
 }
 
-// insertTerms writes an asset's search terms: name, folders, pack name and
-// tags.
-const insertTerms = `INSERT INTO assets_fts (rowid, name, folders, pack, tags) VALUES (?, ?, ?, ?, ?)`
+// insertTerms writes an asset's search terms: name, folders, pack name, tags
+// and metadata.
+const insertTerms = `INSERT INTO assets_fts (rowid, name, folders, pack, tags, metadata) VALUES (?, ?, ?, ?, ?, ?)`
 
 // folders returns the folders of the slash-separated path p, space-separated.
 func folders(p string) string {

@@ -37,6 +37,7 @@ func (s *Store) TagFingerprints() (map[string]string, error) {
 type termRow struct {
 	seq           int64
 	locator, path string
+	metadata      string // the column as stored
 }
 
 // Retag rewrites the search terms of the pack with t.Key with t's tags, and
@@ -61,14 +62,14 @@ func (s *Store) Retag(t port.PackTags) (err error) {
 	if err != nil {
 		return fmt.Errorf("tag %s: %w", t.Key, err)
 	}
-	rows, err := tx.Query(`SELECT seq, locator, path FROM assets WHERE pack = ?`, t.Key)
+	rows, err := tx.Query(`SELECT seq, locator, path, metadata FROM assets WHERE pack = ?`, t.Key)
 	if err != nil {
 		return fmt.Errorf("tag %s: %w", t.Key, err)
 	}
 	var assets []termRow
 	for rows.Next() {
 		var r termRow
-		if err := rows.Scan(&r.seq, &r.locator, &r.path); err != nil {
+		if err := rows.Scan(&r.seq, &r.locator, &r.path, &r.metadata); err != nil {
 			rows.Close()
 			return fmt.Errorf("tag %s: %w", t.Key, err)
 		}
@@ -87,7 +88,11 @@ func (s *Store) Retag(t port.PackTags) (err error) {
 	}
 	defer terms.Close()
 	for _, a := range assets {
-		if _, err := terms.Exec(a.seq, path.Base(a.path), folders(a.path), name, assetWords(t, a.locator)); err != nil {
+		md, err := decodeMetadata(a.metadata)
+		if err != nil {
+			return fmt.Errorf("tag %s: %s: %w", t.Key, a.locator, err)
+		}
+		if _, err := terms.Exec(a.seq, path.Base(a.path), folders(a.path), name, assetWords(t, a.locator), metadataWords(md)); err != nil {
 			return fmt.Errorf("tag %s: search terms of %s: %w", t.Key, a.locator, err)
 		}
 	}
