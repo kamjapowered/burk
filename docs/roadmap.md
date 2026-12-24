@@ -27,9 +27,9 @@ tracked in `docs/issues/0001`–`0004` (`0005` parked as h3 until `m19`–`m22` 
 `m19.1` (audio metadata) is done: `milestones/m19.1.md`.
 
 #### m19.2: 3d metadata
-- [ ] `adapter/probe` extracts embedded metadata from `.glb` (json chunk) and `.fbx` (binary and ascii): animation clip names, animation duration, rig prefix (`mixamorig_`, `CC_Base_`, etc. when present), and mesh/bone counts, tolerating corrupt or partial files without failing the index
-- [ ] `index.db` stores 3d metadata (schema version bumped) and indexes clip names and rig info in `assets_fts` so `burk search` finds `.glb`/`.fbx` assets by animation or rig terms
-- [ ] `burk info <id>` shows extracted 3d metadata in both plain text and `--json` (omitted when empty)
+- [ ] `adapter/probe` extracts embedded metadata from `.glb` (json chunk only, skipping the binary chunk) and `.fbx` (binary 32-bit/64-bit and ascii): `clips` (comma-space separated unique animation clip names), `rig` (detected rig prefix such as `mixamorig_`, `CC_Base_`, `Bip01_`, `ValveBiped_`, `DEF-`), `meshes` and `bones` counts, and longest animation clip `Duration` (`model.Meta.Duration`), tolerating missing optional fields or malformed trailing data without panicking or failing the index
+- [ ] `domain/service` probes `.glb` and `.fbx` during indexing (without counting `.obj` as unprobed), and `adapter/store` bumps `store.Version` so existing caches rebuild and index 3d metadata (`clips`, `rig`, etc.) in `assets_fts` so `burk search` finds `.glb`/`.fbx` assets by animation or rig terms
+- [ ] `burk info <id>` shows extracted 3d metadata (`meta.bones`, `meta.clips`, `meta.meshes`, `meta.rig` and `duration`) in both plain text and `--json` (omitted when empty)
 - [ ] `just check` and `just real` are green (cold full index still within the 8 s budget)
 
 ### m20: 3d & animation previews + thumbnails (`issues/0003`)
