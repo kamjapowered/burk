@@ -682,6 +682,91 @@ function renderTile(a, index, inBag = false) {
   return el;
 }
 
+// view/ui/src/model_viewer.ts
+var BUNDLE = "/static/viewer3d.js";
+function modelFormat(path) {
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  return ext === "glb" || ext === "fbx" ? ext : null;
+}
+function controlsOf(scene) {
+  const label = h("span", { class: "play-label" }, "play");
+  const played = h("div", { class: "played" });
+  const time = h("p", { class: "time" });
+  const draw = () => {
+    const text = scene.playing ? "pause" : "play";
+    if (label.textContent !== text)
+      label.textContent = text;
+    played.style.width = `${scene.seconds > 0 ? scene.time / scene.seconds * 100 : 0}%`;
+    time.textContent = `${durationText(scene.time * 1000)} of ${durationText(scene.seconds * 1000)}`;
+  };
+  const toggle = () => {
+    scene.toggle();
+    draw();
+  };
+  const progress = h("div", {
+    class: "progress frame",
+    onclick: (e) => {
+      const at = e.clientX - progress.getBoundingClientRect().left - progress.clientLeft;
+      if (progress.clientWidth > 0)
+        scene.seek(at / progress.clientWidth);
+      draw();
+    }
+  }, played);
+  const play = h("button", { type: "button", class: "play button frame pressable", onclick: toggle }, label, keycap("space"));
+  const element = h("div", { class: "clip-controls" }, play, progress, time);
+  if (scene.clips.length > 1) {
+    const select = h("select", { class: "clip-select", "aria-label": "clip" }, ...scene.clips.map((c, i) => h("option", { value: String(i) }, c.name)));
+    select.addEventListener("change", () => {
+      scene.select(select.selectedIndex);
+      draw();
+      select.blur();
+    });
+    element.append(select);
+  }
+  draw();
+  return { element, toggle, draw };
+}
+function modelViewer(a, format, raw, hooks) {
+  const stage = h("div", { class: "stage" });
+  const element = h("div", { class: "viewer frame model" }, stage);
+  const left = new AbortController;
+  let scene = null;
+  const viewer = {
+    element,
+    toggle: null,
+    leave: () => {
+      left.abort();
+      scene?.dispose();
+      scene = null;
+    }
+  };
+  const open = async () => {
+    const bundle = await import(BUNDLE);
+    const res = await fetch(raw, { signal: left.signal });
+    if (!res.ok)
+      throw new Error(`${res.status} ${res.statusText}`);
+    let draw = () => {
+      return;
+    };
+    const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => draw());
+    if (left.signal.aborted)
+      return opened.dispose();
+    scene = opened;
+    if (opened.clips.length === 0)
+      return;
+    const controls = controlsOf(opened);
+    element.append(controls.element);
+    draw = controls.draw;
+    viewer.toggle = controls.toggle;
+    hooks.playable?.();
+  };
+  open().catch((e) => {
+    if (!left.signal.aborted)
+      hooks.failed?.(`the model ${a.path} did not load: ${e instanceof Error ? e.message : String(e)}`);
+  });
+  return viewer;
+}
+
 // view/ui/src/viewer.ts
 var stay = () => {
   return;
@@ -702,6 +787,10 @@ function viewerOf(a, hooks) {
     case "font":
       return fontViewer(a, raw, hooks);
   }
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
+}
+function noViewer(a) {
   const ext = extensionText(baseName(a.path), a.kind);
   return {
     element: h("div", { class: "viewer frame none" }, icon("other"), h("p", { class: "no-preview" }, "no preview"), h("p", { class: "ext" }, a.kind === "archive" ? `${ext} · not indexed` : ext)),
@@ -835,7 +924,11 @@ function renderAssetPage(a, p, opts) {
         heading.append(scale = h("span", { class: "scale" }));
       scale.textContent = text;
     },
-    failed: (text) => message.replaceChildren(text)
+    failed: (text) => message.replaceChildren(text),
+    playable: () => {
+      const x = [...legend.querySelectorAll(".key")].find((k) => k.querySelector(".keycap")?.textContent === "x");
+      x?.before(keyRow("space", "play"));
+    }
   });
   const bagged = a.kind !== "archive";
   const verb = bagVerb(opts.inBag === true);

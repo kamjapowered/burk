@@ -39,7 +39,7 @@ type server struct {
 
 // NewHandler returns burk serve's handler: the api over x, /raw and /thumb
 // out of the packs under roots, and the app's files from static (index.html, app.js,
-// style.css, css/, fonts/, sprites/), every request guarded (decisions/0007).
+// viewer3d.js, style.css, css/, fonts/, sprites/), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
 	s := &server{x: x, roots: roots, static: static, warn: os.Stderr}
 	mux := http.NewServeMux()
@@ -72,6 +72,7 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 		writeError(w, http.StatusNotFound, fmt.Errorf("/thumb needs an asset's id: /thumb/<id>"))
 	})
 	mux.HandleFunc("GET /app.js", s.file("app.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /static/viewer3d.js", s.file("viewer3d.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /style.css", s.file("style.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /fonts/{name}", s.font)
 	mux.HandleFunc("GET /sprites/{name}", s.sprite)

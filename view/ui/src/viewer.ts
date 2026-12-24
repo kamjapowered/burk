@@ -2,12 +2,13 @@
 // viewer component): an image at a whole-number scale on the checkerboard
 // (an svg only ever in an <img>), a sound with figma's own player (play,
 // a progress bar, the time) over an <audio> without the browser's
-// controls, a font's sample field and three lines in it, or "no preview"
-// and the extension.
+// controls, a font's sample field and three lines in it, a .glb's or .fbx's
+// orbit viewport (model_viewer.ts), or "no preview" and the extension.
 import type { Asset } from "./api";
 import { icon, keycap } from "./components";
 import { h } from "./dom";
 import { field } from "./header";
+import { modelFormat, modelViewer } from "./model_viewer";
 import { imageScale, scaleText } from "./scale";
 import { baseName, durationText, extensionText } from "./tile";
 
@@ -15,11 +16,12 @@ import { baseName, durationText, extensionText } from "./tile";
 export interface ViewerHooks {
   scaled?: (text: string) => void; // an image's scale, as the heading writes it
   failed?: (message: string) => void; // the error line
+  playable?: () => void; // toggle was set, after the viewer was made
 }
 
-// Viewer is a viewer's element, its sound's play / pause when it has one,
-// and what leaving the page undoes: the sound stops, the font's face and
-// the image's observer go.
+// Viewer is a viewer's element, its sound's or clip's play / pause when it
+// has one, and what leaving the page undoes: the sound stops, the font's
+// face, the image's observer and the model's scene go.
 export interface Viewer {
   element: HTMLElement;
   toggle: (() => void) | null;
@@ -40,7 +42,7 @@ const FONT_LINES: [string | null, number][] = [
   ["abcdefghijklmnopqrstuvwxyz 0123456789", 22.4],
 ];
 
-// viewerOf is a's viewer, .viewer.frame.<image|audio|font|none>.
+// viewerOf is a's viewer, .viewer.frame.<image|audio|font|model|none>.
 export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
   const raw = `/raw/${encodeURIComponent(a.id)}`;
   switch (a.kind) {
@@ -51,6 +53,12 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
     case "font":
       return fontViewer(a, raw, hooks);
   }
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
+}
+
+// noViewer says there is no preview, and the extension.
+function noViewer(a: Asset): Viewer {
   const ext = extensionText(baseName(a.path), a.kind);
   return {
     element: h(
@@ -65,9 +73,10 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
   };
 }
 
-// previewOf is a's viewer alone, for a page that needs nothing back.
+// previewOf is a's viewer alone, for a page that needs nothing back: never
+// a model's, whose scene must be left.
 export function previewOf(a: Asset): HTMLElement {
-  return viewerOf(a, {}).element;
+  return (a.kind === "model" ? noViewer(a) : viewerOf(a, {})).element;
 }
 
 // imageViewer draws an <img> of raw at imageScale of the viewer's box, now

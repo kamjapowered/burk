@@ -30,19 +30,24 @@ lint:
 ts:
     node_modules/.bin/tsc --noEmit -p view/ui
 
-# bundle view/ui/src/main.ts into the committed view/ui/static/app.js
+# bundle view/ui/src into the committed view/ui/static/app.js (main.ts) and
+# viewer3d.js (viewer3d.ts, three.js, minified; decisions/0031)
 js:
     bun build view/ui/src/main.ts --outfile view/ui/static/app.js
+    bun build view/ui/src/viewer3d.ts --minify --outfile view/ui/static/viewer3d.js
 
-# fail if the committed app.js is not what view/ui/src bundles to now
+# fail if a committed bundle is not what view/ui/src bundles to now
 js-check:
     #!/usr/bin/env bash
     set -euo pipefail
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     bun build view/ui/src/main.ts --outfile "$tmp/app.js" > /dev/null
-    cmp -s "$tmp/app.js" view/ui/static/app.js \
-        || { echo "view/ui/static/app.js is stale: run just js and commit it"; exit 1; }
+    bun build view/ui/src/viewer3d.ts --minify --outfile "$tmp/viewer3d.js" > /dev/null
+    for bundle in app.js viewer3d.js; do
+        cmp -s "$tmp/$bundle" "view/ui/static/$bundle" \
+            || { echo "view/ui/static/$bundle is stale: run just js and commit it"; exit 1; }
+    done
 
 # bun test over view/ui
 js-test:

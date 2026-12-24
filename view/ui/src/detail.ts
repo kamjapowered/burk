@@ -91,6 +91,11 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: AssetPageOpt
       scale.textContent = text;
     },
     failed: (text) => message.replaceChildren(text),
+    // a model's clips are known after the page is drawn: space joins its keys.
+    playable: () => {
+      const x = [...legend.querySelectorAll(".key")].find((k) => k.querySelector(".keycap")?.textContent === "x");
+      x?.before(keyRow("space", "play"));
+    },
   });
   const bagged = a.kind !== "archive";
   const verb = bagVerb(opts.inBag === true);
