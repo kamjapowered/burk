@@ -27,7 +27,7 @@
 //	        at the progress's middle, then space (gen's ogg is a header only,
 //	        which chromium will not play)
 //	font    pickup.zip's Fonts/pickup_pixel.ttf (family Pickup)
-//	none    pickup.zip's Models/pickup_crate.glb, Audio/pickup_sfx.flp and
+//	none    pickup.zip's Audio/pickup_sfx.flp and
 //	        pickup_extra.unitypackage
 //	error   grid.zip's Cells/cell_09500.ttf (bytes that are no font), then
 //	        an id no asset has
@@ -106,7 +106,6 @@ export interface Unviewed {
 }
 
 export interface Noned {
-  model: Unviewed;
   other: Unviewed;
   archive: Unviewed;
 }
@@ -291,7 +290,6 @@ async function unviewed(page: Page, words: string, path: string): Promise<Unview
 
 async function none(page: Page): Promise<Noned> {
   return {
-    model: await unviewed(page, "pickup_crate", "Models/pickup_crate.glb"),
     other: await unviewed(page, "pickup_sfx", "Audio/pickup_sfx.flp"),
     archive: await unviewed(page, "pickup_extra", "pickup_extra.unitypackage"),
   };

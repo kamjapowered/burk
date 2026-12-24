@@ -160,9 +160,9 @@ test("the font viewer: a sample field, then the sample, the capitals, the small 
   }
 }, 60_000);
 
-test("no viewer for a model or other file: no preview and the extension, nothing loaded", () => {
+test("no viewer for an other file: no preview and the extension, nothing loaded", () => {
   const r = scenario<Noned>("none");
-  for (const [u, name, ext] of [[r.model, "pickup_crate.glb", ".glb"], [r.other, "pickup_sfx.flp", ".flp"]] as const) {
+  for (const [u, name, ext] of [[r.other, "pickup_sfx.flp", ".flp"]] as const) {
     expect({ name: u.head.name, kind: u.head.viewerKind, noPreview: u.noPreview, ext: u.ext, media: u.media, scale: u.head.scale })
       .toEqual({ name, kind: "none", noPreview: "no preview", ext, media: 0, scale: "" });
     wantPanel(u.head);

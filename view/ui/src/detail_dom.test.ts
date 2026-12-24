@@ -52,7 +52,7 @@ describe("previewOf", () => {
     expect(tagged(root, "img")).toEqual([]);
   });
 
-  for (const [kind, path] of [["model", "Models/pine.glb"], ["other", "Docs/readme.txt"]]) {
+  for (const [kind, path] of [["model", "Models/pine.obj"], ["other", "Docs/readme.txt"]]) {
     test(`an asset of kind ${kind} has no preview that loads it`, () => {
       const root = fake(previewOf(asset("o1o2o3o4o5", kind, path)));
       for (const t of ["img", "audio", "video", ...FORBIDDEN]) expect(tagged(root, t)).toEqual([]);
