@@ -286,3 +286,30 @@ async function errorOf(res: Response): Promise<string> {
   }
   return `${res.status} ${res.statusText}`;
 }
+
+export interface ShortlistSummary {
+  name: string;
+  note?: string;
+  created_at: string;
+  closed: boolean;
+  picked: number;
+  rejected: number;
+  pending: number;
+}
+export interface ShortlistItem {
+  id: string;
+  locator: string;
+  status: string;
+  asset?: Asset;
+  missing?: boolean;
+}
+export interface ShortlistDetail {
+  name: string;
+  note?: string;
+  created_at: string;
+  closed: boolean;
+  items: ShortlistItem[];
+}
+export interface ShortlistsResponse { shortlists: ShortlistSummary[]; }
+export interface ShortlistResponse { shortlist: ShortlistDetail; }
+export interface ShortlistDecision { pick: string[]; reject: string[]; reset: string[]; }

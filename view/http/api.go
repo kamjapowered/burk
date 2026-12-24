@@ -149,3 +149,42 @@ type ExportStep struct {
 type ThumbUpload struct {
 	PNG string `json:"png"`
 }
+
+// ShortlistSummary describes a shortlist in the list response.
+type ShortlistSummary struct {
+	Name      string `json:"name"`
+	Note      string `json:"note,omitempty"`
+	CreatedAt string `json:"created_at"`
+	Closed    bool   `json:"closed"`
+	Picked    int    `json:"picked"`
+	Rejected  int    `json:"rejected"`
+	Pending   int    `json:"pending"`
+}
+
+type ShortlistItem struct {
+	ID      string `json:"id"`
+	Locator string `json:"locator"`
+	Status  string `json:"status"`
+	Asset   *Asset `json:"asset,omitempty"`
+	Missing bool   `json:"missing,omitempty"`
+}
+
+type ShortlistDetail struct {
+	Name      string          `json:"name"`
+	Note      string          `json:"note,omitempty"`
+	CreatedAt string          `json:"created_at"`
+	Closed    bool            `json:"closed"`
+	Items     []ShortlistItem `json:"items"`
+}
+
+type ShortlistsResponse struct {
+	Shortlists []ShortlistSummary `json:"shortlists"`
+}
+type ShortlistResponse struct {
+	Shortlist ShortlistDetail `json:"shortlist"`
+}
+type ShortlistDecision struct {
+	Pick   []string `json:"pick"`
+	Reject []string `json:"reject"`
+	Reset  []string `json:"reset"`
+}

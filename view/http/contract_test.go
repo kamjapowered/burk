@@ -395,3 +395,27 @@ export interface SearchQuery { q: string; }
 		}
 	})
 }
+
+// The shortlist API shapes are included in the automatically checked contract.
+func TestShortlistContractShapes(t *testing.T) {
+	goSrc, err := os.ReadFile("api.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tsSrc, err := os.ReadFile(filepath.Join("..", "ui", "src", "api.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shapes := tsShapes(string(tsSrc))
+	for _, name := range []string{"ShortlistSummary", "ShortlistItem", "ShortlistDetail", "ShortlistsResponse", "ShortlistResponse", "ShortlistDecision"} {
+		if _, ok := shapes[name]; !ok {
+			t.Errorf("missing interface %s", name)
+		}
+		if !strings.Contains(string(goSrc), "type "+name+" struct") {
+			t.Errorf("missing Go shape %s", name)
+		}
+	}
+	for _, mismatch := range mismatches(t, string(goSrc), string(tsSrc)) {
+		t.Error(mismatch)
+	}
+}
