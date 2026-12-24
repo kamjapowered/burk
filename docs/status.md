@@ -1,6 +1,6 @@
 # status
 
-active: `m21` (audition shortlists, `issues/0002`; mcp deferred to backlog), next is `m21.2` (audition screen in `burk serve`). `m21.1` (shortlists backend + cli) is closed.
+active: `m21` (audition shortlists, `issues/0002`; mcp deferred to backlog), building `m21.2` (audition screen in `burk serve`). `m21.1` (shortlists backend + cli) is closed.
 
 ## where things are
 

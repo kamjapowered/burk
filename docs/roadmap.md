@@ -34,8 +34,11 @@ done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.m
 
 done: `milestones/m21.1.md` (shortlists backend + cli).
 
-slices remaining:
-- `m21.2`: audition screen in `burk serve` (agent note, previews for image/audio/font/3d, single-key pick/reject, send picks to bag/export)
+#### m21.2: audition screen in `burk serve`
+- [ ] `view/http` exposes `GET /api/shortlists[?all=1]`, `GET /api/shortlists/{name}`, `PUT /api/shortlists/{name}/decide`, and `POST /api/shortlists/{name}/close` obeying the loopback `Host` and `application/json` write guards, returning 404 for unknown shortlists, 409 for deciding a closed shortlist, and 400 for invalid decisions; JSON shapes in `view/http/api.go` are mirrored in `view/ui/src/api.ts` and pass `view/http/contract_test.go`
+- [ ] `burk serve` top bar shows a `shortlists` counter/link to `/shortlists`; `/shortlists` lists open shortlists (with a toggle for closed ones) showing name, state, counts, and note; `/shortlists/<name>` shows the agent note, ordered item list with status marks, and active item preview reusing `viewerOf` for image, audio (`space`), font, and 3d (`.glb`/`.fbx` via lazy `viewer3d.js`) with clean teardown and graceful handling of missing/unsupported assets
+- [ ] on `/shortlists/<name>`, single keys and buttons support `p` (pick), `r` (reject), `u` (reset to pending), `←`/`→` (step items), `space` (play/pause audio or animated 3d), `x` (toggle bag), and `esc` (back to `/shortlists`), persisting decisions via the API; "send picked to bag" adds all picked indexed items to `burk.selection`, and "close shortlist" closes it and disables further decisions; every keycap in the keys panel works by click
+- [ ] `just check` (including Playwright e2e tests covering list, audition, previews, keyboard pick/reject/reset, reload persistence, send picked to bag, close, and desktop dark+light screenshots in `e2e/shots/` within the 60 s budget), `just untouched <sha>`, and `README.md` are green/updated
 
 ### m22: pack update diff & pack key rename (`issues/0004`)
 slices (promises written when `m22` starts):
