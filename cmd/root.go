@@ -40,6 +40,7 @@ func newRoot(version string) *cobra.Command {
 	root.AddCommand(newInfo())
 	root.AddCommand(newLicence())
 	root.AddCommand(newTag())
+	root.AddCommand(newShortlist())
 	root.AddCommand(newExport())
 	root.AddCommand(newServe())
 	root.SetFlagErrorFunc(func(c *cobra.Command, err error) error {

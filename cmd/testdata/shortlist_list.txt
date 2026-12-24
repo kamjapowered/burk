@@ -1,0 +1,2 @@
+doors  open  0 picked  0 rejected  3 pending  for the dungeon
+weather  open  0 picked  0 rejected  1 pending

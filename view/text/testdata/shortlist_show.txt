@@ -1,0 +1,6 @@
+name  doors
+note  for the dungeon
+created  2026-12-24T10:30:00Z
+k7q2m4xw9d  picked  image  64x64  assets/kenney-game-assets-all-in-1-3-7-0.zip!/2D assets/Tiles/door_open.png
+3f8hq1z0ab  pending  audio  0.42s  assets/kevin-macleod!/Footsteps/footstep_grass.ogg
+m2n4p6r8tv  rejected  missing  -  assets/kenney-game-assets-all-in-1-3-7-0.zip!/3D assets/Foo Bar.zip!/Models/door.glb

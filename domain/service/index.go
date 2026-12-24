@@ -29,6 +29,8 @@ type Index struct {
 	// tags holds the owner's tags: Run copies them into the search terms,
 	// Info and Tag read them. nil is no tag.
 	tags port.Tags
+	// shortlists holds the owner's shortlists; set by WithShortlists.
+	shortlists port.Shortlists
 	// cache keeps the entries Raw read, decompressed; nil reads each time.
 	cache port.Cache
 	// thumbs makes and keeps the thumbnails Thumb serves; set by WithThumbs.

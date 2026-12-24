@@ -1,0 +1,21 @@
+{
+  "shortlists": [
+    {
+      "name": "doors",
+      "note": "for the dungeon",
+      "created_at": "2026-12-24T10:30:00Z",
+      "closed": false,
+      "picked": 2,
+      "rejected": 1,
+      "pending": 3
+    },
+    {
+      "name": "old-rain",
+      "created_at": "2026-11-01T00:00:00Z",
+      "closed": true,
+      "picked": 1,
+      "rejected": 0,
+      "pending": 0
+    }
+  ]
+}

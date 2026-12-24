@@ -1,0 +1,2 @@
+doors  open  2 picked  1 rejected  3 pending  for the dungeon
+old-rain  closed  1 picked  0 rejected  0 pending
