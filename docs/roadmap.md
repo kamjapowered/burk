@@ -33,7 +33,10 @@ agreed decisions: `decisions/0031` (three.js lazy static bundle `viewer3d.js`), 
 `m20.1` (browser 3d & animation viewer) is done: `milestones/m20.1.md`.
 
 #### m20.2: cached 3d thumbnails
-promises written when `m20.2` starts (`decisions/0032`): browser-rendered offscreen WebGL thumbnails for `.glb` and `.fbx` meshes/clips, uploaded via `PUT /api/thumbs/{id}` and served from `~/.cache/burk/thumbs/<crc32>-<size>.png`.
+- [ ] `domain/service` and `adapter/thumb` support reading and saving cached PNG thumbnails for `.glb` and `.fbx` assets under `~/.cache/burk/thumbs/<crc32>-<size>.png`, validating PNG magic/decodability and bounding upload size (<= 2 MiB)
+- [ ] `GET /thumb/{id}` serves the cached PNG for `.glb`/`.fbx` when present (404 when uncached), and `PUT /api/thumbs/{id}` accepts and persists a valid PNG for `.glb`/`.fbx` (obeying the server's write guard, rejecting non-3d assets, invalid PNGs, and oversized bodies)
+- [ ] in `burk serve`, `.glb` and `.fbx` grid tiles show `/thumb/{id}` when cached without loading `/static/viewer3d.js`; when uncached, visible tiles render a framed 3/4 PNG via `viewer3d.js` (bounded queue, reusing one offscreen WebGL context, posing animated models cleanly), upload it via `PUT /api/thumbs/{id}`, and swap in the thumbnail; corrupt models stay on their extension tile without uncaught errors
+- [ ] `just check` (including Playwright e2e tests proving first-visit render+upload, second-visit cached serve without loading `viewer3d.js`, corrupt model fallback, and bounded WebGL context usage, within the 60 s budget) and `just untouched <tester-sha>` are green
 
 ### m21: audition shortlists & mcp (`issues/0002`)
 slices (promises written when `m21` starts):
