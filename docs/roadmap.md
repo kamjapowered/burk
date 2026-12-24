@@ -30,18 +30,7 @@ done: `milestones/m19.1.md` (audio metadata), `milestones/m19.2.md` (3d metadata
 
 agreed decisions: `decisions/0031` (three.js lazy static bundle `viewer3d.js`), `decisions/0032` (browser-rendered 3d thumbnails cached on disk via `PUT /api/thumbs/{id}`).
 
-#### m20.1: browser 3d & animation viewer
-- [x] `package.json` and `bun.lock` pin `three` and `@types/three`; `just js` builds both `view/ui/static/app.js` and `view/ui/static/viewer3d.js`, `just js-check` checks both, and non-3d pages do not load `/static/viewer3d.js`
-- [x] opening a `.glb` or `.fbx` asset on the asset page lazily loads `/static/viewer3d.js` and renders an interactive 3d orbit viewport (`GLTFLoader` / `FBXLoader`, `OrbitControls`, framed to bounding box, lit cleanly); corrupt or unloadable models show an error on the asset page's error line without uncaught page errors
-- [x] when a `.glb` or `.fbx` contains animation clips, the asset page shows playback controls (`AnimationMixer`): play/pause button and `Space` key toggle, timeline scrubber that seeks the clip, and a clip selector when multiple clips exist; static models omit animation controls
-- [x] leaving a `.glb`/`.fbx` asset page stops its animation loop and disposes its WebGL context/scene cleanly (no leaked contexts or errors when stepping between models)
-- [x] `just check` (including Playwright e2e tests covering `.glb`, `.fbx`, animations, corrupt model, and leaving the page, within the 60 s budget) and `just untouched b5b9b76` are green
-
-built: `model_viewer.ts` (app.js) loads `viewer3d.ts` + `model_load.ts` (viewer3d.js) on the asset page only.
-
-decided: embedded textures are decoded with `createImageBitmap`, the CSP unchanged; clips start playing, framed on their first pose.
-
-deferred: a file with bones and no mesh (animation-only `.fbx`) draws nothing.
+`m20.1` (browser 3d & animation viewer) is done: `milestones/m20.1.md`.
 
 #### m20.2: cached 3d thumbnails
 promises written when `m20.2` starts (`decisions/0032`): browser-rendered offscreen WebGL thumbnails for `.glb` and `.fbx` meshes/clips, uploaded via `PUT /api/thumbs/{id}` and served from `~/.cache/burk/thumbs/<crc32>-<size>.png`.
