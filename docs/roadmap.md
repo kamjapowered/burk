@@ -91,8 +91,14 @@ find the shell on both OSes; `app.js` rebuilt. `just check` green (234 e2e, 150 
 over the 60 s budget: `m18.4`). no old macOS config existed to move.
 deferred: `just real` fails on a corrupt zip in the collection (`m18.3`).
 
-### m18.2 — docs a fresh agent can trust (outline)
-- align layout with `~/piwa/hall/laws` (`AGENTS.md` law links, `docs/status.md`, `docs/product.md`, `docs/architecture.md` + `docs/data.md`, `docs/design.md`, `docs/process.md`, frozen `docs/milestones/<id>.md`, spike numbers -> `docs/audits/`, remove `docs/README.md` and expired `0008`/`0014`), add doc/link check
+### m18.2 — docs a fresh agent can trust (frozen)
+- [ ] `AGENTS.md` (<= 150 lines) links applicable `~/piwa/hall/laws/*` by absolute path and has no `~/piwa/kamja/` paths
+- [ ] `docs/status.md` (<= 100 lines) exists as the session entry point (current state, active slice, open issues `0001`–`0005` by number)
+- [ ] docs follow `~/piwa/hall/laws/repos/0001_layout.md`: `docs/product.md`, `docs/architecture.md`, `docs/data.md`, `docs/design.md`, `docs/process.md`, `docs/audits/index-performance.md`, and frozen per-milestone files in `docs/milestones/<id>.md`
+- [ ] old layout files are removed: `docs/README.md`, `docs/product/brief.md`, `docs/engineering/`, `docs/history/milestones.md`, `docs/design/ui.md`, and expired decisions `0008` & `0014`; stale `docs/design/ui.md` comments in code/tests are updated to `docs/design.md`
+- [ ] agreed `m18` decisions are recorded in `docs/decisions/` (Go+vanilla TS deviation, macOS XDG paths, locked `package.json`, broken-zip policy, desktop-first exception)
+- [ ] `just docs-check` is wired into `just check` and verifies law layout, line limits (`AGENTS.md` <= 150, `docs/status.md` <= 100), no dead doc links, and no `~/piwa/kamja/` in active docs/README/`AGENTS.md`
+- [ ] `just check` is green and `just untouched <tester-sha>` is clean
 
 ### m18.3 — dependable index (outline)
 - report and skip broken/empty/truncated/nested zips; isolate index db per root set; isolate and update `just real` budgets
