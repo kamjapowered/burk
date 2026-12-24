@@ -19,4 +19,4 @@ make auditioning a first-class feature of `burk` (backend first, matching `view/
   - `burk shortlist decide <name> [--pick <id>...] [--reject <id>...]`
   - `burk shortlist close <name>`
 - **browser ui (`burk serve`):** a dedicated **audition / shortlists** screen in the top bar where the owner opens a shortlist, reads the agent's note, steps through items with arrows/spacebar/3d preview, marks `pick` or `reject` with single keys, and optionally sends picks to the bag/export.
-- **mcp (`burk mcp`):** a thin stdio mcp server in `view/mcp/` calling the same `domain/` services (`search`, `info`, `shortlist_*`, `export`) so agents can create shortlists, read back owner decisions, and export chosen assets without scraping cli output.
+- **mcp (`burk mcp`):** deferred to backlog in `docs/roadmap.md` (2026-12-24) — assets stay local for now and the cli already serves local shell agents; revisit (stdio or http) if assets move to a remote server or a non-shell agent needs access.

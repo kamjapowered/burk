@@ -7,6 +7,7 @@
 | config: roots, games folder | `~/.config/burk/config.json` | the owner's, hand-edited |
 | confirmed licences | `~/.config/burk/licences.json` | the owner's, written by `burk licence` and the pack page |
 | tags | `~/.config/burk/tags.json` | the owner's (`decisions/0011`) |
+| shortlists | `~/.config/burk/shortlists.json` | the owner's, written by `burk shortlist` |
 | index | `~/.cache/burk/index-<hash>.db` | a cache, one per set of roots |
 | thumbnails | `~/.cache/burk/thumbs/<crc32>-<size>.png` | a cache |
 | exported assets and manifest | `games/<name>/assets/` | the game's, committed with it |
@@ -64,6 +65,10 @@ a root's name is its folder's name and must be unique.
 ## licences
 
 `domain/pack` ranks candidates from the index's paths (`licen[cs]e`, `copying`, `terms`, `credits`, `readme`), shallowest first. confirming writes `licences.json`, keyed by pack key: the chosen file or none, and an optional label.
+
+## shortlists
+
+a shortlist is a named, ordered list of candidate assets for the owner to audition, stored in `shortlists.json` keyed by shortlist name (`[a-z0-9][a-z0-9_-]*`). each shortlist holds an optional `note`, a UTC `created_at` timestamp, a `closed` flag, and ordered `items` of `{ "locator": "<pack>!/<path>", "status": "pending" | "picked" | "rejected" }`. items store locators, never ids; ids are computed from locators on read. `burk shortlist close` marks `closed: true` (keeping the shortlist readable while blocking further decisions).
 
 ## browser state
 

@@ -30,11 +30,16 @@ done: `milestones/m19.1.md` (audio metadata), `milestones/m19.2.md` (3d metadata
 
 done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.md` (cached 3d thumbnails), `decisions/0031`, `decisions/0032`.
 
-### m21: audition shortlists & mcp (`issues/0002`)
-slices (promises written when `m21` starts):
-- `m21.1`: persistent `shortlists.json` (keyed by locators) + `burk shortlist create|list|show|decide|close`
+### m21: audition shortlists (`issues/0002`)
+
+#### m21.1: shortlists backend + cli
+- [ ] `domain/model`, `domain/port`, `adapter/conf` (`ShortlistFile`) persist named shortlists in `~/.config/burk/shortlists.json` (`XDG_CONFIG_HOME`) under `flock` with atomic replace, `DisallowUnknownFields`, strict name validation (`[a-z0-9][a-z0-9_-]*`), locator-only item storage, and `pending`/`picked`/`rejected` status validation
+- [ ] `domain/service` supports creating a shortlist from asset IDs (resolving to locators, deduplicating preserving order, rejecting unknown IDs or duplicate names), listing open or all shortlists sorted by name with status counts, showing a shortlist with resolved index metadata (and graceful handling when an asset is missing from the current index), deciding item statuses (`pick`/`reject`/`reset`, rejecting closed shortlists, unknown items, empty updates, or conflicting flags), and closing a shortlist
+- [ ] `burk shortlist create|list|show|decide|close` wired in `cmd/` and formatted in `view/text/` (compact plain text default and `--json` for `list` and `show`, clear errors saying what to run next), with golden/CLI tests and `domain/arch_test.go` green
+- [ ] `just check` green, `just untouched <sha>` clean, tried read-only on the real collection (with isolated `XDG_CONFIG_HOME`), and `README.md` updated
+
+slices remaining:
 - `m21.2`: audition screen in `burk serve` (agent note, previews for image/audio/font/3d, single-key pick/reject, send picks to bag/export)
-- `m21.3`: thin stdio mcp server (`burk mcp` in `view/mcp/`) exposing `search`, `info`, `shortlist_*`, `export`
 
 ### m22: pack update diff & pack key rename (`issues/0004`)
 slices (promises written when `m22` starts):
@@ -49,3 +54,5 @@ slices (promises written when `m22` starts):
 ## backlog
 
 only when a game asks for it: see `product.md`.
+
+- `burk mcp` (stdio or Streamable HTTP MCP server from `issues/0002`): deferred until a remote asset server or non-shell agent needs it; the CLI already serves local shell agents.

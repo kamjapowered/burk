@@ -1,6 +1,6 @@
 # status
 
-active: `m21` (audition shortlists & mcp, `issues/0002`), starting with `m21.1` (shortlists backend + cli). `m20` (3d & animation previews + thumbnails: `m20.1`, `m20.2`) is closed.
+active: `m21` (audition shortlists, `issues/0002`; mcp deferred to backlog), starting with `m21.1` (shortlists backend + cli). `m20` (3d & animation previews + thumbnails: `m20.1`, `m20.2`) is closed.
 
 ## where things are
 

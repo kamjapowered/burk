@@ -34,7 +34,7 @@ every dependency lives in one place. this is the allowlist, and nothing else:
 | `archive/zip` | `adapter/packfs/` | reading packs |
 | `image/*` decoders, audio headers | `adapter/probe/`, `adapter/thumb/` | metadata, thumbnails |
 | `net/http` | `view/http/` | the browser's api |
-| `encoding/json` to disk | `adapter/conf/`, `adapter/gamedir/` | config, licences, manifests |
+| `encoding/json` to disk | `adapter/conf/`, `adapter/gamedir/` | config, licences, tags, shortlists, manifests |
 | `os` env and home dir | `cmd/` | resolving paths. adapters get absolute paths |
 | typescript `tsc` | `view/ui/`, locked in `package.json` and `bun.lock` | type-checking only (`decisions/0028`) |
 | `three` and `@types/three` | `view/ui/src/viewer3d.ts` + `model_load.ts`, bundled into `view/ui/static/viewer3d.js`, locked in `package.json` and `bun.lock` | lazy 3d & animation viewer (`decisions/0031`) |
@@ -51,6 +51,7 @@ a new library or format is a port in `domain/port/`, an implementation in `adapt
     burk packs [--unlicensed] [--json]
     burk licence <pack> [--file <path>] [--label <text>]
     burk tag <id|pack> <word>... [--remove]
+    burk shortlist create|list|show|decide|close ...
     burk export <game> [<id>...] [--to <dir>] [--dry-run] [--json]
     burk index [--full] [--root <path>]
     burk serve [--addr 127.0.0.1:8095]
