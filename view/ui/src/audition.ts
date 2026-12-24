@@ -6,6 +6,12 @@ import { h } from "./dom";
 import { addToSelection, bagVerb } from "./tray";
 import { viewerOf, type Viewer } from "./viewer";
 
+export interface AuditionPage {
+  element: HTMLElement;
+  key: (key: string) => boolean;
+  leave: () => void;
+}
+
 export function audition(
   initial: ShortlistDetail,
   opts: {
@@ -15,7 +21,7 @@ export function audition(
     showBag: (ids: string[]) => void;
     counted: () => void;
   },
-): { element: HTMLElement; key: (key: string) => boolean; leave: () => void } {
+): AuditionPage {
   let data = initial;
   let index = 0;
   let viewer: Viewer | null = null;
@@ -45,11 +51,11 @@ export function audition(
   const update = async (method: string, suffix: string, body?: object) => {
     try {
       const next = await updateShortlist(data.name, suffix, method, body);
+      opts.counted();
       if (left) return;
       data = next;
       message.replaceChildren();
       draw();
-      opts.counted();
     } catch (e) {
       fail(e);
     }

@@ -161,7 +161,8 @@ type ShortlistSummary struct {
 	Pending   int    `json:"pending"`
 }
 
-// ShortlistItem describes the shortlist API ShortlistItem.
+// ShortlistItem is one asset of a shortlist, its decision status, and its
+// resolved asset metadata when present in the index.
 type ShortlistItem struct {
 	ID      string `json:"id"`
 	Locator string `json:"locator"`
@@ -170,7 +171,7 @@ type ShortlistItem struct {
 	Missing bool   `json:"missing,omitempty"`
 }
 
-// ShortlistDetail describes the shortlist API ShortlistDetail.
+// ShortlistDetail is a named shortlist with its note, state, and ordered items.
 type ShortlistDetail struct {
 	Name      string          `json:"name"`
 	Note      string          `json:"note,omitempty"`
@@ -179,17 +180,17 @@ type ShortlistDetail struct {
 	Items     []ShortlistItem `json:"items"`
 }
 
-// ShortlistsResponse describes the shortlist API ShortlistsResponse.
+// ShortlistsResponse is the body of GET /api/shortlists.
 type ShortlistsResponse struct {
 	Shortlists []ShortlistSummary `json:"shortlists"`
 }
 
-// ShortlistResponse describes the shortlist API ShortlistResponse.
+// ShortlistResponse is the body of GET /api/shortlists/{name} and shortlist mutations.
 type ShortlistResponse struct {
 	Shortlist ShortlistDetail `json:"shortlist"`
 }
 
-// ShortlistDecision describes the shortlist API ShortlistDecision.
+// ShortlistDecision is the body of PUT /api/shortlists/{name}/decide.
 type ShortlistDecision struct {
 	Pick   []string `json:"pick"`
 	Reject []string `json:"reject"`

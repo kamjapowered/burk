@@ -1844,6 +1844,89 @@ function createSpots(grid) {
   };
 }
 
+// view/ui/src/screen_keys.ts
+function listenScreenKeys(k) {
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
+      return;
+    if (answer(k, e))
+      e.preventDefault();
+  });
+}
+function answer(k, e) {
+  const { grid } = k;
+  if (location.pathname.startsWith("/shortlists/"))
+    return k.auditionPage()?.key(e.key) ?? false;
+  if (location.pathname === "/shortlists")
+    return false;
+  if (location.pathname.startsWith("/a/")) {
+    if (e.key === "Escape")
+      k.back();
+    else if (!k.stepper.key(e.key) && k.assetPage()?.key(e.key) !== true)
+      return false;
+    return true;
+  }
+  if (e.key === "/") {
+    k.find.focus();
+    return true;
+  }
+  const leaves = location.pathname === "/export" || keyOfPackPath(location.pathname) !== null;
+  if (e.key === "Escape" && location.pathname !== "/export" && grid.key("Escape"))
+    return true;
+  if (e.key === "Escape" && leaves) {
+    k.back();
+    return true;
+  }
+  if (location.pathname === "/export")
+    return false;
+  const a = grid.selectedAsset ?? k.side.shown;
+  if (e.key === "x") {
+    const many = grid.picked;
+    if (many.length > 1)
+      k.bag.togglePicked(many.map((p) => p.id));
+    else if (a !== null)
+      k.bag.toggle(a.id);
+    return true;
+  }
+  if (e.key === " " && a !== null && a.kind === "audio") {
+    k.play(a);
+    return true;
+  }
+  if (e.key === "Enter" && grid.selected < 0 && a !== null) {
+    k.open(a);
+    return true;
+  }
+  return grid.key(e.key, e.shiftKey);
+}
+
+// view/ui/src/search.ts
+function createSearchPanel(opts) {
+  const count = h("h2", { class: "count" });
+  const mark = h("span", { class: "mark-slot" });
+  const tabs = h("div", { class: "tabs-slot" });
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
+  let shown = { q: "" };
+  return {
+    tabs,
+    panel,
+    counted(total) {
+      count.replaceChildren(headingText(shown, total));
+    },
+    showMark(q) {
+      mark.replaceChildren(renderTagMark(q.tag, () => opts.go({ ...q, tag: undefined })));
+    },
+    showResults(q, counts, total) {
+      shown = q;
+      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => opts.go({ ...q, kind })));
+      count.replaceChildren(headingText(q, total));
+      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
+      const body = total === 0 ? h("p", { class: "nothing" }, nothing) : opts.grid;
+      panel.replaceChildren(h("div", { class: "panel-head" }, count, mark), body);
+      opts.keys(total > 0);
+    }
+  };
+}
+
 // view/ui/src/audition.ts
 function audition(initial, opts) {
   let data = initial;
@@ -1864,12 +1947,12 @@ function audition(initial, opts) {
   const update = async (method, suffix, body) => {
     try {
       const next = await updateShortlist(data.name, suffix, method, body);
+      opts.counted();
       if (left)
         return;
       data = next;
       message.replaceChildren();
       draw();
-      opts.counted();
     } catch (e) {
       fail(e);
     }
@@ -1999,6 +2082,12 @@ function audition(initial, opts) {
 async function shortlistCount() {
   return (await fetchShortlists()).shortlists.length;
 }
+async function loadShortlistScreen(name, opts) {
+  if (name === null)
+    return { element: await shortlistList(opts.follow), audition: null };
+  const page = audition(await loadShortlist(name), opts);
+  return { element: page.element, audition: page };
+}
 async function shortlistList(follow) {
   const list = h("div", { class: "shortlist-list" });
   const toggle = h("input", { type: "checkbox" });
@@ -2032,89 +2121,6 @@ async function shortlistList(follow) {
   });
   await draw();
   return h("section", { class: "shortlists" }, h("h1", {}, "shortlists"), h("label", {}, toggle, " include closed"), error, list);
-}
-
-// view/ui/src/screen_keys.ts
-function listenScreenKeys(k) {
-  document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || focusedKey(e))
-      return;
-    if (answer(k, e))
-      e.preventDefault();
-  });
-}
-function answer(k, e) {
-  const { grid } = k;
-  if (location.pathname.startsWith("/shortlists/"))
-    return k.auditionPage()?.key(e.key) ?? false;
-  if (location.pathname === "/shortlists")
-    return false;
-  if (location.pathname.startsWith("/a/")) {
-    if (e.key === "Escape")
-      k.back();
-    else if (!k.stepper.key(e.key) && k.assetPage()?.key(e.key) !== true)
-      return false;
-    return true;
-  }
-  if (e.key === "/") {
-    k.find.focus();
-    return true;
-  }
-  const leaves = location.pathname === "/export" || keyOfPackPath(location.pathname) !== null;
-  if (e.key === "Escape" && location.pathname !== "/export" && grid.key("Escape"))
-    return true;
-  if (e.key === "Escape" && leaves) {
-    k.back();
-    return true;
-  }
-  if (location.pathname === "/export")
-    return false;
-  const a = grid.selectedAsset ?? k.side.shown;
-  if (e.key === "x") {
-    const many = grid.picked;
-    if (many.length > 1)
-      k.bag.togglePicked(many.map((p) => p.id));
-    else if (a !== null)
-      k.bag.toggle(a.id);
-    return true;
-  }
-  if (e.key === " " && a !== null && a.kind === "audio") {
-    k.play(a);
-    return true;
-  }
-  if (e.key === "Enter" && grid.selected < 0 && a !== null) {
-    k.open(a);
-    return true;
-  }
-  return grid.key(e.key, e.shiftKey);
-}
-
-// view/ui/src/search.ts
-function createSearchPanel(opts) {
-  const count = h("h2", { class: "count" });
-  const mark = h("span", { class: "mark-slot" });
-  const tabs = h("div", { class: "tabs-slot" });
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
-  let shown = { q: "" };
-  return {
-    tabs,
-    panel,
-    counted(total) {
-      count.replaceChildren(headingText(shown, total));
-    },
-    showMark(q) {
-      mark.replaceChildren(renderTagMark(q.tag, () => opts.go({ ...q, tag: undefined })));
-    },
-    showResults(q, counts, total) {
-      shown = q;
-      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => opts.go({ ...q, kind })));
-      count.replaceChildren(headingText(q, total));
-      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
-      const body = total === 0 ? h("p", { class: "nothing" }, nothing) : opts.grid;
-      panel.replaceChildren(h("div", { class: "panel-head" }, count, mark), body);
-      opts.keys(total > 0);
-    }
-  };
 }
 
 // view/ui/src/chosen.ts
@@ -2865,17 +2871,13 @@ function boot() {
     page.replaceChildren(screen);
     screen.replaceChildren(message);
     try {
-      if (name === null) {
-        const list = await shortlistList(follow);
-        if (mine === shown)
-          screen.replaceChildren(list);
-      } else {
-        const data = await loadShortlist(name);
-        if (mine !== shown)
-          return;
-        auditionPage = audition(data, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
-        screen.replaceChildren(auditionPage.element);
+      const loaded = await loadShortlistScreen(name, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
+      if (mine !== shown) {
+        loaded.audition?.leave();
+        return;
       }
+      auditionPage = loaded.audition;
+      screen.replaceChildren(loaded.element);
     } catch (e) {
       if (mine === shown)
         say(e);

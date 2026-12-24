@@ -1,5 +1,14 @@
+// main.ts: boots the app and routes it: / the search (search.ts, side.ts),
+// /a/<id> an asset (detail.ts), /p/<key> a pack (pack.ts; ?kind= its tab),
+// /shortlists and /shortlists/<name> (shortlists.ts, audition.ts),
+// /export the export screen (tray_page.ts), each titled (title.ts), the bar
+// (header.ts, find typed into: find_typing.ts) on all. each tab keeps its
+// spot (grid_spot.ts); back from an asset, the grid is the one left, on the
+// asset ← and → stepped to (asset_step.ts). all lives inside boot: bun
+// bundles top-level names as globals (status would be window.status).
 import { asset, packInfo, packs, search, type Asset, type Pack, type SearchQuery, type SearchResult } from "./api";
 import { assetOfPath, createStepper, type StepState } from "./asset_step";
+import { type AuditionPage } from "./audition";
 import { createBag } from "./bag";
 import { queryOfURL, renderPackFilter, urlOfQuery } from "./bar";
 import { readAsset, renderAssetPage, type AssetPage } from "./detail";
@@ -10,11 +19,9 @@ import { createGridPlayer } from "./grid_player";
 import { createSpots } from "./grid_spot";
 import { createBar } from "./header";
 import { createPackPage, keyOfPackPath, kindOfPackSearch, type PackPage, packPath } from "./pack";
-import { audition } from "./audition";
-import { loadShortlist } from "./api";
-import { shortlistCount, shortlistList } from "./shortlists";
 import { listenScreenKeys } from "./screen_keys";
 import { createSearchPanel } from "./search";
+import { loadShortlistScreen, shortlistCount } from "./shortlists";
 import { createSide } from "./side";
 import { createThumbQueue } from "./thumb_queue";
 import { assetTitle, routeTitle, shortlistName, titled } from "./title";
@@ -25,8 +32,10 @@ function boot(): void {
   const message = h("p", { class: "message" });
   const screen = h("main", {});
   const page = h("div", { class: "page" });
+  // assetPage is the asset shown, null on any other screen.
   let assetPage: AssetPage | null = null;
-  let auditionPage: ReturnType<typeof audition> | null = null;
+  let auditionPage: AuditionPage | null = null;
+  // packPage is the pack page last drawn; shown while its element is in the page.
   let packPage: PackPage | null = null;
   const inBag = (id: string) => bag.has(id);
   const player = createGridPlayer((id) => side.playing(id), say);
@@ -58,15 +67,21 @@ function boot(): void {
   const bar = createBar({ find: (words) => typing.entered(words), typed: (words) => typing.typed(words), follow });
   let listed: Pack[] = [];
   const listing = packs();
+  // shown counts the screens shown: an answer for an older one is dropped.
   let shown = 0;
+  // gridPage is the page (pathname and search) the grid holds the hits of,
+  // "" when it holds none, gridCounts and gridTotal its counts.
   let gridPage = "";
   let gridCounts: Record<string, number> = {};
   let gridTotal = 0;
 
+  // go shows the search q and puts it in the url, a new history entry.
   function go(q: SearchQuery): void {
     follow(urlOfQuery(q));
   }
 
+  // follow shows the app's page at path, a new history entry; its state
+  // says it was reached in the app, so escape may go back to where it was.
   function follow(path: string): void {
     history.pushState({ followed: true }, "", path);
     route(true);
@@ -213,15 +228,10 @@ function boot(): void {
     page.replaceChildren(screen);
     screen.replaceChildren(message);
     try {
-      if (name === null) {
-        const list = await shortlistList(follow);
-        if (mine === shown) screen.replaceChildren(list);
-      } else {
-        const data = await loadShortlist(name);
-        if (mine !== shown) return;
-        auditionPage = audition(data, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
-        screen.replaceChildren(auditionPage.element);
-      }
+      const loaded = await loadShortlistScreen(name, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show, counted: countShortlists });
+      if (mine !== shown) { loaded.audition?.leave(); return; }
+      auditionPage = loaded.audition;
+      screen.replaceChildren(loaded.element);
     } catch (e) { if (mine === shown) say(e); }
   }
 

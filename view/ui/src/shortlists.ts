@@ -1,9 +1,28 @@
-// shortlists.ts: the shortlist index and its closed-list filter.
-import { fetchShortlists } from "./api";
+// shortlists.ts: the shortlist index, its closed-list filter, and screen loader.
+import { fetchShortlists, loadShortlist } from "./api";
+import { audition, type AuditionPage } from "./audition";
 import { h } from "./dom";
 
 export async function shortlistCount(): Promise<number> {
   return (await fetchShortlists()).shortlists.length;
+}
+
+export interface ShortlistScreenOptions {
+  follow: (path: string) => void;
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  showBag: (ids: string[]) => void;
+  counted: () => void;
+}
+
+// loadShortlistScreen loads either the shortlist index (name null) or an audition screen.
+export async function loadShortlistScreen(
+  name: string | null,
+  opts: ShortlistScreenOptions,
+): Promise<{ element: HTMLElement; audition: AuditionPage | null }> {
+  if (name === null) return { element: await shortlistList(opts.follow), audition: null };
+  const page = audition(await loadShortlist(name), opts);
+  return { element: page.element, audition: page };
 }
 export async function shortlistList(
   follow: (path: string) => void,
