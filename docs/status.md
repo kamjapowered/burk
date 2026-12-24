@@ -1,6 +1,6 @@
 # status
 
-active: `m20` (3d & animation previews + thumbnails), starting with decisions on three.js bundling (`m20.1`) and offline thumbnail rendering (`m20.2`). `m19` (embedded file metadata: `m19.1`, `m19.2`) is closed.
+active: `m20.1` (browser 3d & animation viewer); decisions `0031` and `0032` agreed. `m19` (embedded file metadata: `m19.1`, `m19.2`) is closed.
 
 ## where things are
 

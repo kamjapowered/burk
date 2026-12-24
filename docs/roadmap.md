@@ -27,9 +27,18 @@ tracked in `docs/issues/0001`–`0004` (`0005` parked as h3 until `m19`–`m22` 
 done: `milestones/m19.1.md` (audio metadata), `milestones/m19.2.md` (3d metadata).
 
 ### m20: 3d & animation previews + thumbnails (`issues/0003`)
-slices (promises written when `m20` starts, with decisions on three.js bundling and offline thumbnail rendering):
-- `m20.1`: browser 3d & animation viewer (`.glb` + `.fbx` via three.js `GLTFLoader` + `FBXLoader`, `AnimationMixer` controls: space play/pause, clip selector, timeline scrubber)
-- `m20.2`: cached 3d thumbnails for `.glb` and `.fbx` meshes and animation clips
+
+agreed decisions: `decisions/0031` (three.js lazy static bundle `viewer3d.js`), `decisions/0032` (browser-rendered 3d thumbnails cached on disk via `PUT /api/thumbs/{id}`).
+
+#### m20.1: browser 3d & animation viewer
+- [ ] `package.json` and `bun.lock` pin `three` and `@types/three`; `just js` builds both `view/ui/static/app.js` and `view/ui/static/viewer3d.js`, `just js-check` checks both, and non-3d pages do not load `/static/viewer3d.js`
+- [ ] opening a `.glb` or `.fbx` asset on the asset page lazily loads `/static/viewer3d.js` and renders an interactive 3d orbit viewport (`GLTFLoader` / `FBXLoader`, `OrbitControls`, framed to bounding box, lit cleanly); corrupt or unloadable models show an error on the asset page's error line without uncaught page errors
+- [ ] when a `.glb` or `.fbx` contains animation clips, the asset page shows playback controls (`AnimationMixer`): play/pause button and `Space` key toggle, timeline scrubber that seeks the clip, and a clip selector when multiple clips exist; static models omit animation controls
+- [ ] leaving a `.glb`/`.fbx` asset page stops its animation loop and disposes its WebGL context/scene cleanly (no leaked contexts or errors when stepping between models)
+- [ ] `just check` (including Playwright e2e tests covering `.glb`, `.fbx`, animations, corrupt model, and leaving the page, within the 60 s budget) and `just untouched <tester-sha>` are green
+
+#### m20.2: cached 3d thumbnails
+promises written when `m20.2` starts (`decisions/0032`): browser-rendered offscreen WebGL thumbnails for `.glb` and `.fbx` meshes/clips, uploaded via `PUT /api/thumbs/{id}` and served from `~/.cache/burk/thumbs/<crc32>-<size>.png`.
 
 ### m21: audition shortlists & mcp (`issues/0002`)
 slices (promises written when `m21` starts):
