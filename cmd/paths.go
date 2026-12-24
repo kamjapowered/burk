@@ -56,6 +56,12 @@ func tagsJSONPath() (string, error) {
 	return inConfigDir("tags.json")
 }
 
+// shortlistsJSONPath is where burk keeps the owner's shortlists, next to
+// config.json, out of the cache (decisions/0002).
+func shortlistsJSONPath() (string, error) {
+	return inConfigDir("shortlists.json")
+}
+
 // rootPaths returns the roots to scan, absolute: the --root flag when given,
 // else the roots in config.json.
 func rootPaths(flagRoot string) ([]string, error) {

@@ -33,10 +33,12 @@ done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.m
 ### m21: audition shortlists (`issues/0002`)
 
 #### m21.1: shortlists backend + cli
-- [ ] `domain/model`, `domain/port`, `adapter/conf` (`ShortlistFile`) persist named shortlists in `~/.config/burk/shortlists.json` (`XDG_CONFIG_HOME`) under `flock` with atomic replace, `DisallowUnknownFields`, strict name validation (`[a-z0-9][a-z0-9_-]*`), locator-only item storage, and `pending`/`picked`/`rejected` status validation
-- [ ] `domain/service` supports creating a shortlist from asset IDs (resolving to locators, deduplicating preserving order, rejecting unknown IDs or duplicate names), listing open or all shortlists sorted by name with status counts, showing a shortlist with resolved index metadata (and graceful handling when an asset is missing from the current index), deciding item statuses (`pick`/`reject`/`reset`, rejecting closed shortlists, unknown items, empty updates, or conflicting flags), and closing a shortlist
-- [ ] `burk shortlist create|list|show|decide|close` wired in `cmd/` and formatted in `view/text/` (compact plain text default and `--json` for `list` and `show`, clear errors saying what to run next), with golden/CLI tests and `domain/arch_test.go` green
+- [x] `domain/model`, `domain/port`, `adapter/conf` (`ShortlistFile`) persist named shortlists in `~/.config/burk/shortlists.json` (`XDG_CONFIG_HOME`) under `flock` with atomic replace, `DisallowUnknownFields`, strict name validation (`[a-z0-9][a-z0-9_-]*`), locator-only item storage, and `pending`/`picked`/`rejected` status validation
+- [x] `domain/service` supports creating a shortlist from asset IDs (resolving to locators, deduplicating preserving order, rejecting unknown IDs or duplicate names), listing open or all shortlists sorted by name with status counts, showing a shortlist with resolved index metadata (and graceful handling when an asset is missing from the current index), deciding item statuses (`pick`/`reject`/`reset`, rejecting closed shortlists, unknown items, empty updates, or conflicting flags), and closing a shortlist
+- [x] `burk shortlist create|list|show|decide|close` wired in `cmd/` and formatted in `view/text/` (compact plain text default and `--json` for `list` and `show`, clear errors saying what to run next), with golden/CLI tests and `domain/arch_test.go` green
 - [ ] `just check` green, `just untouched <sha>` clean, tried read-only on the real collection (with isolated `XDG_CONFIG_HOME`), and `README.md` updated
+
+built: `burk shortlist` and `shortlists.json`. open: `just check` is red on `TestJustfile`, which still wants the 8 s budget `m20.2` raised to 10 s; every other step of the gate passes.
 
 slices remaining:
 - `m21.2`: audition screen in `burk serve` (agent note, previews for image/audio/font/3d, single-key pick/reject, send picks to bag/export)

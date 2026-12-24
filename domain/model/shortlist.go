@@ -1,7 +1,8 @@
 package model
 
 import (
-	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -14,6 +15,11 @@ const (
 	StatusPicked   ShortlistStatus = "picked"
 	StatusRejected ShortlistStatus = "rejected"
 )
+
+// Valid says whether s is one of the statuses.
+func (s ShortlistStatus) Valid() bool {
+	return s == StatusPending || s == StatusPicked || s == StatusRejected
+}
 
 // ShortlistItem is a candidate as stored: by locator, never by id.
 type ShortlistItem struct {
@@ -67,5 +73,10 @@ type Decisions struct {
 
 // ShortlistName checks that name can name a shortlist.
 func ShortlistName(name string) error {
-	return errors.New("not implemented")
+	const first = "abcdefghijklmnopqrstuvwxyz0123456789"
+	if name == "" || !strings.ContainsRune(first, rune(name[0])) || strings.Trim(name, first+"_-") != "" {
+		return fmt.Errorf("%q is not a shortlist name: use lower-case letters, digits, - and _, "+
+			"starting with a letter or a digit", name)
+	}
+	return nil
 }

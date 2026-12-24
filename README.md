@@ -40,7 +40,12 @@ checks drive:
 | `burk licence <pack> --none [--label <label>]` | confirms the pack has no licence file; the label says what it is (`itch.io personal + commercial`) |
 | `burk tag <id\|pack> <word>...` | refreshes, then adds the words to the asset with that id, or to the pack with that key or name, in `tags.json`; a pack's words apply to every asset in it and in the zips nested in it. words are lower-cased, sorted, each once; prints `id` and `locator`, or `key`, then `tags  <word> …`: every word the key holds now. a word that is not letters and digits alone (`sci-fi`, `low_poly`, `cozy town`, `ui*`) is refused naming it, and nothing is written |
 | `burk tag … --remove` | removes the words instead; a word the key does not hold is an error naming it, and nothing is removed. a key left with no word leaves `tags.json` |
-| `burk search`, `burk info`, `burk licence`, `burk tag` `--root <path>` | as for `burk packs` |
+| `burk shortlist create <name> <id>... [--note <text>]` | refreshes, then saves those assets, in that order, each once and `pending`, as a shortlist in `shortlists.json`; prints `created  <name>`. a name is `[a-z0-9][a-z0-9_-]*`, and one in use, closed ones included, is refused. an unknown id refuses the whole command |
+| `burk shortlist list [--all] [--json]` | one line per open shortlist, by name: name, `open` or `closed`, `<n> picked`, `<n> rejected`, `<n> pending`, the note. `--all` lists closed ones too. `--json`: `{"shortlists": [{"name", "note", "created_at", "closed", "picked", "rejected", "pending"}]}`. needs no config or index |
+| `burk shortlist show <name> [--json]` | refreshes, then prints `name`, `note`, `created`, `closed  yes` when closed, and one line per item: id, status, kind, `64x64` or `0.42s` (`-` when unknown), locator. an item no longer indexed has `missing` for its kind. `--json`: `{"shortlist": {"name", "note", "created_at", "closed", "items": [{"id", "status", "locator", "asset" or "missing": true}]}}` |
+| `burk shortlist decide <name> [--pick <id>,…] [--reject <id>,…] [--reset <id>,…]` | sets those items `picked`, `rejected` or `pending` again; prints `decided  <name>`. refused whole when an id is not an item or has two statuses, or the shortlist is closed. needs no config or index |
+| `burk shortlist close <name>` | closes it: still shown, no more decisions; prints `closed  <name>`. needs no config or index |
+| `burk search`, `burk info`, `burk licence`, `burk tag`, `burk shortlist create`, `burk shortlist show` `--root <path>` | as for `burk packs` |
 | `burk export <game> <id>...` | refreshes, then copies each asset into `<game>/assets/<folder>/<basename>`. `<game>` is a plain name, a folder in the config's `games`, or a path (it holds a `/` or is `.`; `~` expanded, else relative to the working folder) to the game folder itself, which needs no `games` in the config: `images`, `audio`, `fonts` or `models` by kind; `other` and `archive` need `--to`. the game folder must exist; burk never creates one. one line per asset: `new`, `already there` or `conflict`, the file, id, locator; a conflict ends `owned by <locator>` or `not exported by burk`. an asset in the manifest stays at its file and is copied again only when that file is missing or differs from the manifest's size and crc32; an identical file already at the target is `already there` and recorded. any conflict refuses the whole export and writes nothing. each file is streamed to a temp file beside it, checked against the index's size and crc32 (when it has one), then renamed. a file that would leave `assets/` (a zip entry named `..`, a hand-edited `burk.json`, a symlinked folder) or take the place of `burk.json`, `burk.md` or `LICENSE.md` in any case, as a file or a folder, refuses the whole export. exports into one game take turns: a flock on the game folder. the packs are only read |
 | `burk export … --to <folder>` | puts every new asset in that folder inside `assets/`; a folder outside it, `assets/` itself, or one starting with `burk.json`, `burk.md` or `LICENSE.md` is refused before the refresh |
 | `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
@@ -96,6 +101,16 @@ holds an exclusive lock on `tags.json.lock` beside it while it reads and rewrite
 the file. a hand edit that is not a list of words, or with a word `burk tag` would
 refuse (`"UI"`, `"sci-fi"`), is an error naming the file and the key: fix or
 delete it.
+
+## shortlists
+
+`~/.config/burk/shortlists.json` (or under `$XDG_CONFIG_HOME`), written by
+`burk shortlist`, keyed by name:
+`{"<name>": {"note", "created_at", "closed", "items": [{"locator", "status"}]}}`.
+it stores locators, never ids, and is not in the cache, so it survives a deleted
+index. writes hold an exclusive lock on `shortlists.json.lock` beside it and
+replace the file whole. a hand edit with an unknown field, name or status is an
+error naming the file: fix or delete it.
 
 ## a game's manifest
 

@@ -25,7 +25,7 @@ func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err erro
 }
 
 // withIndex opens the index of roots, calls fn with the index use case over it, the
-// licence confirmations and the tags, and closes it.
+// licence confirmations, the tags and the shortlists, and closes it.
 func withIndex(roots []model.Root, fn func(*service.Index) error) error {
 	return withIndexOver(packfs.Opener{}, roots, fn)
 }
@@ -49,7 +49,11 @@ func withIndexOver(open port.Opener, roots []model.Root, fn func(*service.Index)
 	if err != nil {
 		return err
 	}
-	return fn(newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags))
+	shortlists, err := newShortlists()
+	if err != nil {
+		return err
+	}
+	return fn(newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags).WithShortlists(shortlists))
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with

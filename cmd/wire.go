@@ -80,3 +80,23 @@ func newTags() (conf.TagFile, error) {
 	}
 	return conf.TagFile(path), nil
 }
+
+// newShortlists returns the owner's shortlists: shortlists.json in the
+// config folder.
+func newShortlists() (conf.ShortlistFile, error) {
+	path, err := shortlistsJSONPath()
+	if err != nil {
+		return "", err
+	}
+	return conf.ShortlistFile(path), nil
+}
+
+// shortlistService returns the index use case over the shortlists alone, for
+// what reads no index, and so needs no config.
+func shortlistService() (*service.Index, error) {
+	shortlists, err := newShortlists()
+	if err != nil {
+		return nil, err
+	}
+	return service.NewIndex(nil, nil).WithShortlists(shortlists), nil
+}
