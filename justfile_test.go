@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -14,6 +16,16 @@ func just(t *testing.T, dir string, args ...string) (string, error) {
 	c.Dir = dir
 	out, err := c.CombinedOutput()
 	return string(out), err
+}
+
+// showReal is the text of the real recipe.
+func showReal(t *testing.T) string {
+	t.Helper()
+	out, err := just(t, ".", "--show", "real")
+	if err != nil {
+		t.Fatalf("just --show real: %v\n%s", err, out)
+	}
+	return out
 }
 
 func TestJustfile(t *testing.T) {
@@ -54,6 +66,40 @@ func TestJustfile(t *testing.T) {
 		}
 		if !strings.Contains(out, " =118037") {
 			t.Errorf("just real's BURK_REAL_SEARCHES holds no \" =118037\": it must search with no terms and want at least the spike's 118037 assets")
+		}
+	})
+	t.Run("real_keeps_every_index_and_cache_in_its_temp_folder", func(t *testing.T) {
+		out := showReal(t)
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, `"$tmp/burk" index`) && !strings.Contains(l, `XDG_CACHE_HOME="$tmp/cache"`) {
+				t.Errorf("just real runs burk on the owner's cache: %q", l)
+			}
+		}
+		if strings.Contains(out, ".cache/burk") {
+			t.Errorf("just real names ~/.cache/burk")
+		}
+	})
+	t.Run("real_finds_the_index_of_its_roots_for_BURK_REAL_INDEX", func(t *testing.T) {
+		out := showReal(t)
+		if strings.Contains(out, "burk/index.db") {
+			t.Errorf("just real names burk/index.db: the index is named for its roots now")
+		}
+		if !strings.Contains(out, "BURK_REAL_INDEX=") || !strings.Contains(out, "$tmp/cache/burk") {
+			t.Errorf("just real must give BURK_REAL_INDEX the index under $tmp/cache/burk")
+		}
+	})
+	t.Run("real_holds_a_cold_full_index_to_8s_and_keeps_its_floors", func(t *testing.T) {
+		out := showReal(t)
+		if !regexp.MustCompile(`ms > 8000\b`).MatchString(out) || strings.Contains(out, "ms > 3000") {
+			t.Errorf("just real must fail a cold full index over 8 s (ms > 8000), not 3 s")
+		}
+		for name, floor := range map[string]int{"packs": 95, "assets": 118037} {
+			m := regexp.MustCompile(name + ` < (\d+)`).FindStringSubmatch(out)
+			if m == nil {
+				t.Errorf("just real has no %s floor", name)
+			} else if n, _ := strconv.Atoi(m[1]); n < floor {
+				t.Errorf("just real's %s floor is %d, want at least %d", name, n, floor)
+			}
 		}
 	})
 	t.Run("exports_GOWORK_off", func(t *testing.T) {

@@ -41,7 +41,7 @@ func TestPaths(t *testing.T) {
 		{"config_json", configFile, "XDG_CONFIG_HOME", ".config", "config.json"},
 		{"licences_json", licencesJSONPath, "XDG_CONFIG_HOME", ".config", "licences.json"},
 		{"tags_json", tagsJSONPath, "XDG_CONFIG_HOME", ".config", "tags.json"},
-		{"index_db", indexFile, "XDG_CACHE_HOME", ".cache", "index.db"},
+		{"index_db", func() (string, error) { return indexFile("/srv/packs") }, "XDG_CACHE_HOME", ".cache", "index-*.db"},
 		{"thumbs", thumbsDir, "XDG_CACHE_HOME", ".cache", "thumbs"},
 	}
 	for _, f := range files {
@@ -64,7 +64,8 @@ func TestPaths(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%s: %v", f.name, err)
 				}
-				if got != want {
+				// the index is named for its roots, so its name is a pattern.
+				if ok, err := filepath.Match(want, got); err != nil || !ok {
 					t.Errorf("%s = %q, want %q", f.name, got, want)
 				}
 			})

@@ -47,6 +47,7 @@ type Pack struct {
 	Key    string `json:"key"`
 	Name   string `json:"name"`
 	Assets int    `json:"assets"`
+	Error  string `json:"error,omitempty"` // why it could not be read
 }
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.
@@ -79,6 +80,7 @@ type PackInfo struct {
 	Licence    *Licence          `json:"licence"`
 	Candidates *[]string         `json:"candidates,omitempty"`
 	IDs        map[string]string `json:"ids"`
+	Error      string            `json:"error,omitempty"` // why it could not be read
 }
 
 // Licence is a pack's confirmed licence: the file inside the pack, or none

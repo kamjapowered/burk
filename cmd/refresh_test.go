@@ -329,18 +329,19 @@ func TestRefresh(t *testing.T) {
 		writeConfig(t, home, `{"roots": ["~/zipped", "~/sorted"], "games": "~/games"}`)
 		indexLines(t)
 		writeConfig(t, home, `{"roots": ["~/zipped"], "games": "~/games"}`)
-		out := indexLines(t)
-		keys := packKeys(t, home)
-		for _, k := range keys {
-			if !strings.HasPrefix(k, "zipped") {
-				t.Errorf("the index holds %s, from a root no longer in config.json", k)
+		indexLines(t)
+		out, err := run(t, "packs")
+		if err != nil {
+			t.Fatalf("burk packs: %v", err)
+		}
+		got := lines(out)
+		for _, l := range got {
+			if !strings.HasPrefix(l, "zipped") {
+				t.Errorf("burk packs lists %q, from a root no longer in config.json", l)
 			}
 		}
-		if len(keys) != 4 {
-			t.Errorf("the index holds packs %q, want zipped's 4", keys)
-		}
-		if !slices.Contains(out, "removed  sorted/psx-nature.zip") {
-			t.Errorf("burk index printed %q, want sorted's packs removed, \"removed  sorted/psx-nature.zip\" among them", out)
+		if len(got) != 4 {
+			t.Errorf("burk packs printed %q, want zipped's 4", got)
 		}
 	})
 }

@@ -51,6 +51,9 @@ type Pack struct {
 	// them: a zip nested in it counts its own. a refresh writes the count
 	// from the assets it is given, never from this field.
 	Assets int
+	// Error says why the pack could not be read; "" when it was. an
+	// unreadable pack holds no assets (decisions/0029).
+	Error string
 }
 
 // PackInfo is what burk knows of a pack: the pack, its assets, how many of

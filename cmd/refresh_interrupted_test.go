@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"errors"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,19 +15,19 @@ import (
 	"burk/testkit"
 )
 
-// brokenNested is packfs.Opener, except that a nested zip called inner.zip
-// cannot be opened.
-type brokenNested struct{ packfs.Opener }
+// failingWrite is the store, except that writing the pack kenney.zip itself
+// fails: the run stops after its nested zip was written.
+type failingWrite struct{ *store.Store }
 
-func (o brokenNested) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
-	if strings.HasSuffix(name, "inner.zip") {
-		return nil, errors.New("inner.zip: broken")
+func (s failingWrite) ReplaceStamped(st port.Stamped) error {
+	if strings.HasSuffix(st.Pack.Key, "/kenney.zip") {
+		return errors.New("disk full")
 	}
-	return o.Opener.OpenZip(fsys, name)
+	return s.Store.ReplaceStamped(st)
 }
 
 func TestInterruptedRefresh(t *testing.T) {
-	t.Run("a_run_stopped_at_a_nested_zip_is_read_again_by_the_next_run", func(t *testing.T) {
+	t.Run("a_run_stopped_after_a_nested_zip_is_read_again_by_the_next_run", func(t *testing.T) {
 		home := isolate(t)
 		root := writeRefreshRoot(t, home)
 		indexLines(t, "--root", root)
@@ -42,14 +41,14 @@ func TestInterruptedRefresh(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		st, err := store.Open(cachedIndexPath(home))
+		st, err := store.Open(cachedIndexPath(t, home))
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = service.NewIndex(brokenNested{}, st).Run(roots, false)
+		_, err = service.NewIndex(packfs.Opener{}, failingWrite{st}).Run(roots, false)
 		st.Close()
 		if err == nil {
-			t.Fatal("a run whose nested zip cannot be opened succeeded, want an error")
+			t.Fatal("a run whose pack cannot be written succeeded, want an error")
 		}
 		indexLines(t, "--root", root)
 		if got := assetPaths(t, home, "assets/kenney.zip!/inner.zip"); !slices.Equal(got, []string{"y.png"}) {

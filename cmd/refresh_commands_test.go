@@ -29,7 +29,7 @@ func TestEveryCommandRefreshes(t *testing.T) {
 		if out, err := run(t, "packs", "--root", root); err != nil {
 			t.Fatalf("burk packs: %v\n%s", err, out)
 		}
-		if _, err := os.Stat(cachedIndexPath(home)); err != nil {
+		if _, err := os.Stat(cachedIndexPath(t, home)); err != nil {
 			t.Fatalf("burk packs wrote no index: %v, want it to refresh the index first", err)
 		}
 		want := []string{"assets", "assets/kevin-macleod", "assets/kevin-macleod/bonus/extra.zip", "assets/psx-nature.zip"}

@@ -46,6 +46,7 @@ export interface Pack {
   key: string;
   name: string;
   assets: number;
+  error?: string; // why it could not be read
 }
 
 // TagEdit is PUT /api/tags's request: burk tag <id> <word>... on the asset
@@ -71,6 +72,7 @@ export interface PackInfo {
   licence: Licence | null;
   candidates?: string[];
   ids: Record<string, string>;
+  error?: string; // why it could not be read
 }
 
 // Licence is a pack's confirmed licence: the file inside the pack, or none

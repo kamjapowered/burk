@@ -108,7 +108,7 @@ func expandHome(path, home string) string {
 
 // indexFile is where burk keeps its index: ~/.cache/burk, or under
 // $XDG_CACHE_HOME when it is set.
-func indexFile() (string, error) {
+func indexFile(roots ...string) (string, error) {
 	return inCacheDir("index.db")
 }
 

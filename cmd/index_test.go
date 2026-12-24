@@ -16,15 +16,31 @@ import (
 	"burk/testkit"
 )
 
-// cachedIndexPath is where burk keeps its index under the temp home.
-func cachedIndexPath(home string) string {
-	return filepath.Join(home, ".cache", "burk", "index.db")
+// indexDBs are the index files burk wrote under the temp home, sorted.
+func indexDBs(t *testing.T, home string) []string {
+	t.Helper()
+	dbs, err := filepath.Glob(filepath.Join(home, ".cache", "burk", "*.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dbs
+}
+
+// cachedIndexPath is the one index file burk wrote under the temp home: the
+// test must have run burk on one set of roots only.
+func cachedIndexPath(t *testing.T, home string) string {
+	t.Helper()
+	dbs := indexDBs(t, home)
+	if len(dbs) != 1 {
+		t.Fatalf("burk's cache holds the index files %q, want exactly one", dbs)
+	}
+	return dbs[0]
 }
 
 // openCachedIndex opens the index burk wrote under the temp home.
 func openCachedIndex(t *testing.T, home string) *store.Store {
 	t.Helper()
-	s, err := store.Open(cachedIndexPath(home))
+	s, err := store.Open(cachedIndexPath(t, home))
 	if err != nil {
 		t.Fatalf("open the index burk wrote: %v", err)
 	}
@@ -267,8 +283,8 @@ func TestIndex(t *testing.T) {
 		if _, err := run(t, "index", "--root", root); err != nil {
 			t.Fatalf("burk index: %v", err)
 		}
-		if _, err := os.Stat(cachedIndexPath(home)); err != nil {
-			t.Errorf("burk index wrote no %s: %v", cachedIndexPath(home), err)
+		if _, err := os.Stat(cachedIndexPath(t, home)); err != nil {
+			t.Errorf("burk index wrote no %s: %v", cachedIndexPath(t, home), err)
 		}
 	})
 	t.Run("index_twice_gives_the_same_index", func(t *testing.T) {
