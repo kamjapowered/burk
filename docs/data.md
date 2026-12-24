@@ -31,7 +31,7 @@ a root's name is its folder's name and must be unique.
 - a pack is identified by its key: the root's name and its path, with `!/` stepping into a zip. its name is the basename without `.zip`, used for display and `--pack`. a `--pack` that matches several names is an error listing their keys.
 - an asset is a file in a pack. its locator is the pack key, `!/`, the path inside. its id is a hash of the locator (`decisions/0003`); a collision fails the index loudly. manifests store locators, never ids.
 - kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. image, audio and font are previewed.
-- every row keeps size, crc32 (from the zip's table; loose files get theirs on first read, again when mtime changes), and dimensions or duration when known.
+- every row keeps size, crc32 (from the zip's table; loose files get theirs on first read, again when mtime changes), dimensions or duration when known, and embedded metadata (`metadata`: canonical lowercase key-value text extracted from file headers/tags, e.g. `title`, `artist`, `description`, `category`, `subcategory`, `genre`, `comment`, `keywords`, `notes`).
 
 ## indexing
 
@@ -44,7 +44,7 @@ a root's name is its folder's name and must be unique.
 
 ## search
 
-- one fts5 table over the file name, folders, pack name and tags, tokenizer `unicode61`. results sort by fts rank, then path.
+- one fts5 table over the file name, folders, pack name, tags and embedded metadata, tokenizer `unicode61`. results sort by fts rank, then path.
 - an asset's tags are its own, its pack's and those of the zips its pack is nested in. each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
 - a pack filter includes every zip nested in it: the key itself or the byte range `[<key>!/, <key>!0)`, never `LIKE`, so `_` and `%` match only themselves.
 - no word and no tag is every asset (`decisions/0019`). it never reads the fts index: it walks `assets_by_pack` or `assets_by_kind`, and counts come from `pack_kinds`. with words, `+` on kind and pack keeps the match leading.

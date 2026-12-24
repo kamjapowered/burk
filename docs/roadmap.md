@@ -25,9 +25,9 @@ tracked in `docs/issues/0001`–`0004` (`0005` parked as h3 until `m19`–`m22` 
 ### m19: embedded file metadata (`issues/0001`)
 
 #### m19.1: audio metadata
-- [ ] `adapter/probe` extracts embedded text metadata from wav (`LIST/INFO`, `bext` description, `iXML` category/subcategory/notes), mp3 (id3v2/id3v1 title/genre/comment), and ogg/flac (vorbis comments), tolerating corrupt or missing chunks without failing the index
-- [ ] `index.db` stores extracted metadata (schema version bumped, no migrations) and indexes it in `assets_fts` so `burk search` finds audio assets by embedded description/category/comment even when the filename is generic
-- [ ] `burk info <id>` shows extracted metadata in both plain text and `--json` (omitted when empty)
+- [ ] `adapter/probe` extracts embedded text metadata (`model.Meta.Metadata`, canonical lowercase keys: `title`, `artist`, `description`, `category`, `subcategory`, `genre`, `comment`, `keywords`, `notes`) from wav (`LIST/INFO`, `bext` description, `iXML` category/subcategory/notes), mp3 (id3v2/id3v1 title/artist/genre/comment), and ogg/flac (vorbis comments), tolerating corrupt or missing chunks without failing the probe or index
+- [ ] `adapter/store` bumps `store.Version`, stores `metadata` (json text, `''` when empty) on `assets`, and indexes metadata values in `assets_fts` (`metadata` column) so `burk search` finds audio assets by embedded description/category/comment even when the filename is generic
+- [ ] `burk info <id>` prints extracted metadata as `meta.<key>  <value>` (sorted by key) in plain text and as `"metadata": {...}` in `--json`, omitting both when empty (existing golden files unchanged)
 - [ ] `just check` and `just real` are green (cold full index still within the 8 s budget)
 
 #### m19.2: 3d metadata
