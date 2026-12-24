@@ -144,7 +144,7 @@ func TestDocsM18Decisions(t *testing.T) {
 			t.Errorf("%s and %s share a number", other, f)
 		}
 		seen[num] = f
-		if n, err := strconv.Atoi(num); err == nil && n > 25 {
+		if n, err := strconv.Atoi(num); err == nil && n >= 26 && n <= 30 {
 			added = append(added, strings.ToLower(docText(t, f)))
 			if strings.Contains(added[len(added)-1], "(proposed") {
 				t.Errorf("%s is marked proposed, but the owner agreed it", f)

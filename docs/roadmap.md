@@ -27,8 +27,13 @@ agreed owner decisions (2026-12-24):
 
 `m18.1` and `m18.2` are done: `milestones/m18.1.md`, `milestones/m18.2.md`.
 
-### m18.3 — dependable index (outline)
-- report and skip broken/empty/truncated/nested zips; isolate index db per root set; isolate and update `just real` budgets
+### m18.3 — dependable index (frozen)
+- [ ] empty, truncated, or corrupt zips (including nested zips inside a valid outer zip) never abort `Index.Run` (`decisions/0029`): healthy packs remain indexed and searchable, unreadable packs are recorded in the index with 0 assets, their size+mtime, and an error reason, a warning is printed to stderr, and `burk index` / refreshing commands exit 0
+- [ ] an unchanged unreadable zip is not retried on subsequent refreshes; when the file changes (size or mtime), it is retried and indexed normally once fixed (or removed when deleted)
+- [ ] unreadable packs are surfaced in CLI output (`burk packs` text and `--json`) and in the browser UI (HTTP pack API + pack/packs view) without breaking search or previews of healthy packs
+- [ ] index cache files are isolated per canonical sorted root set (e.g. `~/.cache/burk/index-<hash>.db`), so running `burk ... --root /other` does not wipe or force a rebuild of the configured collection's index
+- [ ] `just real` runs isolated in a temp cache (never touching `~/.cache/burk`), succeeds on `~/piwa/kamjapowered/assets` (including with an unreadable zip present), and enforces the 8 s cold full-index budget and updated pack/asset floors
+- [ ] `just check`, `just real`, and `just untouched <tester-sha>` are green
 
 ### m18.4 — guarded toolchain (outline)
 - `package.json` + `bun.lock`; shared e2e browser per test file; Firefox core-flows check; repo-wide `arch_test.go`; stronger `contract_test.go`
