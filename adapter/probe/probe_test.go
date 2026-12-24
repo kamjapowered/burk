@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"reflect"
 	"testing"
 	"time"
 
@@ -77,7 +78,7 @@ func TestWidthAndHeight(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Probe(%s): %v", c.file, err)
 			}
-			if got != c.want {
+			if !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Probe(%s) = %+v, want %+v", c.file, got, c.want)
 			}
 		})
@@ -104,7 +105,7 @@ func TestImagesAreReadOnlyToTheirHeader(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Probe(%s) read past its first %d bytes: %v", c.file, header, err)
 			}
-			if want := (model.Meta{Width: 512, Height: 512}); got != want {
+			if want := (model.Meta{Width: 512, Height: 512}); !reflect.DeepEqual(got, want) {
 				t.Errorf("Probe(%s) = %+v, want %+v", c.file, got, want)
 			}
 		})
@@ -221,7 +222,7 @@ func TestSvgWithoutASize(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Probe(%s): %v; want no error: an svg without a size is readable", c.file, err)
 			}
-			if got != (model.Meta{}) {
+			if !reflect.DeepEqual(got, model.Meta{}) {
 				t.Errorf("Probe(%s) = %+v, want no metadata", c.file, got)
 			}
 		})

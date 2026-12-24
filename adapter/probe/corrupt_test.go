@@ -2,6 +2,7 @@ package probe_test
 
 import (
 	"encoding/binary"
+	"reflect"
 	"testing"
 
 	"burk/domain/model"
@@ -30,7 +31,7 @@ func TestCorruptCounts(t *testing.T) {
 			if err == nil {
 				t.Errorf("Probe(%s) = %+v, want an error: the header is corrupt", c.file, got)
 			}
-			if got != (model.Meta{}) {
+			if !reflect.DeepEqual(got, model.Meta{}) {
 				t.Errorf("Probe(%s) = %+v, want no metadata", c.file, got)
 			}
 		})

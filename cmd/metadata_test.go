@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func TestMetadata(t *testing.T) {
 			{"assets/kenney.zip", "Sprites/anim.gif", model.Meta{Width: 12, Height: 10}},
 			{"assets/kenney.zip!/inner.zip", "icon.png", model.Meta{Width: 7, Height: 5}},
 		} {
-			if got := assetAt(t, home, c.pack, c.path).Meta; got != c.want {
+			if got := assetAt(t, home, c.pack, c.path).Meta; !reflect.DeepEqual(got, c.want) {
 				t.Errorf("%s!/%s has %+v, want %+v", c.pack, c.path, got, c.want)
 			}
 		}
@@ -78,13 +79,13 @@ func TestMetadata(t *testing.T) {
 			{"assets/kenney.zip", "Fonts/font.ttf"},
 		} {
 			a := assetAt(t, home, c.pack, c.path)
-			if a.Meta != (model.Meta{}) {
+			if !reflect.DeepEqual(a.Meta, model.Meta{}) {
 				t.Errorf("%s!/%s has %+v, want no metadata", c.pack, c.path, a.Meta)
 			}
 		}
 		// a sibling the probe can read still gets its size: one bad file
 		// does not cost its pack its metadata.
-		if got := assetAt(t, home, "assets/kenney.zip", "Sprites/tile.png").Meta; got != (model.Meta{Width: 16, Height: 8}) {
+		if got := assetAt(t, home, "assets/kenney.zip", "Sprites/tile.png").Meta; !reflect.DeepEqual(got, model.Meta{Width: 16, Height: 8}) {
 			t.Errorf("tile.png, next to corrupt.png, has %+v, want 16×8", got)
 		}
 	})
@@ -116,7 +117,7 @@ func TestMetadata(t *testing.T) {
 		if err != nil {
 			t.Fatalf("burk index: %v\n%s", err, out)
 		}
-		if got := assetAt(t, home, "assets", "nosize.svg").Meta; got != (model.Meta{}) {
+		if got := assetAt(t, home, "assets", "nosize.svg").Meta; !reflect.DeepEqual(got, model.Meta{}) {
 			t.Errorf("nosize.svg has %+v, want no size", got)
 		}
 		if stderr != "" {
@@ -141,7 +142,7 @@ func TestMetadata(t *testing.T) {
 			t.Errorf("burk index said %q on stderr, want %q", stderr, want)
 		}
 		for _, p := range []string{"text.svg", "page.svg"} {
-			if got := assetAt(t, home, "assets", p).Meta; got != (model.Meta{}) {
+			if got := assetAt(t, home, "assets", p).Meta; !reflect.DeepEqual(got, model.Meta{}) {
 				t.Errorf("%s has %+v, want its row kept without metadata", p, got)
 			}
 		}
@@ -159,7 +160,7 @@ func TestMetadata(t *testing.T) {
 		if stderr != "" {
 			t.Errorf("burk index on an unchanged collection said %q on stderr, want nothing", stderr)
 		}
-		if got := assetAt(t, home, "assets/kenney.zip", "Sprites/tile.png").Meta; got != (model.Meta{Width: 16, Height: 8}) {
+		if got := assetAt(t, home, "assets/kenney.zip", "Sprites/tile.png").Meta; !reflect.DeepEqual(got, model.Meta{Width: 16, Height: 8}) {
 			t.Errorf("after an unchanged refresh tile.png has %+v, want its 16×8 kept", got)
 		}
 	})

@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -150,7 +151,7 @@ func TestPlanKeepsTheAsset(t *testing.T) {
 	t.Run("a_step_carries_its_asset", func(t *testing.T) {
 		door := planAsset("assets/kenney.zip", "Sprites/door.png", 0x11111111, 120)
 		steps := Plan([]model.Asset{door}, "", model.Manifest{}, nil)
-		if len(steps) != 1 || steps[0].Asset != door {
+		if len(steps) != 1 || !reflect.DeepEqual(steps[0].Asset, door) {
 			t.Fatalf("Plan returned %+v, want one step carrying %+v", steps, door)
 		}
 	})
