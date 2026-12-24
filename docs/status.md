@@ -1,6 +1,6 @@
 # status
 
-active: planning `h2` (daily asset tool). `m18` (foundation) is closed.
+active: `m19` (embedded file metadata), starting with `m19.1` (audio metadata). `m18` (foundation) is closed.
 
 ## where things are
 
