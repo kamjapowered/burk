@@ -44,7 +44,7 @@ every view lands inside the exact same three areas (`1440 × 900` desktop-first,
   - `pause`: `Sprites/Arrows_Media_Controls_Pause.png`
   - `loop`: `Sprites/Arrows_Media_Controls_Loop_Reload_Refresh.png`
   - `trim`: `Sprites/Cosmetics_Tool_Scissors_Hairdresser_Haircut.png`
-- **font trial (`monogram`):** the owner wants to try `monogram` (from `~/piwa/kamjapowered/assets`) in the web UI. Figma cloud MCP only sees built-in Google Fonts so the Figma frames stay in `Pixelify Sans`; verify `monogram`'s licence before bundling `monogram.woff2` in `view/ui/static/fonts/`.
+- **pixel font (`monogram`, agreed in `m22.3`):** `monogram.zip`'s `credits.txt` confirms CC0 ("Monogram is a free and Creative Commons Zero pixel font, made by Vinícius Menézio"). Bundle `monogram-extended.ttf` (or `.woff2`) + `monogram-CC0.txt` in `view/ui/static/fonts/` and use `"monogram"` for the pixel text styles (`--display`, `--title`, `--ui`, `--ui-small`, keeping `Karla` for `--body` and `--small`), replacing `Pixelify Sans` in the web UI. Figma cloud MCP stays on `Pixelify Sans`.
 
 ## 5. standardized 4-zone asset sidebar (`336 × 746`)
 

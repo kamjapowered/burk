@@ -43,6 +43,7 @@ done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `deci
 - [ ] `selected` tab: export rows (`40 × 40` thumb, name, destination path, `new` / `in game` / `conflict` mark, `×` remove) and sidebar (`game` select + path, `folder` input, plan counts with zero middots, pinned `export` + `empty bag`)
 - [ ] `to review` tab: open agent shortlists rendered as grouped section headings (shortlist name + optional note + `128 px` slots, rejected items dimmed, no dropdown), paired with the standardized 4-zone asset sidebar (`pick` / `reject` in zone 4; `pick` adds to `selected` and records the shortlist decision)
 - [ ] zero middots (`·`) and zero filler labels across `selected` and `to review`
+- [ ] bundle CC0 `monogram` pixel font (`monogram-extended.ttf` + `monogram-CC0.txt`) in `view/ui/static/fonts/` and use `"monogram"` for the pixel UI/heading text styles (`--display`, `--title`, `--ui`, `--ui-small`)
 - [ ] `just check` green, `just untouched <sha>` clean, `just real` green
 
 #### m22.4: settings view
