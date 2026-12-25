@@ -51,6 +51,10 @@ func newServe() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		config, err := configFile()
+		if err != nil {
+			return err
+		}
 		pool := newZipPool()
 		defer pool.Close()
 		return withIndexOver(pool, roots, func(x *service.Index) error {
@@ -87,7 +91,7 @@ func newServe() *cobra.Command {
 			if games, err := gamesPath(); err == nil {
 				x = x.WithGames(gamedir.Games(games))
 			}
-			err = httpview.Serve(l, httpview.NewHandler(x, roots, ui.Files()))
+			err = httpview.Serve(l, httpview.NewSettingsHandler(x, roots, ui.Files(), settingsFile(config), func() (int, error) { return clearThumbnails(thumbs) }))
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}

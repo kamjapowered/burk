@@ -39,9 +39,11 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view), `milestones/m22.3.md` (unified `bag` = `selected` + `to review`, CC0 `monogram` pixel font).
 
 #### m22.4: settings view
-- [ ] `settings` gear slot opens `/settings` (no tabs) with `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light` persisted and applied immediately), and `save` writing `~/.config/burk/config.json`
-- [ ] sidebar holds `cache` actions: `rebuild index` (forces full re-scan) and `clear thumbnails` (clears cached thumbnails in `~/.cache/burk/`)
-- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+- [x] `settings` gear slot opens `/settings` (no tabs) with `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light` persisted and applied immediately), and `save` writing `~/.config/burk/config.json`
+- [x] sidebar holds `cache` actions: `rebuild index` (forces full re-scan) and `clear thumbnails` (clears cached thumbnails in `~/.cache/burk/`)
+- [x] `just check` green, `just untouched <sha>` clean, `just real` green
+
+settings saves roots, games and theme; roots and games take effect after restart. defaults and semantic search are deferred to their milestones.
 
 #### m22.5: ui polish, audio cursor, logo & credits (owner review after `m22.3`)
 - [ ] smooth audio waveform playhead cursor with dynamic timestep (using `requestAnimationFrame` rather than coarse `timeupdate`) so short clips (`≤ 1 s`) animate smoothly without skipping

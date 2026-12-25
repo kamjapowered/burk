@@ -4,9 +4,9 @@ package conf
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 // Config is config.json as written, before cmd resolves its paths.
@@ -32,5 +32,36 @@ func ReadConfig(path string) (Config, error) {
 
 // WriteConfig writes c as the config.json at path.
 func WriteConfig(path string, c Config) error {
-	return errors.New("write config: not implemented")
+	switch c.Theme {
+	case "", "system", "dark", "light":
+	default:
+		return fmt.Errorf("write config: unknown theme %q", c.Theme)
+	}
+	if c.Roots == nil {
+		c.Roots = []string{}
+	}
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode config: %w", err)
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create config folder %s: %w", dir, err)
+	}
+	f, err := os.CreateTemp(dir, ".config-*")
+	if err != nil {
+		return fmt.Errorf("create temporary config in %s: %w", dir, err)
+	}
+	defer os.Remove(f.Name())
+	if _, err := f.Write(append(data, '\n')); err != nil {
+		f.Close()
+		return fmt.Errorf("write config %s: %w", path, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close config %s: %w", path, err)
+	}
+	if err := os.Rename(f.Name(), path); err != nil {
+		return fmt.Errorf("replace config %s: %w", path, err)
+	}
+	return nil
 }

@@ -23,12 +23,17 @@ import { createPacksView } from "./packs_view";
 import { scopedPath, type Scope } from "./scope";
 import { createSearchPanel, tabsSlot } from "./search";
 import { createSide, sidebar } from "./side";
+import { settings, type Settings } from "./api";
+import { applyTheme, createSettingsView } from "./settings_view";
 import { createThumbQueue } from "./thumb_queue";
 import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
 import { selectedIDs } from "./tray";
 
 function boot(): void {
+  let savedTheme = "system";
+  const settingsView = createSettingsView((s: Settings) => { savedTheme = s.theme; });
+  void settings().then((s) => { savedTheme = s.theme; if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
   const message = h("p", { class: "message" });
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
@@ -219,11 +224,13 @@ function boot(): void {
 
   function showSettings(): void {
     bar.words.value = "";
-    lay(null, h("div", { class: "panel frame" }, h("p", { class: "nothing" }, "burk reads ~/.config/burk/config.json")), sidebar());
+    settingsView.load();
+    lay(null, settingsView.panel, settingsView.side);
   }
 
   function route(fresh: boolean): void {
     const { pathname } = location;
+    if (pathname !== "/settings") applyTheme(savedTheme);
     const old = keyOfPackPath(pathname);
     if (old !== null) {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));

@@ -314,19 +314,19 @@ export interface ThumbsCleared {
 }
 
 export async function settings(): Promise<Settings> {
-  throw new Error("not implemented");
+  return shortlistRequest<Settings>("/api/settings");
 }
 
 export async function putSettings(s: Settings): Promise<Settings> {
-  throw new Error(`not implemented: ${s.theme}`);
+  return shortlistRequest<Settings>("/api/settings", "PUT", s);
 }
 
 export async function rebuildIndex(): Promise<CacheRebuild> {
-  throw new Error("not implemented");
+  return shortlistRequest<CacheRebuild>("/api/cache/rebuild", "POST");
 }
 
 export async function clearThumbs(): Promise<ThumbsCleared> {
-  throw new Error("not implemented");
+  return shortlistRequest<ThumbsCleared>("/api/cache/thumbs/clear", "POST");
 }
 
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its

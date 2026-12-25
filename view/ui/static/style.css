@@ -132,3 +132,16 @@ dl,
 dd {
   margin: 0;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161412; --surface: #211e1b; --tile: #4a453f; --check: #55504a;
+  --edge: #8a8279; --ink: #f0ebe3; --muted: #cfc7bb; --accent: #ff7a63;
+  --on-accent: #1f0b07; --new: #7ad6a0; --there: #9dbff4;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ebe3d3; --surface: #f7f2e8; --tile: #e6dccb; --check: #ddd1bc;
+  --edge: #4a3a2c; --ink: #2b211a; --muted: #665646; --accent: #a82c22;
+  --on-accent: #fffaf0; --new: #256a3f; --there: #2e5288;
+}

@@ -94,6 +94,18 @@ async function putPack(url, body) {
     throw new Error(await errorOf(res));
   return await res.json();
 }
+async function settings() {
+  return shortlistRequest("/api/settings");
+}
+async function putSettings(s) {
+  return shortlistRequest("/api/settings", "PUT", s);
+}
+async function rebuildIndex() {
+  return shortlistRequest("/api/cache/rebuild", "POST");
+}
+async function clearThumbs() {
+  return shortlistRequest("/api/cache/thumbs/clear", "POST");
+}
 async function errorOf(res) {
   try {
     const body = await res.json();
@@ -2187,6 +2199,83 @@ function scopedPath(scope, pathname, search, words) {
   return urlOfQuery(typedQuery(pathname, search, words));
 }
 
+// view/ui/src/settings_view.ts
+function applyTheme(theme) {
+  if (theme === "system" || theme === "")
+    delete document.documentElement.dataset.theme;
+  else
+    document.documentElement.dataset.theme = theme;
+}
+function createSettingsView(saved) {
+  let value = { roots: [], games: "", theme: "system" };
+  const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
+  const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
+  const games = h("input", { "aria-label": "games folder", placeholder: "~/games" });
+  const status = h("p", { role: "status" });
+  const cacheStatus = h("p", { role: "status" });
+  const group = h("div", { role: "group", "aria-label": "theme", class: "settings-themes" });
+  const buttons = ["system", "dark", "light"].map((name) => h("button", { type: "button", class: "frame", onclick: () => {
+    value.theme = name;
+    applyTheme(name);
+    drawTheme();
+  } }, name));
+  group.append(...buttons);
+  function drawTheme() {
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
+  }
+  function drawRoots() {
+    roots.replaceChildren(...value.roots.map((root, index) => h("li", {}, h("span", {}, root), h("button", { type: "button", "aria-label": "remove", class: "frame", onclick: () => {
+      value.roots.splice(index, 1);
+      drawRoots();
+    } }, "×"))));
+  }
+  const add = h("button", { type: "button", class: "frame", onclick: () => {
+    const root = addInput.value.trim();
+    if (root !== "") {
+      value.roots.push(root);
+      addInput.value = "";
+      drawRoots();
+    }
+  } }, "add");
+  const save = h("button", { type: "button", class: "frame settings-save", onclick: () => {
+    value.games = games.value;
+    putSettings(value).then((result) => {
+      value = result;
+      saved(result);
+      status.textContent = "saved (restart for root or games changes)";
+    }).catch((e) => {
+      status.textContent = String(e);
+    });
+  } }, "save");
+  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group), h("div", { class: "settings-bottom" }, save, status));
+  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), h("button", { type: "button", class: "frame", onclick: () => {
+    rebuildIndex().then((r) => {
+      cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
+    }).catch((e) => {
+      cacheStatus.textContent = String(e);
+    });
+  } }, "rebuild index"), h("button", { type: "button", class: "frame", onclick: () => {
+    clearThumbs().then((r) => {
+      cacheStatus.textContent = `${r.removed} thumbnails cleared`;
+    }).catch((e) => {
+      cacheStatus.textContent = String(e);
+    });
+  } }, "clear thumbnails"), cacheStatus);
+  function load() {
+    settings().then((s) => {
+      value = s;
+      saved(s);
+      applyTheme(s.theme);
+      games.value = s.games;
+      drawRoots();
+      drawTheme();
+    }).catch((e) => {
+      status.textContent = String(e);
+    });
+  }
+  return { panel, side, load };
+}
+
 // view/ui/src/thumb_queue.ts
 var AT_ONCE = 2;
 function createThumbQueue() {
@@ -2284,6 +2373,17 @@ function routeTitle(pathname, search, packs, held) {
 
 // view/ui/src/main.ts
 function boot() {
+  let savedTheme = "system";
+  const settingsView = createSettingsView((s) => {
+    savedTheme = s.theme;
+  });
+  settings().then((s) => {
+    savedTheme = s.theme;
+    if (location.pathname !== "/settings")
+      applyTheme(savedTheme);
+  }).catch(() => {
+    return;
+  });
   const message = h("p", { class: "message" });
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
@@ -2464,10 +2564,13 @@ function boot() {
   }
   function showSettings() {
     bar.words.value = "";
-    lay(null, h("div", { class: "panel frame" }, h("p", { class: "nothing" }, "burk reads ~/.config/burk/config.json")), sidebar());
+    settingsView.load();
+    lay(null, settingsView.panel, settingsView.side);
   }
   function route(fresh) {
     const { pathname } = location;
+    if (pathname !== "/settings")
+      applyTheme(savedTheme);
     const old = keyOfPackPath(pathname);
     if (old !== null) {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));

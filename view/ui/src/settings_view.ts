@@ -1,0 +1,47 @@
+import { clearThumbs, putSettings, rebuildIndex, settings, type Settings } from "./api";
+import { h } from "./dom";
+
+export function applyTheme(theme: string): void {
+  if (theme === "system" || theme === "") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+}
+
+export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLElement; side: HTMLElement; load: () => void } {
+  let value: Settings = { roots: [], games: "", theme: "system" };
+  const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
+  const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
+  const games = h("input", { "aria-label": "games folder", placeholder: "~/games" });
+  const status = h("p", { role: "status" });
+  const cacheStatus = h("p", { role: "status" });
+  const group = h("div", { role: "group", "aria-label": "theme", class: "settings-themes" });
+  const buttons = ["system", "dark", "light"].map((name) => h("button", { type: "button", class: "frame", onclick: () => {
+    value.theme = name as Settings["theme"];
+    applyTheme(name);
+    drawTheme();
+  } }, name));
+  group.append(...buttons);
+  function drawTheme(): void { buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme))); }
+  function drawRoots(): void {
+    roots.replaceChildren(...value.roots.map((root, index) => h("li", {}, h("span", {}, root), h("button", { type: "button", "aria-label": "remove", class: "frame", onclick: () => { value.roots.splice(index, 1); drawRoots(); } }, "×"))));
+  }
+  const add = h("button", { type: "button", class: "frame", onclick: () => {
+    const root = addInput.value.trim();
+    if (root !== "") { value.roots.push(root); addInput.value = ""; drawRoots(); }
+  } }, "add");
+  const save = h("button", { type: "button", class: "frame settings-save", onclick: () => {
+    value.games = games.value;
+    void putSettings(value).then((result) => { value = result; saved(result); status.textContent = "saved (restart for root or games changes)"; }).catch((e: unknown) => { status.textContent = String(e); });
+  } }, "save");
+  const panel = h("div", { class: "panel frame settings-panel" },
+    h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
+      h("div", { class: "settings-add" }, addInput, add),
+      h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group),
+    h("div", { class: "settings-bottom" }, save, status));
+  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"),
+    h("button", { type: "button", class: "frame", onclick: () => { void rebuildIndex().then((r) => { cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`; }).catch((e: unknown) => { cacheStatus.textContent = String(e); }); } }, "rebuild index"),
+    h("button", { type: "button", class: "frame", onclick: () => { void clearThumbs().then((r) => { cacheStatus.textContent = `${r.removed} thumbnails cleared`; }).catch((e: unknown) => { cacheStatus.textContent = String(e); }); } }, "clear thumbnails"), cacheStatus);
+  function load(): void {
+    void settings().then((s) => { value = s; saved(s); applyTheme(s.theme); games.value = s.games; drawRoots(); drawTheme(); }).catch((e: unknown) => { status.textContent = String(e); });
+  }
+  return { panel, side, load };
+}

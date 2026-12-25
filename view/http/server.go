@@ -35,15 +35,30 @@ type server struct {
 	warn   io.Writer // where a refresh says which packs it could not read
 	// refreshing lets one refresh run at a time: two requests at once would
 	// read the same packs twice.
-	refreshing sync.Mutex
+	refreshing  sync.Mutex
+	settings    SettingsStore
+	clearThumbs func() (int, error)
+}
+
+type SettingsStore interface {
+	Read() (Settings, error)
+	Write(Settings) error
 }
 
 // NewHandler returns burk serve's handler: the api over x, /raw and /thumb
 // out of the packs under roots, and the app's files from static (index.html, app.js,
 // viewer3d.js, style.css, css/, fonts/, sprites/), every request guarded (decisions/0007).
 func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler {
-	s := &server{x: x, roots: roots, static: static, warn: os.Stderr}
+	return NewSettingsHandler(x, roots, static, nil, nil)
+}
+
+func NewSettingsHandler(x *service.Index, roots []model.Root, static fs.FS, settings SettingsStore, clearThumbs func() (int, error)) http.Handler {
+	s := &server{x: x, roots: roots, static: static, warn: os.Stderr, settings: settings, clearThumbs: clearThumbs}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/settings", s.getSettings)
+	mux.HandleFunc("PUT /api/settings", s.putSettings)
+	mux.HandleFunc("POST /api/cache/rebuild", s.rebuild)
+	mux.HandleFunc("POST /api/cache/thumbs/clear", s.clearThumbnails)
 	mux.HandleFunc("GET /api/search", s.search)
 	mux.HandleFunc("GET /api/assets/{id}", s.asset)
 	mux.HandleFunc("GET /api/packs", s.packs)
@@ -198,7 +213,7 @@ func (s *server) css(w http.ResponseWriter, r *http.Request) {
 
 // shape is a json shape of api.go.
 type shape interface {
-	ShortlistsResponse | ShortlistResponse | Asset | SearchResult | []PackRow | PackInfo | Games | ExportPlan | ErrorBody
+	ShortlistsResponse | ShortlistResponse | Asset | SearchResult | []PackRow | PackInfo | Games | ExportPlan | ErrorBody | Settings | CacheRebuild | ThumbsCleared
 }
 
 // writeJSON answers v as json with status.
