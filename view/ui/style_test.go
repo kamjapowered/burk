@@ -79,6 +79,13 @@ func styleDecls(t *testing.T) []decl {
 // lightRoot is where the light tokens live.
 var lightRoot = []string{"@media (prefers-color-scheme: light)", ":root"}
 
+// darkTheme and lightTheme are where the theme chosen in settings overrides
+// the system's.
+var (
+	darkTheme  = []string{`:root[data-theme="dark"]`}
+	lightTheme = []string{`:root[data-theme="light"]`}
+)
+
 // customProps are the custom properties declared directly in the blocks in.
 func customProps(ds []decl, in []string) map[string]string {
 	out := map[string]string{}
@@ -135,7 +142,8 @@ func unquoted(value string) string {
 
 // TestStyleTokens: style.css defines exactly the 11 colour tokens of
 // decisions/0013, dark in :root and light under prefers-color-scheme:
-// light, and nothing else in it is a colour.
+// light, each repeated for the theme chosen in settings, and nothing else in
+// it is a colour.
 func TestStyleTokens(t *testing.T) {
 	ds := styleDecls(t)
 	modes := []struct {
@@ -145,6 +153,8 @@ func TestStyleTokens(t *testing.T) {
 	}{
 		{"dark_by_default_in_root", []string{":root"}, func(i int) string { return tokens[i].dark }},
 		{"light_by_prefers_color_scheme_light", lightRoot, func(i int) string { return tokens[i].light }},
+		{"dark_when_the_dark_theme_is_chosen", darkTheme, func(i int) string { return tokens[i].dark }},
+		{"light_when_the_light_theme_is_chosen", lightTheme, func(i int) string { return tokens[i].light }},
 	}
 	for _, m := range modes {
 		t.Run("the_11_tokens_"+m.name, func(t *testing.T) {
@@ -166,7 +176,7 @@ func TestStyleTokens(t *testing.T) {
 	t.Run("no_colour_literal_outside_the_tokens", func(t *testing.T) {
 		for _, d := range ds {
 			isToken := slices.ContainsFunc(tokens, func(tok struct{ name, light, dark string }) bool { return tok.name == d.prop })
-			if isToken && (slices.Equal(d.in, []string{":root"}) || slices.Equal(d.in, lightRoot)) {
+			if isToken && slices.ContainsFunc([][]string{{":root"}, lightRoot, darkTheme, lightTheme}, func(in []string) bool { return slices.Equal(d.in, in) }) {
 				continue
 			}
 			if m := colourLiteral.FindString(unquoted(d.value)); m != "" {

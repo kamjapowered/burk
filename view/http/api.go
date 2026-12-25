@@ -215,3 +215,25 @@ type ShortlistDecision struct {
 	Reject []string `json:"reject"`
 	Reset  []string `json:"reset"`
 }
+
+// Settings is config.json as written: GET /api/settings's answer, and PUT
+// /api/settings's request and answer. theme is system, dark or light in an
+// answer; a request may leave it out for system.
+type Settings struct {
+	Roots []string `json:"roots"`
+	Games string   `json:"games"`
+	Theme string   `json:"theme"`
+}
+
+// CacheRebuild is POST /api/cache/rebuild's answer: what the index holds
+// after reading every pack again.
+type CacheRebuild struct {
+	Packs  int `json:"packs"`
+	Assets int `json:"assets"`
+}
+
+// ThumbsCleared is POST /api/cache/thumbs/clear's answer: how many
+// thumbnail files it removed.
+type ThumbsCleared struct {
+	Removed int `json:"removed"`
+}

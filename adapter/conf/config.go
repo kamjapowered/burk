@@ -4,6 +4,7 @@ package conf
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 )
@@ -12,6 +13,7 @@ import (
 type Config struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`
+	Theme string   `json:"theme,omitempty"` // "", system, dark or light
 }
 
 // ReadConfig reads the config.json at path. a missing file wraps
@@ -26,4 +28,9 @@ func ReadConfig(path string) (Config, error) {
 		return Config{}, fmt.Errorf("read config %s: %w", path, err)
 	}
 	return c, nil
+}
+
+// WriteConfig writes c as the config.json at path.
+func WriteConfig(path string, c Config) error {
+	return errors.New("write config: not implemented")
 }

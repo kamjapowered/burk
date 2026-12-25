@@ -294,6 +294,41 @@ async function putPack(url: string, body: Licence | PackTagEdit): Promise<PackIn
   return (await res.json()) as PackInfo;
 }
 
+// Settings is config.json as written: GET /api/settings's answer, and PUT
+// /api/settings's request and answer.
+export interface Settings {
+  roots: string[];
+  games: string;
+  theme: string; // system, dark or light
+}
+
+// CacheRebuild is POST /api/cache/rebuild's answer.
+export interface CacheRebuild {
+  packs: number;
+  assets: number;
+}
+
+// ThumbsCleared is POST /api/cache/thumbs/clear's answer.
+export interface ThumbsCleared {
+  removed: number;
+}
+
+export async function settings(): Promise<Settings> {
+  throw new Error("not implemented");
+}
+
+export async function putSettings(s: Settings): Promise<Settings> {
+  throw new Error(`not implemented: ${s.theme}`);
+}
+
+export async function rebuildIndex(): Promise<CacheRebuild> {
+  throw new Error("not implemented");
+}
+
+export async function clearThumbs(): Promise<ThumbsCleared> {
+  throw new Error("not implemented");
+}
+
 // errorOf is a non-ok answer's message: the server's ErrorBody, or else its
 // status.
 async function errorOf(res: Response): Promise<string> {
