@@ -1,7 +1,7 @@
 // x puts in the bag or takes out (docs/design.md): toggleSelection on a fake
 // store, and the verb the button and the legend's x row say.
 import { describe, expect, test } from "bun:test";
-import { bagVerb, FOLDERS_KEY, SELECTION_KEY, selectedIDs, setFolder, toggleSelection } from "./tray";
+import { bagVerb, SELECTION_KEY, selectedIDs, toggleSelection } from "./tray";
 
 function store(items: Record<string, string> = {}): Pick<Storage, "getItem" | "setItem"> & { items: Record<string, string> } {
   return {
@@ -24,13 +24,6 @@ describe("toggleSelection", () => {
     const s = store({ [SELECTION_KEY]: '["a","b","c"]' });
     expect(toggleSelection(s, "b")).toEqual(["a", "c"]);
     expect(selectedIDs(s)).toEqual(["a", "c"]);
-  });
-
-  test("taking out forgets the id's folder", () => {
-    const s = store({ [SELECTION_KEY]: '["a"]' });
-    setFolder(s, "a", "sprites/ui");
-    expect(toggleSelection(s, "a")).toEqual([]);
-    expect(JSON.parse(s.items[FOLDERS_KEY])).toEqual({});
   });
 
   test("twice is where it started", () => {

@@ -1,6 +1,5 @@
-// the export tray's state in sessionStorage, against a fake store: the
-// selection kept across a reload, an item removed, each item's folder, the
-// game chosen; and the plan as the tray reads it.
+// the bag's state in sessionStorage, against a fake store: the selection kept
+// across a reload, an item removed, the game chosen; and whether a plan may run.
 import { describe, expect, test } from "bun:test";
 import type { ExportPlan, ExportStep } from "./api";
 import {
@@ -8,15 +7,10 @@ import {
   canExport,
   chooseGame,
   chosenGame,
-  exportRequestOf,
-  FOLDERS_KEY,
-  foldersOf,
   GAME_KEY,
   removeFromSelection,
   SELECTION_KEY,
   selectedIDs,
-  setFolder,
-  stepText,
 } from "./tray";
 
 // store is a fake sessionStorage holding items.
@@ -43,13 +37,6 @@ describe("the selection survives a reload", () => {
     expect(selectedIDs(reloaded(s))).toEqual(["a", "b"]);
   });
 
-  test("each item's folder is kept too", () => {
-    const s = store();
-    addToSelection(s, "a");
-    setFolder(s, "a", "sfx/ui");
-    expect(foldersOf(reloaded(s))).toEqual({ a: "sfx/ui" });
-  });
-
   test("the game chosen is kept too", () => {
     const s = store();
     chooseGame(s, "demo");
@@ -66,68 +53,12 @@ describe("an item is removed", () => {
     expect(selectedIDs(reloaded(s))).toEqual(["a", "c"]);
   });
 
-  test("removing an id forgets its folder", () => {
-    const s = store();
-    addToSelection(s, "a");
-    addToSelection(s, "b");
-    setFolder(s, "a", "sfx");
-    setFolder(s, "b", "props");
-    removeFromSelection(s, "a");
-    expect(foldersOf(s)).toEqual({ b: "props" });
-  });
-
   test("removing an id not selected changes nothing", () => {
     const s = store();
     addToSelection(s, "a");
     expect(removeFromSelection(s, "z")).toEqual(["a"]);
   });
 
-  test("an id removed then added again comes last, in its kind's folder", () => {
-    const s = store();
-    addToSelection(s, "a");
-    addToSelection(s, "b");
-    setFolder(s, "a", "sfx");
-    removeFromSelection(s, "a");
-    expect(addToSelection(s, "a")).toEqual(["b", "a"]);
-    expect(foldersOf(s)).toEqual({});
-  });
-});
-
-describe("each item's folder", () => {
-  test("lives under burk.folders as a json object by id", () => {
-    const s = store();
-    setFolder(s, "a", "sfx");
-    expect(FOLDERS_KEY).toBe("burk.folders");
-    expect(JSON.parse(s.items[FOLDERS_KEY])).toEqual({ a: "sfx" });
-  });
-
-  test("is trimmed", () => {
-    const s = store();
-    expect(setFolder(s, "a", "  sfx/ui ")).toEqual({ a: "sfx/ui" });
-  });
-
-  test("an empty folder forgets it: its kind's", () => {
-    const s = store();
-    setFolder(s, "a", "sfx");
-    expect(setFolder(s, "a", " ")).toEqual({});
-  });
-
-  test("is kept as typed, even one the server refuses: the plan says why", () => {
-    const s = store();
-    expect(setFolder(s, "a", "../up")).toEqual({ a: "../up" });
-    expect(setFolder(s, "b", "burk.json")).toEqual({ a: "../up", b: "burk.json" });
-  });
-
-  for (const [name, stored] of [
-    ["not json", "sfx"],
-    ["a list", '["sfx"]'],
-    ["an object of numbers", '{"a":1}'],
-    ["null", "null"],
-  ]) {
-    test(`a stored value that is ${name} is no folders`, () => {
-      expect(foldersOf(store({ [FOLDERS_KEY]: stored }))).toEqual({});
-    });
-  }
 });
 
 describe("the game picker", () => {
@@ -140,33 +71,12 @@ describe("the game picker", () => {
   });
 });
 
-describe("the export request", () => {
-  test("is the ids in their order, each with its folder as to", () => {
-    expect(exportRequestOf("demo", ["a", "b", "c"], { b: "sfx", z: "props" }, true)).toEqual({
-      game: "demo",
-      items: [{ id: "a" }, { id: "b", to: "sfx" }, { id: "c" }],
-      dry_run: true,
-    });
-  });
-
-  test("a real export says dry_run false", () => {
-    expect(exportRequestOf("demo", ["a"], {}, false)).toEqual({ game: "demo", items: [{ id: "a" }], dry_run: false });
-  });
-});
-
 describe("the plan", () => {
   const step = (outcome: ExportStep["outcome"], owner?: string): ExportStep => ({
     outcome, file: "images/door.png", id: "a1b2c3d4e5", pack: "assets/other.zip", path: "door.png",
     ...(owner === undefined ? {} : { owner }),
   });
   const plan = (...steps: ExportStep[]): ExportPlan => ({ game: "demo", dry_run: true, steps });
-
-  test("each step says what burk export prints of it", () => {
-    expect(stepText(step("new"))).toBe("new");
-    expect(stepText(step("already there"))).toBe("already there");
-    expect(stepText(step("conflict", "assets/kenney.zip!/Sprites/door.png"))).toBe("conflict, owned by assets/kenney.zip!/Sprites/door.png");
-    expect(stepText(step("conflict"))).toBe("conflict, not exported by burk");
-  });
 
   test("a plan of new and already there may run", () => {
     expect(canExport(plan(step("new"), step("already there")))).toBe(true);

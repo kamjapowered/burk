@@ -25,7 +25,7 @@ for (const [scenario, name] of [
   ["badge", "the bag's badge is capped at 99+ and never moves the icon"],
   ["scope", "the search has an all or this view toggle"],
   ["tokens", "the pack and tag filters are tokens in the search bar, each removed by a click"],
-  ["clickOnly", "no view has a keys panel, a keycap, or a middot in the new views"],
+  ["clickOnly", "no view has a keys panel, a keycap, or a middot"],
 ]) {
   test(name, () => {
     if (served === null) throw new Error("burk serve did not start");

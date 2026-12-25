@@ -74,7 +74,7 @@ try {
   const back = await titled(page, "pickup · burk");
 
   await page.goto(url + "/export");
-  await page.waitForSelector("section.tray");
+  await page.waitForSelector('[data-zone="sidebar"]');
   const exportScreen = await titled(page, "export · burk");
 
   report.result = { gem, every, typed, tag, wordsAndTag, asset, back, exportScreen };

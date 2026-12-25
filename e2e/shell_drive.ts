@@ -73,7 +73,7 @@ async function still(page: Page, url: string): Promise<void> {
   const gem = await gemOf(url);
   await page.goto(url + "/");
   const first = await toolbarBoxes(page);
-  for (const path of ["/?q=pickup&tag=collectible", "/packs", `/a/${gem}`, "/export"]) {
+  for (const path of ["/?q=pickup&tag=collectible", "/packs", `/a/${gem}`, "/export", "/bag", "/shortlists"]) {
     await page.goto(url + path);
     eq(await toolbarBoxes(page), first, `toolbar on ${path}`);
   }
@@ -90,7 +90,7 @@ async function nav(page: Page, url: string): Promise<void> {
   eq(new URL(page.url()).pathname, "/", "assets slot");
   eq(await slot("settings").getAttribute("href"), "/settings", "settings slot");
   await slot("bag").click();
-  await page.waitForFunction(() => /^\/(export|bag)$/.test(location.pathname));
+  await page.waitForFunction(() => location.pathname === "/bag");
 }
 
 async function badge(page: Page, url: string): Promise<void> {
@@ -160,11 +160,11 @@ async function clickOnly(page: Page, url: string): Promise<void> {
   await bare(page, "packs", true);
   await page.evaluate((s) => sessionStorage.setItem("burk.selection", s), JSON.stringify([gem]));
   await page.goto(url + "/export");
-  await page.waitForSelector("section.tray .tray-item");
-  await bare(page, "export", false);
-  await page.goto(url + "/shortlists/picks");
+  await page.waitForSelector(`${zone("inventory")} .tray-item[data-id]`);
+  await bare(page, "selected", true);
+  await page.goto(url + "/shortlists");
   await page.getByRole("heading", { name: "picks" }).waitFor();
-  await bare(page, "shortlist", false);
+  await bare(page, "to review", true);
 }
 
 await run({ geometry, toolbar, still, nav, badge, scope, tokens, clickOnly });

@@ -49,32 +49,29 @@ test("spacing 8 / 16 / 24 as custom properties", () => {
   expect(r.spaces).toEqual({ "--space-s": "8px", "--space-m": "16px", "--space-l": "24px" });
 }, 30_000);
 
-test("the six text styles compute to figma's, each in its font, loaded", () => {
+test("the six text styles compute in their fonts, loaded: the pixel four in monogram, body and small in Karla", () => {
   const r = scenario<Typed>("type");
-  const want: Record<string, [string, string, string, string]> = {
-    display: ["Pixelify Sans", "24px", "500", "28px"],
-    title: ["Pixelify Sans", "16px", "500", "20px"],
-    ui: ["Pixelify Sans", "13px", "500", "16px"],
-    "ui-small": ["Pixelify Sans", "11px", "400", "14px"],
-    body: ["Karla", "13px", "400", "18px"],
-    small: ["Karla", "11px", "400", "14px"],
-  };
-  for (const [name, [family, size, weight, lineHeight]] of Object.entries(want)) {
+  const family = (s: { family: string }) => s.family.split(",")[0].trim().replace(/["']/g, "");
+  for (const name of ["display", "title", "ui", "ui-small"]) {
+    expect({ name, first: family(r.styles[name]), rendered: r.styles[name].rendered }).toEqual({ name, first: "monogram", rendered: true });
+  }
+  const karla: Record<string, [string, string, string]> = { body: ["13px", "400", "18px"], small: ["11px", "400", "14px"] };
+  for (const [name, [size, weight, lineHeight]] of Object.entries(karla)) {
     const s = r.styles[name];
-    expect({ name, first: s.family.split(",")[0].trim().replace(/["']/g, ""), size: s.size, weight: s.weight, lineHeight: s.lineHeight })
-      .toEqual({ name, first: family, size, weight, lineHeight });
-    expect({ name, rendered: s.rendered }).toEqual({ name, rendered: true });
+    expect({ name, first: family(s), size: s.size, weight: s.weight, lineHeight: s.lineHeight, rendered: s.rendered })
+      .toEqual({ name, first: "Karla", size, weight, lineHeight, rendered: true });
   }
 }, 30_000);
 
-test("burk's page loads pixelify sans and karla from /fonts/ as font/woff2, under its csp, on --bg", () => {
+test("burk's page loads monogram and karla from /fonts/ as fonts, under its csp, on --bg", () => {
   const r = scenario<Paged>("page");
-  expect(r.pixelify > 0).toBe(true);
+  expect(r.monogram > 0).toBe(true);
   expect(r.karla > 0).toBe(true);
-  expect(r.fonts.length > 0).toBe(true);
+  expect(r.fonts.some((f) => f.path.includes("monogram-extended"))).toBe(true);
+  expect(r.fonts.filter((f) => f.path.includes("pixelify"))).toEqual([]);
   for (const f of r.fonts) {
     expect({ path: f.path, status: f.status, contentType: f.contentType.split(";")[0] })
-      .toEqual({ path: f.path, status: 200, contentType: "font/woff2" });
+      .toEqual({ path: f.path, status: 200, contentType: f.path.endsWith(".ttf") ? "font/ttf" : "font/woff2" });
   }
   expect(r.background).toBe("rgb(22, 20, 18)");
 }, 30_000);

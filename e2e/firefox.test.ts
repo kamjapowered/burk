@@ -147,16 +147,16 @@ test("a font renders", async () => {
 test("an asset put in the bag is exported into a game", async () => {
   await open(`/a/${await idOf("footstep_grass", "Audio/footstep_grass.wav")}`);
   await page.locator("section.asset button.put-in-bag").click();
-  await page.locator('header a[href="/export"]').click();
-  await page.locator("section.tray select.game-picker").selectOption("demo");
-  const row = page.locator("section.tray .tray-item[data-id]");
-  await page.waitForFunction(() => document.querySelector("section.tray .tray-item .outcome")?.textContent?.trim() === "new");
+  await page.locator('header a[href="/bag"]').click();
+  await page.locator('[data-zone="sidebar"] select[aria-label="game"]').selectOption("demo");
+  const row = page.locator('[data-zone="inventory"] .tray-item[data-id]');
+  await page.waitForFunction(() => document.querySelector('[data-zone="inventory"] .tray-item .outcome')?.textContent?.trim() === "new");
   const target = ((await row.locator(".target").textContent()) ?? "").trim();
   expect(target).toEndWith("footstep_grass.wav");
   const file = join(served.games, "demo", "assets", target);
   expect(existsSync(file)).toBe(false);
-  await page.locator("section.tray button.export-run").click();
-  await page.waitForSelector("section.tray .tray-message.done");
+  await page.locator('[data-zone="sidebar"]').getByRole("button", { name: "export", exact: true }).click();
+  await page.waitForSelector('[data-zone="sidebar"] .tray-message.done');
   expect(statSync(file).size).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 }, 60_000);

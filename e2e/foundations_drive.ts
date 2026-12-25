@@ -83,7 +83,7 @@ export interface FontLoad {
 }
 
 export interface Paged {
-  pixelify: number; // FontFaces document.fonts.load found for 500 16px "Pixelify Sans"
+  monogram: number; // FontFaces document.fonts.load found for 400 16px "monogram"
   karla: number; // and for 400 13px "Karla"
   fonts: FontLoad[]; // every /fonts/ response
   background: string; // body's computed background-color, dark
@@ -329,9 +329,9 @@ async function paged(browser: Browser): Promise<Paged> {
   });
   await page.goto(url + "/");
   const counts = await page.evaluate(async () => {
-    const pixelify = await document.fonts.load('500 16px "Pixelify Sans"');
+    const monogram = await document.fonts.load('400 16px "monogram"');
     const karla = await document.fonts.load('400 13px "Karla"');
-    return { pixelify: pixelify.length, karla: karla.length };
+    return { monogram: monogram.length, karla: karla.length };
   });
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   if (shots !== "") await page.screenshot({ path: join(shots, "page.png") });

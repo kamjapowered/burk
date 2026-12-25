@@ -180,13 +180,16 @@ func TestStyleTokens(t *testing.T) {
 // properties named after them, each a font shorthand.
 var textStyles = []string{"--display", "--title", "--ui", "--ui-small", "--body", "--small"}
 
-// TestStyleFonts: the two fonts are @font-face rules over the embedded
-// woff2 files, and the six text styles are custom properties in :root
-// (what each one is, e2e/foundations.test.ts measures in the browser).
+// pixelStyles are the text styles set in the pixel font; the others are Karla.
+var pixelStyles = []string{"--display", "--title", "--ui", "--ui-small"}
+
+// TestStyleFonts: monogram and Karla are @font-face rules over the embedded
+// files, the six text styles are custom properties in :root, each in its
+// font (how they compute, e2e/foundations.test.ts measures in the browser).
 func TestStyleFonts(t *testing.T) {
 	ds := styleDecls(t)
 
-	t.Run("font_face_for_pixelify_sans_and_karla_from_fonts_woff2", func(t *testing.T) {
+	t.Run("font_face_for_monogram_and_karla_from_fonts", func(t *testing.T) {
 		srcs := map[string][]string{}
 		var family string
 		for _, d := range ds {
@@ -200,18 +203,23 @@ func TestStyleFonts(t *testing.T) {
 				srcs[family] = append(srcs[family], d.value)
 			}
 		}
-		for _, c := range []struct{ family, file string }{
-			{"Pixelify Sans", "fonts/pixelify-sans.woff2"},
-			{"Karla", "fonts/karla.woff2"},
+		for _, c := range []struct {
+			family string
+			want   [][2]string // file and format, any one of them
+		}{
+			{"monogram", [][2]string{{"fonts/monogram-extended.ttf", "truetype"}, {"fonts/monogram-extended.woff2", "woff2"}}},
+			{"Karla", [][2]string{{"fonts/karla.woff2", "woff2"}}},
 		} {
 			found := false
 			for _, src := range srcs[c.family] {
-				if strings.Contains(src, c.file) && strings.Contains(src, `format("woff2")`) {
-					found = true
+				for _, w := range c.want {
+					if strings.Contains(src, w[0]) && strings.Contains(src, `format("`+w[1]+`")`) {
+						found = true
+					}
 				}
 			}
 			if !found {
-				t.Errorf("no @font-face { font-family: %q; src: url(\"/%s\") format(\"woff2\") }: %q", c.family, c.file, srcs[c.family])
+				t.Errorf("no @font-face { font-family: %q; src: url(...) format(...) } of %v: %q", c.family, c.want, srcs[c.family])
 			}
 		}
 	})
@@ -222,6 +230,57 @@ func TestStyleFonts(t *testing.T) {
 			if props[name] == "" {
 				t.Errorf("no %s in :root: want the text style as a font shorthand", name)
 			}
+		}
+	})
+}
+
+// TestStylePixelFont: the pixel styles are set in monogram, body and small in
+// Karla, and nothing names the font monogram replaced.
+func TestStylePixelFont(t *testing.T) {
+	ds := styleDecls(t)
+	props := customProps(ds, []string{":root"})
+	for _, name := range textStyles {
+		family := "Karla"
+		if slices.Contains(pixelStyles, name) {
+			family = "monogram"
+		}
+		if !strings.Contains(props[name], `"`+family+`"`) {
+			t.Errorf("%s is %q, want it set in %q", name, props[name], family)
+		}
+	}
+	for _, d := range ds {
+		if strings.Contains(strings.ToLower(d.value), "pixelify") {
+			t.Errorf("%s { %s: %s } still names Pixelify Sans", strings.Join(d.in, " "), d.prop, d.value)
+		}
+	}
+}
+
+// TestMonogramFile: monogram-extended is embedded, as ttf or woff2, with the
+// CC0 note that lets the repo hold it.
+func TestMonogramFile(t *testing.T) {
+	files := Files()
+	t.Run("monogram_extended_is_embedded", func(t *testing.T) {
+		b, err := fs.ReadFile(files, "fonts/monogram-extended.ttf")
+		magic := "\x00\x01\x00\x00"
+		if err != nil {
+			b, err = fs.ReadFile(files, "fonts/monogram-extended.woff2")
+			magic = "wOF2"
+		}
+		if err != nil {
+			t.Fatalf("Files() has no fonts/monogram-extended.ttf or .woff2: %v", err)
+		}
+		if len(b) < 1024 || string(b[:4]) != magic {
+			t.Errorf("monogram-extended: %d bytes, starts %q, want %q", len(b), b[:min(4, len(b))], magic)
+		}
+	})
+	t.Run("monogram_has_its_cc0_text", func(t *testing.T) {
+		b, err := fs.ReadFile(files, "fonts/monogram-CC0.txt")
+		if err != nil {
+			t.Fatalf("Files() has no fonts/monogram-CC0.txt: %v", err)
+		}
+		text := strings.ToLower(string(b))
+		if !strings.Contains(text, "monogram") || !(strings.Contains(text, "creative commons zero") || strings.Contains(text, "cc0")) {
+			t.Errorf("monogram-CC0.txt does not read as monogram's CC0 note")
 		}
 	})
 }
@@ -240,13 +299,12 @@ func TestStyleSpacing(t *testing.T) {
 	}
 }
 
-// TestFontFiles: the two fonts are woff2 files under static/fonts/, each
-// with its OFL licence beside it (decisions/0013): free fonts, so the repo
-// may hold them.
+// TestFontFiles: Karla is a woff2 file under static/fonts/, each
+// with its OFL licence beside it (decisions/0013): a free font, so the repo
+// may hold it.
 func TestFontFiles(t *testing.T) {
 	files := Files()
 	for _, c := range []struct{ font, licence, family string }{
-		{"fonts/pixelify-sans.woff2", "fonts/pixelify-sans-OFL.txt", "pixelify sans"},
 		{"fonts/karla.woff2", "fonts/karla-OFL.txt", "karla"},
 	} {
 		t.Run(c.family+"_is_a_woff2", func(t *testing.T) {
