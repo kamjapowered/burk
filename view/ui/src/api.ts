@@ -117,7 +117,7 @@ export interface PackTagEdit {
 }
 
 // Games is /api/games's answer: the games folder, absolute, and the games
-// in it by name, sorted: the export tray's game picker.
+// in it by name, sorted: the bag's game picker.
 export interface Games {
   folder: string;
   games: string[];
@@ -342,7 +342,9 @@ async function shortlistRequest<T>(path: string, method = "GET", body?: object):
   return await res.json() as T;
 }
 const shortlistPath = (name: string) => `/api/shortlists/${encodeURIComponent(name)}`;
-export const fetchShortlists = (all = false) => shortlistRequest<ShortlistsResponse>(`/api/shortlists${all ? "?all=1" : ""}`);
+// fetchShortlists asks /api/shortlists: the open ones, by name.
+export const fetchShortlists = async () => (await shortlistRequest<ShortlistsResponse>("/api/shortlists")).shortlists;
 export const loadShortlist = async (name: string) => (await shortlistRequest<ShortlistResponse>(shortlistPath(name))).shortlist;
-export const updateShortlist = async (name: string, suffix: string, method: string, body?: object) =>
-  (await shortlistRequest<ShortlistResponse>(shortlistPath(name) + suffix, method, body)).shortlist;
+// decideShortlist sends d as PUT /api/shortlists/<name>/decide and returns the shortlist after it.
+export const decideShortlist = async (name: string, d: ShortlistDecision) =>
+  (await shortlistRequest<ShortlistResponse>(`${shortlistPath(name)}/decide`, "PUT", d)).shortlist;

@@ -1,5 +1,5 @@
 // components.ts: the small parts several screens share: the glyphs, a
-// button, a labelled field, an in-app link and a framed panel. a glyph is
+// button, a select's field and an in-app link. a glyph is
 // one colour, drawn in the text's (a css mask over currentColor); a sprite
 // keeps its own colours. both are /sprites/<name>.svg, set by style.css,
 // never an <img>: an img in a slot is the asset's own thumbnail.
@@ -44,12 +44,6 @@ export function iconButton(cls: string, name: string, face: Node, run: () => voi
   return h("button", { type: "button", class: `${cls} icon-button frame`, "aria-label": name, title: name, onclick: () => run() }, face);
 }
 
-// field is a labelled field: label.field.frame, its .field-label, then the
-// control and what follows it.
-export function field(label: string, ...children: Child[]): HTMLElement {
-  return h("label", { class: "field frame" }, h("span", { class: "field-label" }, label), ...children);
-}
-
 // selectField is select in a field's frame, its arrow after it.
 export function selectField(select: HTMLSelectElement): HTMLElement {
   return h("span", { class: "field frame select-field" }, select, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾"));
@@ -68,9 +62,4 @@ export function appLink(path: string, attrs: Attrs, follow: (path: string) => vo
     e.preventDefault();
     follow(path);
   } }, ...children);
-}
-
-// panel is a framed section: its class, an h2 heading and its children.
-export function panel(cls: string, heading: string, ...children: Child[]): HTMLElement {
-  return h("section", { class: `${cls} frame` }, h("div", { class: "heading" }, h("h2", {}, heading)), ...children);
 }

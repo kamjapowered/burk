@@ -1,20 +1,9 @@
-// tray.ts: the export's selection: the ids of the assets chosen for export,
-// kept in sessionStorage under SELECTION_KEY so a reload keeps them, each
-// one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). the sidebar puts
-// in or takes out (toggleSelection); the export screen
-// (/export, tray_page.ts) reads it, plans it (tray_plan.ts) and exports it.
-export {
-  canExport,
-  CHOOSE_LINE,
-  CONFLICT_LINE,
-  doneText,
-  exportRequestOf,
-  filesText,
-  ownerText,
-  planCounts,
-  stepText,
-  type PlanCounts,
-} from "./tray_plan";
+// tray.ts: the bag in sessionStorage, so a reload keeps it: the ids of the
+// assets chosen for export (SELECTION_KEY), the one folder they go to
+// (FOLDER_KEY) and the game chosen (GAME_KEY). the sidebar puts in or takes
+// out (toggleSelection); the selected tab (bag_selected.ts) reads it, plans
+// it (tray_plan.ts) and exports it.
+export { canExport, CHOOSE_LINE, doneText, ownerText } from "./tray_plan";
 
 // SELECTION_KEY is where the selection lives in sessionStorage: a json list
 // of ids, in the order they were added.
@@ -58,68 +47,39 @@ export function bagVerb(inBag: boolean): string {
   return inBag ? "take out" : "put in bag";
 }
 
-// FOLDERS_KEY is where each selected asset's folder lives in sessionStorage:
-// a json object, id to folder inside the game's assets. an asset with none
-// goes to its kind's folder.
-export const FOLDERS_KEY = "burk.folders";
+// FOLDER_KEY is where the bag's folder lives in sessionStorage: a folder
+// inside the game's assets; with none, each asset goes to its kind's.
+export const FOLDER_KEY = "burk.folder";
 
-// GAME_KEY is where the game chosen in the tray's picker lives in
+// GAME_KEY is where the game chosen lives in
 // sessionStorage: its name.
 export const GAME_KEY = "burk.game";
 
-// removeFromSelection removes id from the selection in store, and its
-// folder, and returns the selection after it.
+// removeFromSelection removes id from the selection in store and returns
+// the selection after it.
 export function removeFromSelection(store: SelectionStore, id: string): string[] {
   const ids = selectedIDs(store).filter((held) => held !== id);
   store.setItem(SELECTION_KEY, JSON.stringify(ids));
-  const folders = foldersOf(store);
-  if (id in folders) {
-    delete folders[id];
-    store.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  }
   return ids;
 }
 
-// emptySelection empties the selection in store and forgets its folders;
-// the game chosen stays.
+// emptySelection empties the selection in store; the game and folder stay.
 export function emptySelection(store: SelectionStore): void {
   store.setItem(SELECTION_KEY, "[]");
-  store.setItem(FOLDERS_KEY, "{}");
 }
 
-// foldersOf is each selected asset's folder in store, by id: none when it
-// holds nothing, or anything but a json object of strings.
-export function foldersOf(store: Pick<Storage, "getItem">): Record<string, string> {
-  const raw = store.getItem(FOLDERS_KEY);
-  if (raw === null) return {};
-  let held: unknown;
-  try {
-    held = JSON.parse(raw);
-  } catch {
-    return {};
-  }
-  if (typeof held !== "object" || held === null || Array.isArray(held)) return {};
-  const folders: Record<string, string> = {};
-  for (const [id, folder] of Object.entries(held)) {
-    if (typeof folder !== "string") return {};
-    folders[id] = folder;
-  }
-  return folders;
+// bagFolder is the bag's folder in store, "" when none is given.
+export function bagFolder(store: Pick<Storage, "getItem">): string {
+  return store.getItem(FOLDER_KEY) ?? "";
 }
 
-// setFolder keeps folder as id's in store, trimmed; an empty one forgets
-// it, so the asset goes to its kind's. it returns the folders after it.
-export function setFolder(store: SelectionStore, id: string, folder: string): Record<string, string> {
-  const folders = foldersOf(store);
-  const trimmed = folder.trim();
-  if (trimmed === "") delete folders[id];
-  else folders[id] = trimmed;
-  store.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  return folders;
+// setBagFolder keeps folder as the bag's in store, trimmed.
+export function setBagFolder(store: SelectionStore, folder: string): void {
+  store.setItem(FOLDER_KEY, folder.trim());
 }
 
 // chosenGame is the game kept in store when games lists it; "" when none
-// is, so the tray asks for one and plans nothing.
+// is, so the bag asks for one and plans nothing.
 export function chosenGame(store: Pick<Storage, "getItem">, games: string[]): string {
   const game = store.getItem(GAME_KEY) ?? "";
   return games.includes(game) ? game : "";

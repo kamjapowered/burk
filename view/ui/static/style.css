@@ -6,11 +6,11 @@
    nothing here or there writes a colour of its own. */
 
 @font-face {
-  font-family: "Pixelify Sans";
+  font-family: "monogram";
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400;
   font-display: swap;
-  src: url("/fonts/pixelify-sans.woff2") format("woff2");
+  src: url("/fonts/monogram-extended.ttf") format("truetype");
 }
 
 @font-face {
@@ -35,10 +35,11 @@
   --new: #7ad6a0;
   --there: #9dbff4;
 
-  --display: 500 24px/28px "Pixelify Sans", sans-serif;
-  --title: 500 16px/20px "Pixelify Sans", sans-serif;
-  --ui: 500 13px/16px "Pixelify Sans", sans-serif;
-  --ui-small: 400 11px/14px "Pixelify Sans", sans-serif;
+  /* monogram's pixel is 1/16 em: only multiples of 16 px keep it whole */
+  --display: 400 32px/28px "monogram", monospace;
+  --title: 400 32px/20px "monogram", monospace;
+  --ui: 400 16px/16px "monogram", monospace;
+  --ui-small: 400 16px/14px "monogram", monospace;
   --body: 400 13px/18px "Karla", sans-serif;
   --small: 400 11px/14px "Karla", sans-serif;
 

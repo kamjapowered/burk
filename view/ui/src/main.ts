@@ -1,16 +1,15 @@
 // main.ts: boots the app and routes it (decisions/0033): / the assets
 // (search.ts, side.ts), /a/<id> an asset expanded (asset_page.ts), /packs
-// the packs (packs_view.ts), /export the bag (tray_page.ts), /shortlists
-// and /shortlists/<name> (shortlists.ts, audition.ts), each titled
-// (title.ts), the toolbar (header.ts) on all. each tab keeps its spot
+// the packs (packs_view.ts), /bag, /export and /shortlists the bag
+// (bag_view.ts), each titled (title.ts), the toolbar (header.ts) on all. each tab keeps its spot
 // (grid_spot.ts); collapsing an asset is back on the grid it left. all
 // lives inside boot: bun bundles top-level names as globals (status would
 // be window.status).
 import { packInfo, packs, search, type Asset, type Licence, type PackRow, type SearchQuery } from "./api";
 import { renderAssetPage, type AssetPage } from "./asset_page";
 import { assetOfPath, gridOfState, type StepState } from "./asset_step";
-import type { AuditionPage } from "./audition";
 import { createBag } from "./bag";
+import { bagTabOf, createBagView, type BagTab } from "./bag_view";
 import { queryOfURL, renderPackToken, renderTabs, renderTagMark, urlOfQuery } from "./bar";
 import { readAsset } from "./detail";
 import { h } from "./dom";
@@ -23,22 +22,18 @@ import { keyOfPackPath, kindOfPackSearch, queryOfPacks } from "./packs_query";
 import { createPacksView } from "./packs_view";
 import { scopedPath, type Scope } from "./scope";
 import { createSearchPanel, tabsSlot } from "./search";
-import { loadShortlistScreen } from "./shortlists";
 import { createSide, sidebar } from "./side";
 import { createThumbQueue } from "./thumb_queue";
 import { baseName } from "./tile";
-import { assetTitle, routeTitle, shortlistName } from "./title";
+import { assetTitle, routeTitle } from "./title";
 import { selectedIDs } from "./tray";
-import { loadTray, renderTrayPage } from "./tray_page";
 
 function boot(): void {
   const message = h("p", { class: "message" });
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
-  // assetPage is the asset expanded, auditionPage the shortlist shown, null
-  // on any other view.
+  // assetPage is the asset expanded, null on any other view.
   let assetPage: AssetPage | null = null;
-  let auditionPage: AuditionPage | null = null;
   const thumbs = createThumbQueue();
   const inBag = (id: string) => bag.has(id);
   const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset };
@@ -49,7 +44,9 @@ function boot(): void {
     grid.markBag();
     side.showBag();
     assetPage?.showBag();
+    bagView.showBag();
   }, sessionStorage);
+  const bagView = createBagView({ store: sessionStorage, changed: (ids) => bag.show(ids), inspecting, packInfo });
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
   const packsView = createPacksView({ follow, packInfo, confirmed });
@@ -214,24 +211,10 @@ function boot(): void {
     }
   }
 
-  async function showTray(mine: number): Promise<void> {
+  function showBagTab(tab: BagTab): void {
     bar.words.value = "";
-    lay(null, null, null);
-    const tray = await loadTray(selectedIDs(sessionStorage), listing);
-    if (mine === shown) lay(null, renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }), null);
-  }
-
-  async function showShortlists(name: string | null, mine: number): Promise<void> {
-    bar.words.value = "";
-    lay(null, null, null);
-    try {
-      const loaded = await loadShortlistScreen(name, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show });
-      if (mine !== shown) return loaded.audition?.leave();
-      auditionPage = loaded.audition;
-      lay(null, loaded.element, name === null ? sidebar() : null);
-    } catch (e) {
-      if (mine === shown) say(e);
-    }
+    const zones = bagView.show(tab);
+    lay(bagView.tabs, zones.panel, zones.side);
   }
 
   function showSettings(): void {
@@ -246,27 +229,30 @@ function boot(): void {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));
       return route(fresh);
     }
+    // a shortlist has no page of its own: it is a group of to review.
+    if (pathname.startsWith("/shortlists/")) {
+      history.replaceState(history.state, "", "/shortlists");
+      return route(fresh);
+    }
     const mine = ++shown;
     typing.end();
     spots.leave(gridPage, here());
-    auditionPage?.leave();
-    auditionPage = null;
+    bagView.leave();
     assetPage?.leave();
     assetPage = null;
     message.replaceChildren();
     document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
-    const views: Record<string, ViewName> = { "/packs": "packs", "/export": "bag", "/settings": "settings" };
-    bar.showView(pathname.startsWith("/shortlists") ? "bag" : (views[pathname] ?? "assets"));
+    const bagTab = bagTabOf(pathname);
+    const views: Record<string, ViewName> = { "/packs": "packs", "/settings": "settings" };
+    bar.showView(bagTab !== null ? "bag" : (views[pathname] ?? "assets"));
     // the sidebar's sound stops with the grid it is beside.
     if (pathname !== "/") side.choose(null);
     if (asset !== "") void showAsset(asset, mine);
     else if (pathname === "/packs") showPacks(mine);
-    else if (pathname === "/export") void showTray(mine);
+    else if (bagTab !== null) showBagTab(bagTab);
     else if (pathname === "/settings") showSettings();
-    else if (pathname === "/shortlists") void showShortlists(null, mine);
-    else if (pathname.startsWith("/shortlists/")) void showShortlists(shortlistName(pathname), mine);
     else showSearch(fresh, mine);
   }
 

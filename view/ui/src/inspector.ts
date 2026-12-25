@@ -11,7 +11,7 @@ import { h } from "./dom";
 import { renderTags, type TagWord } from "./tags";
 import type { ThumbQueue } from "./thumb_queue";
 import { baseName } from "./tile";
-import { bagVerb, foldersOf, GAME_KEY } from "./tray";
+import { bagFolder, bagVerb, GAME_KEY } from "./tray";
 import { previewed, viewerOf, type ViewerHooks } from "./viewer";
 
 // InspectorOptions are what the sidebar reads and calls out to.
@@ -19,9 +19,10 @@ export interface InspectorOptions {
   put: (id: string) => void; // put in bag, or take out
   inBag: (id: string) => boolean;
   follow: (path: string) => void; // an in-app link
-  store: Pick<Storage, "getItem">; // sessionStorage: the game chosen and the folders, for copy
+  store: Pick<Storage, "getItem">; // sessionStorage: the game chosen and the folder, for copy
   thumbs: ThumbQueue; // keeps a model's thumbnail
   expand: (a: Asset) => void;
+  decide?: (id: string, which: "pick" | "reject") => void; // a shortlist's item: its actions are pick and reject
 }
 
 // Inspector is section.chosen of one asset; leave stops what it started.
@@ -79,8 +80,13 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
   const showBag = () => put.replaceChildren(bagVerb(opts.inBag(a.id)));
   showBag();
   // the line an agent runs, the game and folder read as the press happens.
-  const line = () => exportLine(a, opts.store.getItem(GAME_KEY) ?? "", foldersOf(opts.store)[a.id] ?? "");
+  const line = () => exportLine(a, opts.store.getItem(GAME_KEY) ?? "", bagFolder(opts.store));
   const copies = createCopies([["copy", "copy", line, () => pixelIcon("copy")]], fail);
+
+  const { decide } = opts;
+  const actions = decide !== undefined
+    ? [button("pick primary", "pick", () => decide(a.id, "pick")), button("reject", "reject", () => decide(a.id, "reject"))]
+    : indexed ? [put, copies.element] : [];
 
   const viewer = expanded ? null : viewerOf(a, hooks);
   const above: Node[] = [];
@@ -89,7 +95,7 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     above.push(zone("preview", viewer.element), zone("toolbar", ...(viewer.controls === null ? [] : [viewer.controls, expand])));
   }
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...(indexed ? [put, copies.element] : []))),
+    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...actions)),
     hooks,
     showBag,
     fail,

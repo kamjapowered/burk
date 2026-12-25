@@ -70,22 +70,6 @@ main > .message {
   padding-bottom: var(--space-s);
 }
 
-.heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-}
-
-.heading h2 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: var(--title);
-  color: var(--ink);
-}
-
 /* a checkerboard, so transparency reads: 16 px squares, 8 in a small slot */
 .tile[data-kind="image"] .face,
 .pack-sample.image,

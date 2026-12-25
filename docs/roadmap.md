@@ -39,12 +39,12 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view).
 
 #### m22.3: unified bag — selected & to review (`issues/0006`)
-- [ ] `bag` toolbar slot opens unified bag view with `selected` and `to review` tabs (retiring the separate bolted-on `/shortlists` chrome)
-- [ ] `selected` tab: export rows (`40 × 40` thumb, name, destination path, `new` / `in game` / `conflict` mark, `×` remove) and sidebar (`game` select + path, `folder` input, plan counts with zero middots, pinned `export` + `empty bag`)
-- [ ] `to review` tab: open agent shortlists rendered as grouped section headings (shortlist name + optional note + `128 px` slots, rejected items dimmed, no dropdown), paired with the standardized 4-zone asset sidebar (`pick` / `reject` in zone 4; `pick` adds to `selected` and records the shortlist decision)
-- [ ] zero middots (`·`) and zero filler labels across `selected` and `to review`
-- [ ] bundle CC0 `monogram` pixel font (`monogram-extended.ttf` + `monogram-CC0.txt`) in `view/ui/static/fonts/` and use `"monogram"` for the pixel UI/heading text styles (`--display`, `--title`, `--ui`, `--ui-small`)
-- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+- [x] `bag` toolbar slot opens unified bag view with `selected` and `to review` tabs (retiring the separate bolted-on `/shortlists` chrome)
+- [x] `selected` tab: export rows (`40 × 40` thumb, name, destination path, `new` / `in game` / `conflict` mark, `×` remove) and sidebar (`game` select + path, `folder` input, plan counts with zero middots, pinned `export` + `empty bag`)
+- [x] `to review` tab: open agent shortlists rendered as grouped section headings (shortlist name + optional note + `128 px` slots, rejected items dimmed, no dropdown), paired with the standardized 4-zone asset sidebar (`pick` / `reject` in zone 4; `pick` adds to `selected` and records the shortlist decision)
+- [x] zero middots (`·`) and zero filler labels across `selected` and `to review`
+- [x] bundle CC0 `monogram` pixel font (`monogram-extended.ttf` + `monogram-CC0.txt`) in `view/ui/static/fonts/` and use `"monogram"` for the pixel UI/heading text styles (`--display`, `--title`, `--ui`, `--ui-small`)
+- [x] `just check` green, `just untouched <sha>` clean, `just real` green
 
 #### m22.4: settings view
 - [ ] `settings` gear slot opens `/settings` (no tabs) with `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light` persisted and applied immediately), and `save` writing `~/.config/burk/config.json`

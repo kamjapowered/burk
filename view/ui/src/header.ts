@@ -29,7 +29,7 @@ export type ViewName = "assets" | "packs" | "bag" | "settings";
 const SLOTS: [ViewName, string, PixelName][] = [
   ["assets", "/", "coins"],
   ["packs", "/packs", "zip_folder"],
-  ["bag", "/export", "loot_bag"],
+  ["bag", "/bag", "loot_bag"],
   ["settings", "/settings", "gear"],
 ];
 

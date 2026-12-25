@@ -130,7 +130,7 @@ export function renderTile(a: Asset, index: number, inBag = false, thumbs?: Thum
 // bagFace is what a small slot shows of a: an image its thumbnail on the
 // checkerboard, a font Aa, anything else its kind's glyph.
 export function bagFace(a: Asset): Node {
-  if (a.kind === "image") return thumbOf(a, baseName(a.path), 40);
+  if (a.kind === "image") return thumbOf(a, baseName(a.path), 32);
   if (a.kind === "font") return h("span", { class: "bag-font" }, "Aa");
   return kindIcon(a.kind);
 }

@@ -35,15 +35,6 @@ export function searchTitle(search: string): string {
 export function routeTitle(pathname: string, search: string, packs: Pack[], held: Asset | null): string {
   const id = assetOfPath(pathname);
   if (id !== "") return held?.id === id ? assetTitle(held) : APP;
-  if (pathname === "/shortlists") return titled("shortlists");
-  if (pathname.startsWith("/shortlists/")) return titled(shortlistName(pathname));
-  if (pathname === "/export") return titled("export");
-  if (pathname === "/packs" || pathname === "/settings") return titled(pathname.slice(1));
+  if (["/packs", "/bag", "/export", "/shortlists", "/settings"].includes(pathname)) return titled(pathname.slice(1));
   return searchTitle(search);
-}
-
-// shortlistName decodes a route segment without letting malformed escapes break routing.
-export function shortlistName(pathname: string): string {
-  const segment = pathname.slice(12);
-  try { return decodeURIComponent(segment); } catch { return segment; }
 }

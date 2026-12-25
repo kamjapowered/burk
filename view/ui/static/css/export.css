@@ -1,176 +1,191 @@
-/* the export screen (decisions/0013, 0018): the main panel (its heading
-   and count, the game field and its folder, a row per asset, or the bag
-   is empty) beside the side (side.css): the plan. */
+/* the bag's selected tab (decisions/0033 §8): a row per asset, and in the
+   sidebar the game, the folder, the plan and export. */
 
-section.tray {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
-.tray .panel .heading .count {
-  flex: none;
-  font: var(--ui-small);
-  color: var(--muted);
-}
-
-.tray-game {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-m);
-}
-
-.tray-game .field {
-  flex: none;
-  width: 320px;
-  cursor: pointer;
-}
-
-.tray-folder {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: var(--small);
-  color: var(--muted);
-}
-
-.tray-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
+/* it scrolls in the panel's padding, as the packs do */
 .tray-items {
+  flex: 1;
   min-height: 0;
+  margin: 0 calc(-1 * var(--space-m)) calc(-1 * var(--space-m)) 0;
+  padding: 0 var(--space-m) var(--space-m) 0;
   display: flex;
   flex-direction: column;
+  gap: var(--space-s);
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
-/* a row: slot 56, name and pack 200, folder 180, the file and its owner,
-   the plan mark 112, remove */
-.tray-item {
+/* a row: the slot, the name over the file it goes to, the mark, × */
+.tray-item.frame {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-m);
-  padding: var(--space-s) 0;
+  gap: 14px;
+  padding: var(--space-s) 12px;
+  background: var(--tile);
 }
 
 .tray-slot.frame {
   flex: none;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--tile);
+  background-color: var(--surface);
   color: var(--muted);
 }
 
 .tray-slot img {
-  max-width: 40px;
-  max-height: 40px;
+  flex: none;
+  max-width: 32px;
+  max-height: 32px;
   image-rendering: pixelated;
 }
 
+.bag-font {
+  font: 400 20px/24px "Karla", sans-serif;
+}
+
 .tray-text {
-  flex: none;
-  width: 200px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  align-items: flex-start;
 }
 
 .tray-name,
-.tray-pack {
+.tray-where {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* the padding is room for the letters below the line, which would be cut */
 .tray-name {
-  font: var(--body);
+  padding-bottom: 4px;
+  font: var(--title);
   color: var(--ink);
   text-decoration: none;
 }
 
-.tray-pack {
-  font: var(--small);
-  color: var(--muted);
-}
-
-.tray-item .field {
-  flex: none;
-  width: 180px;
+.tray-name:hover {
+  color: var(--accent);
 }
 
 .tray-where {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font: var(--small);
   color: var(--muted);
 }
 
-.tray-where .owner::before {
-  content: " · ";
+.tray-where .owner {
+  color: var(--accent);
 }
 
-/* the plan mark: new, already there or conflict, each its token */
-.tray .outcome.mark.frame {
+.tray-where .target:not(:empty) + .owner {
+  margin-left: var(--space-s);
+}
+
+/* the plan's mark: new, in game or conflict, each its token */
+.outcome.mark.frame {
   flex: none;
-  box-sizing: border-box;
-  width: 112px;
-  justify-content: center;
-  padding: 3px 8px;
-  text-transform: uppercase;
-  cursor: default;
 }
 
-.tray .outcome:empty {
+.outcome:empty {
   visibility: hidden;
 }
 
-.tray .outcome.new {
+.outcome.new {
   border-color: var(--new);
   color: var(--new);
 }
 
-.tray .outcome.already-there {
+.outcome.in-game {
   border-color: var(--there);
   color: var(--there);
 }
 
-.tray-item .remove {
-  flex: none;
+.outcome.conflict {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
-/* the bag is empty: its line, in the panel's middle */
-.tray-empty {
-  flex: 1;
+.tray-item .remove.icon-button.frame {
+  width: 28px;
+  height: 28px;
+  padding-bottom: 4px;
+}
+
+/* the sidebar: the game and its path, the folder, the counts and
+   their line, then export and empty bag pinned at the bottom */
+.tray {
+  box-sizing: border-box;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+  padding: var(--space-m);
 }
 
-.tray-empty h2 {
-  font: var(--title);
+.tray-field {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: var(--ui-small);
   color: var(--ink);
 }
 
-/* the plan: its counts, its one line, export */
+.tray-field .field.frame {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.tray-path {
+  flex: none;
+  min-height: 14px;
+  padding: 6px 0 16px;
+  overflow-wrap: anywhere;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.tray-facts {
+  flex: none;
+  padding-top: 12px;
+}
+
+.fact {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+
+.fact dt {
+  flex: none;
+  width: 100px;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.fact.new dd {
+  color: var(--new);
+}
+
+.fact.in-game dd {
+  color: var(--there);
+}
+
+.fact.conflict dd {
+  color: var(--accent);
+}
+
 .tray-message {
-  font: var(--body);
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-s) 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   color: var(--accent);
 }
 
@@ -182,55 +197,14 @@ section.tray {
   color: var(--muted);
 }
 
-.tray-message:empty,
-.plan .facts:empty {
-  display: none;
-}
-
-.plan .export-run {
-  align-self: stretch;
-}
-
-/* export disabled: flat, as figma draws it, a 2 px bottom on --tile */
-.plan .export-run:disabled,
-.plan .export-run:disabled:active {
-  --notch: 2px;
-  border-bottom-width: 2px;
-  transform: none;
-  background: var(--tile);
-  color: var(--muted);
-  cursor: default;
-}
-
-/* the plan panel: the whole sidebar */
-.tray .plan {
-  box-sizing: border-box;
-  height: 100%;
+.tray-actions {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: var(--space-m);
+  gap: var(--space-s);
 }
 
-.plan .fact {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 4px 0;
-}
-
-.plan .fact dt {
-  flex: none;
-  width: 88px;
-  font: var(--small);
-  color: var(--muted);
-}
-
-.plan .fact dd {
-  font: var(--body);
-  color: var(--ink);
-}
-
-.bag-font {
-  font: 400 20px/24px "Karla", sans-serif;
+.tray-actions .button {
+  box-sizing: border-box;
+  height: 36px;
 }

@@ -1,0 +1,50 @@
+/* the bag's to review tab (decisions/0033 §8): a group per shortlist, its
+   name, its note and its slots, seven across; its sidebar is side.css's. */
+
+/* it scrolls in the panel's padding, as the packs do */
+.review-groups {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-m)) calc(-1 * var(--space-m)) 0;
+  padding: 0 var(--space-m) var(--space-m) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.review-group {
+  flex: none;
+}
+
+.review-group h2 {
+  overflow-wrap: anywhere;
+  font: var(--title);
+}
+
+.review-group .note {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  font: var(--small);
+  color: var(--muted);
+}
+
+.review-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 128px);
+  gap: var(--space-m);
+  margin-top: 12px;
+}
+
+.review-slots .tile {
+  position: relative;
+}
+
+.tile.rejected {
+  opacity: 0.4;
+}
+
+.tile.missing {
+  cursor: default;
+}

@@ -113,9 +113,9 @@ async function shortlistRequest(path, method = "GET", body) {
   return await res.json();
 }
 var shortlistPath = (name) => `/api/shortlists/${encodeURIComponent(name)}`;
-var fetchShortlists = (all = false) => shortlistRequest(`/api/shortlists${all ? "?all=1" : ""}`);
+var fetchShortlists = async () => (await shortlistRequest("/api/shortlists")).shortlists;
 var loadShortlist = async (name) => (await shortlistRequest(shortlistPath(name))).shortlist;
-var updateShortlist = async (name, suffix, method, body) => (await shortlistRequest(shortlistPath(name) + suffix, method, body)).shortlist;
+var decideShortlist = async (name, d) => (await shortlistRequest(`${shortlistPath(name)}/decide`, "PUT", d)).shortlist;
 
 // view/ui/src/dom.ts
 function h(tag, attrs, ...children) {
@@ -160,9 +160,6 @@ function button(cls, text, run) {
 function iconButton(cls, name, face, run) {
   return h("button", { type: "button", class: `${cls} icon-button frame`, "aria-label": name, title: name, onclick: () => run() }, face);
 }
-function field(label, ...children) {
-  return h("label", { class: "field frame" }, h("span", { class: "field-label" }, label), ...children);
-}
 function selectField(select) {
   return h("span", { class: "field frame select-field" }, select, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾"));
 }
@@ -176,9 +173,6 @@ function appLink(path, attrs, follow, ...children) {
     e.preventDefault();
     follow(path);
   } }, ...children);
-}
-function panel(cls, heading, ...children) {
-  return h("section", { class: `${cls} frame` }, h("div", { class: "heading" }, h("h2", {}, heading)), ...children);
 }
 
 // view/ui/src/asset_copy.ts
@@ -519,7 +513,7 @@ function renderTile(a, index, inBag = false, thumbs) {
 }
 function bagFace(a) {
   if (a.kind === "image")
-    return thumbOf(a, baseName(a.path), 40);
+    return thumbOf(a, baseName(a.path), 32);
   if (a.kind === "font")
     return h("span", { class: "bag-font" }, "Aa");
   return kindIcon(a.kind);
@@ -807,9 +801,11 @@ function renderTags(words, opts) {
 }
 
 // view/ui/src/tray_plan.ts
-function exportRequestOf(game, ids, folders, dryRun) {
-  const items = ids.map((id) => folders[id] === undefined ? { id } : { id, to: folders[id] });
-  return { game, items, dry_run: dryRun };
+function exportRequestOf(game, ids, folder, dryRun) {
+  return { game, items: ids.map((id) => folder === "" ? { id } : { id, to: folder }), dry_run: dryRun };
+}
+function outcomeText(s) {
+  return s.outcome === "already there" ? "in game" : s.outcome;
 }
 function ownerText(s) {
   if (s.outcome !== "conflict")
@@ -817,24 +813,21 @@ function ownerText(s) {
   return s.owner === undefined || s.owner === "" ? "not exported by burk" : `owned by ${s.owner}`;
 }
 function planCounts(plan) {
-  const n = { new: 0, there: 0, conflict: 0 };
+  const n = { new: 0, inGame: 0, conflict: 0 };
   for (const s of plan.steps) {
     if (s.outcome === "new")
       n.new++;
     else if (s.outcome === "already there")
-      n.there++;
+      n.inGame++;
     else
       n.conflict++;
   }
   return n;
 }
-function filesText(n) {
-  return `${numberText(n)} ${n === 1 ? "file" : "files"}`;
-}
-var CONFLICT_LINE = "a conflict stops the export: give that file another folder, or remove it.";
+var CONFLICT_LINE = "a conflict stops the export: change the folder, or remove that file.";
 var CHOOSE_LINE = "choose a game";
 function doneText(n, game) {
-  return `exported ${filesText(n)} into ${game}, listed in assets/burk.json.`;
+  return `exported ${numberText(n)} ${n === 1 ? "file" : "files"} into ${game}, listed in assets/burk.json.`;
 }
 function canExport(plan) {
   return plan.steps.length > 0 && plan.steps.every((s) => s.outcome !== "conflict");
@@ -869,51 +862,21 @@ function toggleSelection(store, id) {
 function bagVerb(inBag) {
   return inBag ? "take out" : "put in bag";
 }
-var FOLDERS_KEY = "burk.folders";
+var FOLDER_KEY = "burk.folder";
 var GAME_KEY = "burk.game";
 function removeFromSelection(store, id) {
   const ids = selectedIDs(store).filter((held) => held !== id);
   store.setItem(SELECTION_KEY, JSON.stringify(ids));
-  const folders = foldersOf(store);
-  if (id in folders) {
-    delete folders[id];
-    store.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  }
   return ids;
 }
 function emptySelection(store) {
   store.setItem(SELECTION_KEY, "[]");
-  store.setItem(FOLDERS_KEY, "{}");
 }
-function foldersOf(store) {
-  const raw = store.getItem(FOLDERS_KEY);
-  if (raw === null)
-    return {};
-  let held;
-  try {
-    held = JSON.parse(raw);
-  } catch {
-    return {};
-  }
-  if (typeof held !== "object" || held === null || Array.isArray(held))
-    return {};
-  const folders = {};
-  for (const [id, folder] of Object.entries(held)) {
-    if (typeof folder !== "string")
-      return {};
-    folders[id] = folder;
-  }
-  return folders;
+function bagFolder(store) {
+  return store.getItem(FOLDER_KEY) ?? "";
 }
-function setFolder(store, id, folder) {
-  const folders = foldersOf(store);
-  const trimmed = folder.trim();
-  if (trimmed === "")
-    delete folders[id];
-  else
-    folders[id] = trimmed;
-  store.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  return folders;
+function setBagFolder(store, folder) {
+  store.setItem(FOLDER_KEY, folder.trim());
 }
 function chosenGame(store, games) {
   const game = store.getItem(GAME_KEY) ?? "";
@@ -952,8 +915,10 @@ function createInspector(a, p, opts, expanded) {
   const put = button("put-in-bag primary", "", () => opts.put(a.id));
   const showBag = () => put.replaceChildren(bagVerb(opts.inBag(a.id)));
   showBag();
-  const line = () => exportLine(a, opts.store.getItem(GAME_KEY) ?? "", foldersOf(opts.store)[a.id] ?? "");
+  const line = () => exportLine(a, opts.store.getItem(GAME_KEY) ?? "", bagFolder(opts.store));
   const copies = createCopies([["copy", "copy", line, () => pixelIcon("copy")]], fail);
+  const { decide } = opts;
+  const actions = decide !== undefined ? [button("pick primary", "pick", () => decide(a.id, "pick")), button("reject", "reject", () => decide(a.id, "reject"))] : indexed ? [put, copies.element] : [];
   const viewer = expanded ? null : viewerOf(a, hooks);
   const above = [];
   if (viewer !== null) {
@@ -961,7 +926,7 @@ function createInspector(a, p, opts, expanded) {
     above.push(zone("preview", viewer.element), zone("toolbar", ...viewer.controls === null ? [] : [viewer.controls, expand]));
   }
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...indexed ? [put, copies.element] : [])),
+    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...actions)),
     hooks,
     showBag,
     fail,
@@ -1063,6 +1028,368 @@ function createBag(shown, store) {
     toggle: (id) => bag.show(toggleSelection(store, id))
   };
   return bag;
+}
+
+// view/ui/src/bag_review.ts
+function createReview(opts) {
+  const message = h("p", { class: "message" });
+  const groups = h("div", { class: "review-groups" });
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, message, groups);
+  let slots = [];
+  let chosen = null;
+  let scrolled = 0;
+  let here = false;
+  let showing = 0;
+  let deciding = Promise.resolve();
+  const fail = (e) => message.replaceChildren(e instanceof Error ? e.message : String(e));
+  const decide = (id, which) => {
+    if (chosen === null || chosen.id !== id)
+      return;
+    const { list } = chosen;
+    deciding = deciding.then(() => send(list, id, which)).catch(fail);
+  };
+  const side = createSide({ ...opts.inspecting, decide }, opts.packInfo);
+  async function send(list, id, which) {
+    const now = await decideShortlist(list, { pick: [], reject: [], reset: [], [which]: [id] });
+    message.replaceChildren();
+    if (which === "pick")
+      opts.changed(addToSelection(opts.store, id));
+    for (const s of slots) {
+      if (s.list === list)
+        s.item = now.items.find((i) => i.id === s.item.id) ?? s.item;
+    }
+    mark();
+  }
+  function mark() {
+    for (const s of slots) {
+      markTile(s.tile, s.list === chosen?.list && s.item.id === chosen.id, opts.inspecting.inBag(s.item.id));
+      s.tile.classList.toggle("rejected", s.item.status === "rejected");
+    }
+  }
+  function choose(s) {
+    chosen = s === undefined ? null : { list: s.list, id: s.item.id };
+    mark();
+    side.choose(s?.asset ?? null);
+  }
+  function slotOf(list, item, index) {
+    if (item.asset === undefined) {
+      return h("div", { class: "tile missing", title: `${item.locator} is gone from the index` }, h("div", { class: "face frame" }, icon("other"), h("span", { class: "face-text" }, "missing")), h("div", { class: "name" }, baseName(item.locator)));
+    }
+    const { asset } = item;
+    const tile = renderTile(asset, index, false, opts.inspecting.thumbs);
+    tile.removeAttribute("tabindex");
+    const slot = { list, item, asset, tile };
+    slots.push(slot);
+    tile.addEventListener("click", (e) => {
+      if (!plainClick(e))
+        return;
+      e.preventDefault();
+      if (!tile.classList.contains("selected"))
+        choose(slot);
+    });
+    tile.addEventListener("dblclick", () => opts.inspecting.expand(asset));
+    return tile;
+  }
+  function draw(lists) {
+    slots = [];
+    groups.replaceChildren(...lists.map((l) => h("section", { class: "review-group", "data-shortlist": l.name }, h("h2", {}, l.name), ...l.note === undefined || l.note === "" ? [] : [h("p", { class: "note" }, l.note)], h("div", { class: "review-slots" }, ...l.items.map((item, i) => slotOf(l.name, item, i))))));
+    if (lists.length === 0)
+      groups.append(h("p", { class: "nothing" }, "nothing to review"));
+    groups.scrollTop = scrolled;
+    choose(slots.find((s) => s.list === chosen?.list && s.item.id === chosen.id));
+  }
+  return {
+    panel,
+    side: side.element,
+    async show(lists) {
+      const mine = ++showing;
+      here = true;
+      side.forgetPacks();
+      try {
+        await deciding;
+        const read = await Promise.all((await lists).map((s) => loadShortlist(s.name)));
+        if (mine !== showing)
+          return;
+        message.replaceChildren();
+        draw(read);
+      } catch (e) {
+        if (mine === showing)
+          fail(e);
+      }
+    },
+    showBag: mark,
+    leave() {
+      if (!here)
+        return;
+      here = false;
+      showing++;
+      scrolled = groups.scrollTop;
+      side.choose(null);
+    }
+  };
+}
+
+// view/ui/src/tray_row.ts
+function trayRow(item, on) {
+  const a = item.asset;
+  const target = h("span", { class: "target" });
+  const owner = h("span", { class: "owner" }, a === null ? "gone from the index" : "");
+  const where = h("span", { class: "tray-where" }, target, owner);
+  const outcome = h("span", { class: "outcome mark frame" });
+  const name = appLink(`/a/${encodeURIComponent(item.id)}`, { class: "tray-name" }, on.follow, a === null ? item.id : baseName(a.path));
+  const slot = h("span", { class: a?.kind === "image" ? "tray-slot frame image" : "tray-slot frame" }, ...a === null ? [] : [bagFace(a)]);
+  const remove = iconButton("remove", "remove", document.createTextNode("×"), on.remove);
+  return {
+    el: h("div", { class: "tray-item frame", "data-id": item.id }, slot, h("span", { class: "tray-text" }, name, where), outcome, remove),
+    show(step) {
+      const said = step === undefined ? "" : outcomeText(step);
+      target.replaceChildren(step?.file ?? "");
+      if (a !== null)
+        owner.replaceChildren(step === undefined ? "" : ownerText(step));
+      where.title = [target.textContent, owner.textContent].filter((t) => t !== "").join(`
+`);
+      outcome.replaceChildren(said);
+      outcome.setAttribute("class", `outcome mark frame ${said.replace(" ", "-")}`.trim());
+    }
+  };
+}
+
+// view/ui/src/bag_selected.ts
+var textOf = (e) => e instanceof Error ? e.message : String(e);
+async function readItem(id) {
+  return { id, asset: await asset(id).catch(() => null) };
+}
+function createSelected(opts) {
+  const { store } = opts;
+  const count = h("h2", { class: "count" });
+  const list = h("div", { class: "tray-items" });
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, count, list);
+  const picker = h("select", { "aria-label": "game" });
+  const gamePath = h("p", { class: "tray-path" });
+  const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
+  const facts = h("dl", { class: "tray-facts" });
+  const message = h("p", { class: "tray-message" });
+  const run = button("export-run primary", "export", exportNow);
+  const empty = button("empty-bag", "empty bag", () => {
+    emptySelection(store);
+    opts.changed([]);
+    rows.clear();
+    drawRows();
+    plan();
+  });
+  const side = sidebar();
+  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), facts, message, h("div", { class: "tray-actions" }, run, empty)));
+  const rows = new Map;
+  let held = null;
+  let game = "";
+  let planned = null;
+  let showing = 0;
+  let planning = 0;
+  let exporting = false;
+  function say(text, cls = "") {
+    message.replaceChildren(text);
+    message.setAttribute("class", `tray-message ${cls}`.trim());
+  }
+  function drawRows() {
+    const n = selectedIDs(store).length;
+    count.replaceChildren(`${numberText(n)} selected`);
+    empty.disabled = n === 0;
+    list.replaceChildren(...n === 0 ? [h("p", { class: "nothing" }, "the bag is empty")] : [...rows.values()].map((r) => r.el));
+  }
+  function drawGames() {
+    const names = held === null || held instanceof Error ? [] : held.games;
+    game = chosenGame(store, names);
+    picker.replaceChildren(h("option", { value: "" }, names.length === 0 ? "no game" : "choose a game"), ...names.map((g) => h("option", { value: g }, g)));
+    picker.value = game;
+    drawPath();
+  }
+  function drawPath() {
+    const at = held === null || held instanceof Error || game === "" ? "" : `${held.folder.replace(/\/+$/, "")}/${game}`;
+    gamePath.replaceChildren(at);
+    gamePath.title = at;
+  }
+  function show(p) {
+    planned = p;
+    const steps = new Map((p?.steps ?? []).map((st) => [st.id, st]));
+    for (const [id, row] of rows)
+      row.show(steps.get(id));
+    const n = p === null ? null : planCounts(p);
+    const counted = n === null ? [] : [["new", "new", n.new], ["in game", "in-game", n.inGame], ["conflict", "conflict", n.conflict]];
+    facts.replaceChildren(...counted.map(([term, cls, value]) => h("div", { class: value === 0 ? "fact" : `fact ${cls}` }, h("dt", {}, term), h("dd", {}, numberText(value)))));
+    run.disabled = exporting || p === null || !canExport(p);
+  }
+  function plan(note = "", cls = "") {
+    if (exporting)
+      return;
+    const mine = ++planning;
+    const ids = selectedIDs(store);
+    if (held === null || held instanceof Error || game === "" || ids.length === 0) {
+      show(null);
+      if (note !== "")
+        say(note, cls);
+      else if (held instanceof Error)
+        say(held.message);
+      else
+        say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
+      return;
+    }
+    exportPlan(exportRequestOf(game, ids, bagFolder(store), true)).then((p) => {
+      if (mine !== planning)
+        return;
+      show(p);
+      if (planCounts(p).conflict > 0)
+        say(CONFLICT_LINE);
+      else
+        say(note, cls);
+    }, (e) => {
+      if (mine !== planning)
+        return;
+      show(null);
+      say(textOf(e));
+    });
+  }
+  function exportNow() {
+    run.disabled = true;
+    exporting = true;
+    planning++;
+    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false)).then((p) => {
+      exporting = false;
+      plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");
+    }, (e) => {
+      exporting = false;
+      plan(textOf(e));
+    });
+  }
+  function remove(id) {
+    opts.changed(removeFromSelection(store, id));
+    rows.delete(id);
+    drawRows();
+    if (planned !== null)
+      show({ ...planned, steps: planned.steps.filter((st) => st.id !== id) });
+    plan();
+  }
+  picker.addEventListener("change", () => {
+    game = picker.value;
+    chooseGame(store, game);
+    drawPath();
+    plan();
+  });
+  const sendFolder = () => {
+    if (folder.value.trim() === bagFolder(store))
+      return;
+    setBagFolder(store, folder.value);
+    plan();
+  };
+  folder.addEventListener("change", sendFolder);
+  folder.addEventListener("keydown", (e) => {
+    if (e.key === "Enter")
+      sendFolder();
+  });
+  run.disabled = true;
+  return {
+    panel,
+    side,
+    async show() {
+      const mine = ++showing;
+      folder.value = bagFolder(store);
+      const ids = selectedIDs(store);
+      for (const id of rows.keys())
+        if (!ids.includes(id))
+          rows.delete(id);
+      drawRows();
+      const [items, listed] = await Promise.all([
+        Promise.all(ids.map(readItem)),
+        games().catch((e) => e instanceof Error ? e : new Error(String(e)))
+      ]);
+      if (mine !== showing)
+        return;
+      held = listed;
+      const still = new Set(selectedIDs(store));
+      rows.clear();
+      for (const item of items) {
+        if (still.has(item.id))
+          rows.set(item.id, trayRow(item, { remove: () => remove(item.id), follow: opts.inspecting.follow }));
+      }
+      drawRows();
+      drawGames();
+      plan();
+    }
+  };
+}
+
+// view/ui/src/search.ts
+function tabsSlot(...children) {
+  return h("div", { class: "tabs-slot", "data-zone": "tabs" }, ...children);
+}
+function createSearchPanel(grid, go) {
+  const count = h("h2", { class: "count" });
+  const tabs = tabsSlot();
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
+  let shown = { q: "" };
+  return {
+    tabs,
+    panel,
+    counted(total) {
+      count.replaceChildren(headingText(shown, total));
+    },
+    showResults(q, counts, total) {
+      shown = q;
+      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind })));
+      count.replaceChildren(headingText(q, total));
+      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
+      panel.replaceChildren(count, total === 0 ? h("p", { class: "nothing" }, nothing) : grid);
+    }
+  };
+}
+
+// view/ui/src/bag_view.ts
+function bagTabOf(pathname) {
+  if (pathname === "/shortlists")
+    return "to review";
+  return pathname === "/bag" || pathname === "/export" ? "selected" : null;
+}
+function createBagView(opts) {
+  const tabs = tabsSlot();
+  const selected = createSelected(opts);
+  const review = createReview(opts);
+  let shown = "selected";
+  let toReview = 0;
+  let counting = 0;
+  function drawTabs() {
+    const { follow } = opts.inspecting;
+    tabs.replaceChildren(tabList("bag", "data-tab", [
+      { name: "selected", count: selectedIDs(opts.store).length, on: shown === "selected", pick: () => follow("/bag"), icon: icon("all") },
+      { name: "to review", count: toReview, on: shown === "to review", pick: () => follow("/shortlists"), icon: icon("other") }
+    ]));
+  }
+  return {
+    tabs,
+    show(tab) {
+      shown = tab;
+      drawTabs();
+      const mine = ++counting;
+      const lists = fetchShortlists();
+      lists.then((all) => {
+        if (mine !== counting)
+          return;
+        toReview = all.reduce((n, s) => n + s.picked + s.rejected + s.pending, 0);
+        drawTabs();
+      }, () => {
+        return;
+      });
+      if (tab === "selected") {
+        selected.show();
+        return selected;
+      }
+      review.show(lists);
+      return review;
+    },
+    showBag() {
+      drawTabs();
+      review.showBag();
+    },
+    leave: () => review.leave()
+  };
 }
 
 // view/ui/src/packs_query.ts
@@ -1571,7 +1898,7 @@ function createSpots(grid) {
 var SLOTS = [
   ["assets", "/", "coins"],
   ["packs", "/packs", "zip_folder"],
-  ["bag", "/export", "loot_bag"],
+  ["bag", "/bag", "loot_bag"],
   ["settings", "/settings", "gear"]
 ];
 function badgeText(n) {
@@ -1822,186 +2149,6 @@ function scopedPath(scope, pathname, search, words) {
   return urlOfQuery(typedQuery(pathname, search, words));
 }
 
-// view/ui/src/search.ts
-function tabsSlot(...children) {
-  return h("div", { class: "tabs-slot", "data-zone": "tabs" }, ...children);
-}
-function createSearchPanel(grid, go) {
-  const count = h("h2", { class: "count" });
-  const tabs = tabsSlot();
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
-  let shown = { q: "" };
-  return {
-    tabs,
-    panel,
-    counted(total) {
-      count.replaceChildren(headingText(shown, total));
-    },
-    showResults(q, counts, total) {
-      shown = q;
-      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind })));
-      count.replaceChildren(headingText(q, total));
-      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
-      panel.replaceChildren(count, total === 0 ? h("p", { class: "nothing" }, nothing) : grid);
-    }
-  };
-}
-
-// view/ui/src/audition.ts
-function itemFacts(a) {
-  return [["path", a.path], ["kind", a.kind], ["size", sizeText(a.size)], ["shape", shapeText(a)], ["id", a.id]];
-}
-function audition(initial, opts) {
-  let data = initial;
-  let index = 0;
-  let viewer = null;
-  let closing = false;
-  let left = false;
-  let activeID;
-  let preview = null;
-  const element = h("section", { class: "audition" });
-  const message = h("p", { class: "message" });
-  const heading = h("div", { class: "heading" });
-  const strip = h("div", { class: "shortlist-items" });
-  const side = h("aside", { class: "side audition-side", "data-zone": "sidebar" });
-  const main = h("div", { class: "audition-main panel frame" }, heading, message, ...data.note ? [h("p", { class: "shortlist-note frame" }, data.note)] : [], strip);
-  element.append(main, side);
-  const fail = (e) => !left && message.replaceChildren(e instanceof Error ? e.message : String(e));
-  const update = async (method, suffix, body) => {
-    try {
-      const next = await updateShortlist(data.name, suffix, method, body);
-      if (left)
-        return;
-      data = next;
-      message.replaceChildren();
-      draw();
-    } catch (e) {
-      fail(e);
-    }
-  };
-  const decide = (which) => {
-    const item = data.items[index];
-    if (!item || data.closed || closing)
-      return;
-    const body = {
-      pick: [],
-      reject: [],
-      reset: []
-    };
-    body[which].push(item.id);
-    update("PUT", "/decide", body);
-  };
-  const button = (label, click, disabled = false) => {
-    const b = h("button", { type: "button", class: "button frame pressable", onclick: click }, label);
-    b.disabled = disabled;
-    return b;
-  };
-  const draw = () => {
-    if (left)
-      return;
-    const item = data.items[index];
-    if (preview === null || activeID !== item?.id) {
-      viewer?.leave();
-      viewer = null;
-      activeID = item?.id;
-      viewer = item?.asset ? viewerOf(item.asset, { failed: fail }) : null;
-      if (viewer?.controls && item?.asset?.kind !== "image")
-        viewer.element.append(viewer.controls);
-      const next = viewer ? viewer.element : h("div", { class: "viewer frame none" }, "no preview", h("p", {}, "missing asset"));
-      if (preview)
-        preview.replaceWith(next);
-      else
-        main.insertBefore(next, strip);
-      preview = next;
-    }
-    const facts = item?.asset ? itemFacts(item.asset).map(([k, v]) => h("div", { class: "shortlist-fact" }, h("span", {}, k), h("span", {}, v))) : [h("p", {}, item?.locator ?? "no items")];
-    const itemPanel = panel("shortlist-item", "item", ...facts, h("div", { class: "shortlist-actions" }, button("pick", () => decide("pick"), data.closed || closing || !item), button("reject", () => decide("reject"), data.closed || closing || !item), button("reset", () => decide("reset"), data.closed || closing || !item), button(bagVerb(!!item && opts.has(item.id)), () => {
-      if (item) {
-        opts.toggle(item.id);
-        draw();
-      }
-    }, !item?.asset)));
-    const counts = ["picked", "rejected", "pending"].map((s) => `${data.items.filter((i) => i.status === s).length} ${s}`).join(" · ");
-    const summary = panel("shortlist-summary", "shortlist", h("p", {}, counts), button("send picked to bag", () => {
-      for (const i of data.items)
-        if (i.status === "picked" && i.asset)
-          opts.showBag(addToSelection(sessionStorage, i.id));
-      draw();
-    }), button("close shortlist", () => {
-      closing = true;
-      draw();
-      update("POST", "/close").finally(() => {
-        closing = false;
-        draw();
-      });
-    }, data.closed || closing));
-    const rows = data.items.map((i, n) => {
-      const row = button(`${i.status} · ${i.asset?.path ?? i.locator}`, () => {
-        index = n;
-        message.replaceChildren();
-        draw();
-      });
-      if (n === index)
-        row.setAttribute("aria-current", "true");
-      return row;
-    });
-    heading.replaceChildren(h("h1", {}, data.name), h("span", {}, `${data.closed ? "closed · " : ""}${data.items.length ? index + 1 : 0} / ${data.items.length}`));
-    strip.replaceChildren(...rows);
-    side.replaceChildren(itemPanel, summary);
-  };
-  draw();
-  return {
-    element,
-    leave: () => {
-      left = true;
-      viewer?.leave();
-      viewer = null;
-    }
-  };
-}
-
-// view/ui/src/shortlists.ts
-async function loadShortlistScreen(name, opts) {
-  if (name === null)
-    return { element: await shortlistList(opts.follow), audition: null };
-  const page = audition(await loadShortlist(name), opts);
-  return { element: page.element, audition: page };
-}
-async function shortlistList(follow) {
-  const list = h("div", { class: "shortlist-list" });
-  const toggle = h("input", { type: "checkbox" });
-  let generation = 0;
-  const error = h("p", { class: "message" });
-  const draw = async () => {
-    const mine = ++generation;
-    try {
-      const data = await fetchShortlists(toggle.checked);
-      if (mine !== generation)
-        return;
-      error.replaceChildren();
-      list.replaceChildren(...data.shortlists.map((s) => {
-        const path = `/shortlists/${encodeURIComponent(s.name)}`;
-        return h("a", {
-          class: "shortlist-row frame",
-          href: path,
-          onclick: (e) => {
-            e.preventDefault();
-            follow(path);
-          }
-        }, h("strong", {}, s.name), h("span", {}, s.closed ? "closed" : "open"), h("span", {}, `${s.picked} picked · ${s.rejected} rejected · ${s.pending} pending`), h("span", {}, s.note ?? ""));
-      }));
-    } catch (e) {
-      if (mine === generation)
-        error.replaceChildren(e instanceof Error ? e.message : String(e));
-    }
-  };
-  toggle.addEventListener("change", () => {
-    draw();
-  });
-  await draw();
-  return h("section", { class: "shortlists panel frame" }, h("h1", {}, "shortlists"), h("label", {}, toggle, " include closed"), error, list);
-}
-
 // view/ui/src/thumb_queue.ts
 var AT_ONCE = 2;
 function createThumbQueue() {
@@ -2092,220 +2239,9 @@ function routeTitle(pathname, search, packs, held) {
   const id = assetOfPath(pathname);
   if (id !== "")
     return held?.id === id ? assetTitle(held) : APP;
-  if (pathname === "/shortlists")
-    return titled("shortlists");
-  if (pathname.startsWith("/shortlists/"))
-    return titled(shortlistName(pathname));
-  if (pathname === "/export")
-    return titled("export");
-  if (pathname === "/packs" || pathname === "/settings")
+  if (["/packs", "/bag", "/export", "/shortlists", "/settings"].includes(pathname))
     return titled(pathname.slice(1));
   return searchTitle(search);
-}
-function shortlistName(pathname) {
-  const segment = pathname.slice(12);
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
-
-// view/ui/src/tray_row.ts
-function trayRow(item, packName, folder, on) {
-  const a = item.asset;
-  const target = h("span", { class: "target" });
-  const where = h("span", { class: "tray-where" }, target);
-  const outcome = h("span", { class: "outcome mark frame" });
-  const input = h("input", { type: "text", class: "folder", placeholder: "its kind's", "aria-label": "folder" });
-  input.value = folder;
-  let sent = folder;
-  const send = () => {
-    if (input.value === sent)
-      return;
-    sent = input.value;
-    on.folder(input.value);
-  };
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter")
-      send();
-  });
-  input.addEventListener("change", send);
-  const path = `/a/${encodeURIComponent(item.id)}`;
-  const name = h("a", {
-    class: "tray-name",
-    href: path,
-    onclick: (e) => {
-      e.preventDefault();
-      on.follow(path);
-    }
-  }, a === null ? item.id : baseName(a.path));
-  const slot = h("div", { class: a?.kind === "image" ? "tray-slot frame image" : "tray-slot frame" }, ...a === null ? [] : [bagFace(a)]);
-  const text = h("div", { class: "tray-text" }, name, h("span", { class: "tray-pack" }, a === null ? "gone from the index" : packName));
-  const remove = h("button", { type: "button", class: "remove button frame pressable", onclick: on.remove }, "remove");
-  const el = h("div", { class: "tray-item", "data-id": item.id }, slot, text, field("folder", input), where, outcome, remove);
-  return {
-    el,
-    show(step) {
-      target.replaceChildren(step?.file ?? "");
-      const owner = step === undefined ? "" : ownerText(step);
-      where.replaceChildren(target, ...owner === "" ? [] : [h("span", { class: "owner" }, owner)]);
-      where.title = owner === "" ? step?.file ?? "" : `${step?.file ?? ""} · ${owner}`;
-      outcome.replaceChildren(step?.outcome ?? "");
-      outcome.setAttribute("class", step === undefined ? "outcome mark frame" : `outcome mark frame ${step.outcome.replace(" ", "-")}`);
-    }
-  };
-}
-
-// view/ui/src/tray_page.ts
-async function loadTray(ids, listing) {
-  const items = Promise.all(ids.map((id) => asset(id).then((a) => ({ id, asset: a }), () => ({ id, asset: null }))));
-  const list = games().catch((e) => e instanceof Error ? e : new Error(String(e)));
-  const names = listing.then((ps) => new Map(ps.map((p) => [p.key, p.name])), () => new Map);
-  const [i, l, n] = await Promise.all([items, list, names]);
-  return { items: i, list: l, names: n };
-}
-function gameFolder(folder, game) {
-  const base = folder.replace(/\/+$/, "");
-  return game === "" ? folder : `${base}/${game}/assets`;
-}
-function renderTrayPage(tray, opts) {
-  const { items, list } = tray;
-  const store = opts.store;
-  const message = h("p", { class: "tray-message" });
-  const facts = h("dl", { class: "facts" });
-  const run = h("button", { type: "button", class: "export-run button frame pressable", disabled: "" }, "export");
-  const emptyBag = h("button", { type: "button", class: "empty-bag button frame pressable" }, "empty the bag");
-  const planPanel = panel("plan", "plan", facts, message, run);
-  const picker = h("select", { class: "game-picker", "aria-label": "game" });
-  const games = list instanceof Error ? [] : list.games;
-  let game = chosenGame(store, games);
-  picker.append(h("option", { value: "" }, games.length === 0 ? "no game" : "choose a game"));
-  for (const g of games)
-    picker.append(h("option", { value: g }, g));
-  picker.value = game;
-  const folder = h("span", { class: "tray-folder" });
-  const showFolder = () => folder.replaceChildren(list instanceof Error ? "" : gameFolder(list.folder, game));
-  const count = h("span", { class: "count" });
-  const rows = new Map;
-  const itemList = h("div", { class: "tray-items" });
-  let planning = 0;
-  const say = (text, cls = "") => {
-    message.replaceChildren(text);
-    message.setAttribute("class", cls === "" ? "tray-message" : `tray-message ${cls}`);
-    if (cls === "done" && text !== "")
-      planPanel.append(emptyBag);
-    else
-      emptyBag.remove();
-  };
-  const show = (plan) => {
-    const steps = new Map((plan?.steps ?? []).map((st) => [st.id, st]));
-    for (const [id, row] of rows)
-      row.show(steps.get(id));
-    facts.replaceChildren();
-    if (plan !== null) {
-      const n = planCounts(plan);
-      for (const [term, value] of [["new", n.new], ["already there", n.there], ["conflict", n.conflict]]) {
-        facts.append(h("div", { class: "fact" }, h("dt", {}, term), h("dd", {}, String(value))));
-      }
-    }
-    const on = plan !== null && canExport(plan);
-    run.disabled = !on;
-    run.classList.toggle("primary", on);
-  };
-  const ids = () => selectedIDs(store);
-  let exporting = false;
-  const plan = (note = "", cls = "done") => {
-    if (exporting)
-      return;
-    const mine = ++planning;
-    if (list instanceof Error) {
-      show(null);
-      say(list.message);
-      return;
-    }
-    if (game === "" || ids().length === 0) {
-      show(null);
-      say(game === "" && ids().length > 0 ? CHOOSE_LINE : "", "choose");
-      return;
-    }
-    exportPlan(exportRequestOf(game, ids(), foldersOf(store), true)).then((p) => {
-      if (mine !== planning)
-        return;
-      show(p);
-      if (planCounts(p).conflict > 0)
-        say(CONFLICT_LINE);
-      else
-        say(note, note === "" ? "" : cls);
-    }).catch((e) => {
-      if (mine !== planning)
-        return;
-      show(null);
-      say(e instanceof Error ? e.message : String(e));
-    });
-  };
-  const exportNow = () => {
-    run.disabled = true;
-    exporting = true;
-    ++planning;
-    exportPlan(exportRequestOf(game, ids(), foldersOf(store), false)).then((p) => {
-      exporting = false;
-      plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game));
-    }).catch((e) => {
-      exporting = false;
-      plan(e instanceof Error ? e.message : String(e), "");
-    });
-  };
-  picker.addEventListener("change", () => {
-    game = picker.value;
-    chooseGame(store, game);
-    showFolder();
-    plan();
-  });
-  run.addEventListener("click", exportNow);
-  emptyBag.addEventListener("click", () => {
-    emptySelection(store);
-    opts.changed([]);
-    for (const row of rows.values())
-      row.el.remove();
-    rows.clear();
-    drawBody();
-    plan();
-  });
-  const body = h("div", { class: "tray-body" });
-  const drawBody = () => {
-    const n = rows.size;
-    if (n === 0)
-      count.remove();
-    else
-      count.replaceChildren(filesText(n));
-    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty")) : itemList);
-  };
-  const folders = foldersOf(store);
-  for (const item of items) {
-    const row = trayRow(item, item.asset === null ? "" : tray.names.get(item.asset.pack) ?? item.asset.pack, folders[item.id] ?? "", {
-      folder: (f) => {
-        setFolder(store, item.id, f);
-        plan();
-      },
-      remove: () => {
-        opts.changed(removeFromSelection(store, item.id));
-        rows.get(item.id)?.el.remove();
-        rows.delete(item.id);
-        drawBody();
-        plan();
-      },
-      follow: opts.follow
-    });
-    rows.set(item.id, row);
-    itemList.append(row.el);
-  }
-  const heading = h("div", { class: "heading" }, h("h2", {}, "export the bag"), count);
-  drawBody();
-  showFolder();
-  plan();
-  const main = h("div", { class: "panel frame" }, heading, h("div", { class: "tray-game" }, field("game", picker, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), folder), body);
-  return h("section", { class: "tray" }, main, h("aside", { class: "side", "data-zone": "sidebar" }, planPanel));
 }
 
 // view/ui/src/main.ts
@@ -2314,7 +2250,6 @@ function boot() {
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   let assetPage = null;
-  let auditionPage = null;
   const thumbs = createThumbQueue();
   const inBag = (id) => bag.has(id);
   const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset };
@@ -2325,7 +2260,9 @@ function boot() {
     grid.markBag();
     side.showBag();
     assetPage?.showBag();
+    bagView.showBag();
   }, sessionStorage);
+  const bagView = createBagView({ store: sessionStorage, changed: (ids) => bag.show(ids), inspecting, packInfo });
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
   const packsView = createPacksView({ follow, packInfo, confirmed });
@@ -2482,26 +2419,10 @@ function boot() {
       say(e);
     }
   }
-  async function showTray(mine) {
+  function showBagTab(tab) {
     bar.words.value = "";
-    lay(null, null, null);
-    const tray = await loadTray(selectedIDs(sessionStorage), listing);
-    if (mine === shown)
-      lay(null, renderTrayPage(tray, { store: sessionStorage, changed: (ids) => bag.show(ids), follow }), null);
-  }
-  async function showShortlists(name, mine) {
-    bar.words.value = "";
-    lay(null, null, null);
-    try {
-      const loaded = await loadShortlistScreen(name, { follow, has: bag.has, toggle: bag.toggle, showBag: bag.show });
-      if (mine !== shown)
-        return loaded.audition?.leave();
-      auditionPage = loaded.audition;
-      lay(null, loaded.element, name === null ? sidebar() : null);
-    } catch (e) {
-      if (mine === shown)
-        say(e);
-    }
+    const zones = bagView.show(tab);
+    lay(bagView.tabs, zones.panel, zones.side);
   }
   function showSettings() {
     bar.words.value = "";
@@ -2514,33 +2435,33 @@ function boot() {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));
       return route(fresh);
     }
+    if (pathname.startsWith("/shortlists/")) {
+      history.replaceState(history.state, "", "/shortlists");
+      return route(fresh);
+    }
     const mine = ++shown;
     typing.end();
     spots.leave(gridPage, here());
-    auditionPage?.leave();
-    auditionPage = null;
+    bagView.leave();
     assetPage?.leave();
     assetPage = null;
     message.replaceChildren();
     document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
-    const views = { "/packs": "packs", "/export": "bag", "/settings": "settings" };
-    bar.showView(pathname.startsWith("/shortlists") ? "bag" : views[pathname] ?? "assets");
+    const bagTab = bagTabOf(pathname);
+    const views = { "/packs": "packs", "/settings": "settings" };
+    bar.showView(bagTab !== null ? "bag" : views[pathname] ?? "assets");
     if (pathname !== "/")
       side.choose(null);
     if (asset !== "")
       showAsset(asset, mine);
     else if (pathname === "/packs")
       showPacks(mine);
-    else if (pathname === "/export")
-      showTray(mine);
+    else if (bagTab !== null)
+      showBagTab(bagTab);
     else if (pathname === "/settings")
       showSettings();
-    else if (pathname === "/shortlists")
-      showShortlists(null, mine);
-    else if (pathname.startsWith("/shortlists/"))
-      showShortlists(shortlistName(pathname), mine);
     else
       showSearch(fresh, mine);
   }

@@ -39,6 +39,17 @@
   color: var(--new);
 }
 
+/* flat, and nothing to press */
+.button.frame:disabled,
+.button.frame:disabled:active {
+  --notch: 2px;
+  border-bottom-width: 2px;
+  transform: none;
+  background: var(--tile);
+  color: var(--muted);
+  cursor: default;
+}
+
 .icon-button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -71,7 +82,7 @@
   color: var(--accent);
 }
 
-/* a field: a control in a frame, its label before it when it has one */
+/* a field: a control in a frame */
 .field.frame {
   box-sizing: border-box;
   height: 32px;
@@ -86,11 +97,6 @@
 
 .field.frame:focus-within {
   border-color: var(--accent);
-}
-
-.field-label {
-  font: var(--ui-small);
-  color: var(--muted);
 }
 
 .field :is(input, select) {

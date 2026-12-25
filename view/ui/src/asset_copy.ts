@@ -24,7 +24,7 @@ export function shellWord(word: string): string {
 }
 
 // exportLine is the burk export that copies a into game ("" while none is
-// chosen): --to folder when the export screen gave it one, --to <folder>
+// chosen): --to folder when the bag has one, --to <folder>
 // for a kind with no default folder (other; an archive is never exported).
 export function exportLine(a: Asset, game: string, folder = ""): string {
   const line = `burk export ${game === "" ? GAME_HOLE : shellWord(game)} ${a.id}`;

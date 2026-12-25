@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"strings"
 	"sync"
 	"time"
@@ -146,16 +147,20 @@ func (s *server) file(name, contentType string) http.HandlerFunc {
 	}
 }
 
-// font serves one of the ui's woff2 fonts from static/fonts: burk's own
-// origin, so the page's csp needs no font-src of its own.
+// fontTypes are the content types /fonts serves, by extension.
+var fontTypes = map[string]string{".ttf": "font/ttf", ".woff2": "font/woff2"}
+
+// font serves one of the ui's fonts from static/fonts: burk's own origin,
+// so the page's csp needs no font-src of its own.
 func (s *server) font(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	b, err := fs.ReadFile(s.static, "fonts/"+name)
-	if err != nil || !strings.HasSuffix(name, ".woff2") {
+	kind := fontTypes[path.Ext(name)]
+	if err != nil || kind == "" {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no font /fonts/%s in the ui", name))
 		return
 	}
-	w.Header().Set("Content-Type", "font/woff2")
+	w.Header().Set("Content-Type", kind)
 	w.Write(b)
 }
 

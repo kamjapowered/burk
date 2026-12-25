@@ -90,6 +90,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* room for the letters below the line, which would be cut */
+  padding-bottom: 4px;
   font: var(--title);
 }
 

@@ -13,7 +13,7 @@ export const PAUSE = 150;
 
 // typedQuery is the search words typed on the page at pathname and search:
 // the search's own, its kind, pack and tag kept; a pack page's pack and
-// tab; elsewhere (an asset, the export screen) the words over everything.
+// tab; elsewhere (an asset, the bag) the words over everything.
 export function typedQuery(pathname: string, search: string, words: string): SearchQuery {
   if (pathname === "/") return { ...queryOfURL(search), q: words };
   const pack = keyOfPackPath(pathname);
