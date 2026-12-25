@@ -35,10 +35,29 @@ done: `milestones/m20.1.md` (browser 3d & animation viewer), `milestones/m20.2.m
 done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (audition screen in `burk serve`).
 
 ### m22: inventory ui cohesion (`issues/0006`, `issues/0007`, `issues/0008`)
-slices (design in figma before coding; promises written when `m22` starts):
-- `m22.1`: figma design + `docs/design.md` update covering the packs tab (`0007`), tighter inventory-to-asset inspection (`0008`), and integrated shortlists/audition without bolted-on chrome (`0006`)
-- `m22.2`: packs list tab in the inventory window (`0007`) and tighter inventory/asset inspection (`0008`)
-- `m22.3`: shortlists and audition integrated into the inventory window with burk's terse labels (`0006`)
+
+done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`).
+
+#### m22.2: shell, assets inspector & packs view (`issues/0007`, `issues/0008`)
+- [ ] immovable 3-zone layout in `burk serve`: `64 px` toolbar, `1032 × 746` inventory (with `42 px` tabs above), and `336 × 746` sidebar aligned to the exact same top and bottom (excluding tabs)
+- [ ] static toolbar: `[jar] burk` logo, centered `520 px` search bar (`magnifier` 1-bit SVG, removable active tag/pack filter tokens, `all` | `this view` scope toggle, no `"find"` text, no `[/]` keycap), and four uniform `36 × 36` 1-bit pixel icon slots (`assets`, `packs`, `bag` with capped `99+` corner badge, `settings`)
+- [ ] click-only ui: `keys` legend panel and keycap badges removed from all views
+- [ ] `assets` standardized 4-zone sidebar: pure `300 × 240` preview (checkerboard image, seekable pixel waveform for audio, font specimen, 3D orbit viewport, `.ext` for other), fixed `32 px` preview toolbar (`[expand]`, `[play]`, `[loop]`, sample input, clip selector), zero-middot identity/uniform marks/tags, and pinned `put in bag` + `[copy]`
+- [ ] clicking `[expand]` opens the full-size viewer inside the `inventory` frame (dropping the duplicated small preview from the sidebar and showing the full relative path), and `×` collapses back to the grid at the same scroll and selection
+- [ ] `packs` view (`/packs`): `all`, `unconfirmed`, `unreadable` tabs; single-line pack rows with `40 × 40` content-aware thumbnails, unboxed count/size, single licence/status mark (real error line only on unreadable packs); sidebar with 4-slot sample preview, tags, compact licence confirmation, and `open pack` (plus double-click on row) opening `assets` with a `[pack ×]` search token
+- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+
+#### m22.3: unified bag — selected & to review (`issues/0006`)
+- [ ] `bag` toolbar slot opens unified bag view with `selected` and `to review` tabs (retiring the separate bolted-on `/shortlists` chrome)
+- [ ] `selected` tab: export rows (`40 × 40` thumb, name, destination path, `new` / `in game` / `conflict` mark, `×` remove) and sidebar (`game` select + path, `folder` input, plan counts with zero middots, pinned `export` + `empty bag`)
+- [ ] `to review` tab: open agent shortlists rendered as grouped section headings (shortlist name + optional note + `128 px` slots, rejected items dimmed, no dropdown), paired with the standardized 4-zone asset sidebar (`pick` / `reject` in zone 4; `pick` adds to `selected` and records the shortlist decision)
+- [ ] zero middots (`·`) and zero filler labels across `selected` and `to review`
+- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+
+#### m22.4: settings view
+- [ ] `settings` gear slot opens `/settings` (no tabs) with `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light` persisted and applied immediately), and `save` writing `~/.config/burk/config.json`
+- [ ] sidebar holds `cache` actions: `rebuild index` (forces full re-scan) and `clear thumbnails` (clears cached thumbnails in `~/.cache/burk/`)
+- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
 
 ### m23: asset categories (`issues/0009`)
 slices (promises written when `m23` starts):

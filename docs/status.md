@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), starting with `m22.1` (figma design). `m21` (audition shortlists: `m21.1`, `m21.2`; mcp deferred to backlog) is closed.
+active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.2` (shell, standardized assets inspector & packs view). `m22.1` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`) is closed.
 
 ## where things are
 
