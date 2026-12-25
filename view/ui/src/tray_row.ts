@@ -2,10 +2,9 @@
 // asset's slot, its name and pack, its folder field, the file it goes to
 // with a conflict's owner, the plan mark and remove.
 import type { Asset, ExportStep } from "./api";
+import { field } from "./components";
 import { h } from "./dom";
-import { field } from "./header";
-import { bagFace } from "./side";
-import { baseName } from "./tile";
+import { bagFace, baseName } from "./tile";
 import { ownerText } from "./tray_plan";
 
 // TrayItem is one asset in the bag as the export screen shows it: its id,

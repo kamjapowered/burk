@@ -190,7 +190,7 @@ func (s *server) css(w http.ResponseWriter, r *http.Request) {
 
 // shape is a json shape of api.go.
 type shape interface {
-	ShortlistsResponse | ShortlistResponse | Asset | SearchResult | []Pack | PackInfo | Games | ExportPlan | ErrorBody
+	ShortlistsResponse | ShortlistResponse | Asset | SearchResult | []PackRow | PackInfo | Games | ExportPlan | ErrorBody
 }
 
 // writeJSON answers v as json with status.

@@ -1,7 +1,7 @@
 // tray.ts: the export's selection: the ids of the assets chosen for export,
 // kept in sessionStorage under SELECTION_KEY so a reload keeps them, each
-// one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). x puts in or
-// takes out (toggleSelection) on every screen but the export one, which
+// one's folder (FOLDERS_KEY) and the game chosen (GAME_KEY). the sidebar puts
+// in or takes out (toggleSelection); the export screen
 // (/export, tray_page.ts) reads it, plans it (tray_plan.ts) and exports it.
 export {
   canExport,
@@ -53,31 +53,7 @@ export function toggleSelection(store: SelectionStore, id: string): string[] {
   return selectedIDs(store).includes(id) ? removeFromSelection(store, id) : addToSelection(store, id);
 }
 
-// togglePicked is x on many picked ids: when the bag lacks any of them,
-// each it lacks goes in at its end, in the order given, the held ones
-// staying where they are; when it holds them all, they all come out
-// (removeFromSelection). it returns the selection after it.
-export function togglePicked(store: SelectionStore, ids: string[]): string[] {
-  const held = selectedIDs(store);
-  const holds = new Set(held);
-  const picked = [...new Set(ids)];
-  if (!picked.every((id) => holds.has(id))) {
-    const after = held.concat(picked.filter((id) => !holds.has(id)));
-    store.setItem(SELECTION_KEY, JSON.stringify(after));
-    return after;
-  }
-  const out = new Set(picked);
-  const after = held.filter((id) => !out.has(id));
-  store.setItem(SELECTION_KEY, JSON.stringify(after));
-  const folders = foldersOf(store);
-  if (picked.some((id) => id in folders)) {
-    for (const id of picked) delete folders[id];
-    store.setItem(FOLDERS_KEY, JSON.stringify(folders));
-  }
-  return after;
-}
-
-// bagVerb is what x does to an asset, as its button and the keys legend say.
+// bagVerb is what the sidebar's button does to an asset, as it says.
 export function bagVerb(inBag: boolean): string {
   return inBag ? "take out" : "put in bag";
 }

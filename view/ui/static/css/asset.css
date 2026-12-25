@@ -1,33 +1,33 @@
-/* the asset page (decisions/0013, 0016): the main panel (the file's name
-   and its scale, the error line, the viewer of each kind) beside the side
-   column (side.css), its pack, its tags, the keys. */
+/* the viewer of each kind, in the sidebar's preview and expanded over the
+   inventory, and the controls under it (decisions/0033 §5, §6). */
 
 section.asset {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: var(--space-l);
 }
 
 section.asset > .panel.frame {
-  min-width: 0;
+  gap: 12px;
 }
 
-.asset .heading .scale {
+.viewer-toolbar {
   flex: none;
-  font: var(--ui-small);
-  color: var(--muted);
+  height: 32px;
 }
 
-/* the viewer: a framed box of --tile filling the panel under the heading */
+.viewer-toolbar .collapse {
+  margin-left: auto;
+}
+
 .viewer.frame {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-m);
   overflow: hidden;
   background-color: var(--tile);
   color: var(--muted);
@@ -38,26 +38,63 @@ section.asset > .panel.frame {
   image-rendering: pixelated;
 }
 
-/* the player: play, the progress bar, the time */
-.progress.frame {
-  width: 320px;
-  height: 14px;
-  background: var(--surface);
+/* the controls take the toolbar's width; what ends it sits at its right */
+.viewer-controls {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.viewer-controls .button {
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 58px;
+}
+
+.viewer-controls .field {
+  flex: 1;
+}
+
+.viewer-controls .select-field {
+  max-width: 320px;
+}
+
+.viewer-controls :is(.scale, .time) {
+  font: var(--ui);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* a sound's waveform: a flat line until its bars are cut (waveform.ts), the
+   part played --accent. it fills the viewer, all of it a place to seek. */
+.progress {
+  position: relative;
+  box-sizing: border-box;
+  align-self: stretch;
+  flex: 1;
   cursor: pointer;
+  touch-action: none;
+}
+
+.wave {
+  position: absolute;
+  inset: 16px 0;
+  background: linear-gradient(to right, var(--accent) var(--played, 0%), var(--edge) var(--played, 0%));
+  clip-path: inset(calc(50% - 2px) 0);
 }
 
 .progress .played {
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
   width: 0;
-  height: 100%;
-  background: var(--accent);
+  border-right: 2px solid var(--ink);
 }
 
-.viewer .time {
-  font: var(--ui-small);
-  color: var(--muted);
-}
-
-/* a model: the viewport over, with clips, its controls */
+/* a model: the viewport */
 .viewer.model .stage {
   flex: 1;
   min-height: 0;
@@ -74,75 +111,39 @@ section.asset > .panel.frame {
   touch-action: none;
 }
 
-.clip-controls {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-m);
-  padding-bottom: var(--space-m);
-}
-
-/* a font: the sample field, then its three lines */
+/* a font: the sample, the capitals, the digits; larger where there is room */
 .viewer.font {
+  container-type: inline-size;
   align-items: stretch;
-  justify-content: flex-start;
-  gap: 20px;
-  padding: 30px 30px 0;
+  justify-content: safe center;
+  gap: var(--space-m);
+  padding: var(--space-m);
   overflow-y: auto;
-}
-
-.viewer.font .field {
-  flex: none;
-}
-
-.font-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  scrollbar-width: thin;
 }
 
 .font-sample {
   color: var(--ink);
+  font-size: 22px;
   line-height: normal;
   overflow-wrap: anywhere;
 }
 
-/* no preview: the file's glyph, the words, the extension */
-.viewer.none {
-  gap: var(--space-s);
+.font-sample:first-child {
+  font-size: 44px;
 }
 
-.viewer.none .icon {
-  width: 48px;
-  height: 48px;
+@container (min-width: 600px) {
+  .font-sample {
+    font-size: 48px;
+  }
+
+  .font-sample:first-child {
+    font-size: 112px;
+  }
 }
 
-.no-preview {
-  font: var(--ui);
-}
-
+/* no preview: the extension */
 .viewer.none .ext {
-  font: var(--small);
-}
-
-/* the tags: a mark each, the asset's own with its remove, then the add field */
-.asset .tag-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.asset .tag-list:empty {
-  display: none;
-}
-
-.tag-remove {
-  display: inline-flex;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
+  font: var(--display);
 }

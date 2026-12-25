@@ -5,7 +5,7 @@
 // is the grid shown, its words changed (typedQuery).
 import type { SearchQuery } from "./api";
 import { queryOfURL, urlOfQuery } from "./bar";
-import { keyOfPackPath, kindOfPackSearch } from "./pack";
+import { keyOfPackPath, kindOfPackSearch } from "./packs_query";
 
 // PAUSE is the ms find waits after a key: longer than the gap between the
 // keys of quick typing, so a burst asks one search.
@@ -35,6 +35,9 @@ export interface FindTyping {
 export interface FindTypingOptions {
   here: () => { pathname: string; search: string }; // the page shown, as location
   show: (path: string, replace: boolean) => void; // routes to path, its entry replaced or pushed
+  // path is the page that shows words typed on the page at pathname and
+  // search; typedQuery's search when left out.
+  path?: (pathname: string, search: string, words: string) => string;
 }
 
 // createFindTyping shows the search of the words on the page shown. typed
@@ -53,7 +56,7 @@ export function createFindTyping(opts: FindTypingOptions, pause = PAUSE): FindTy
   function commit(words: string, typed: boolean): void {
     drop();
     const { pathname, search } = opts.here();
-    const path = urlOfQuery(typedQuery(pathname, search, words));
+    const path = opts.path?.(pathname, search, words) ?? urlOfQuery(typedQuery(pathname, search, words));
     const same = path === pathname + search;
     if (typed && same) return;
     // show routes, which ends the burst; a typed search then begins one.

@@ -145,10 +145,6 @@ dd {
   background-image: url("/sprites/jar.svg");
 }
 
-.sprite-coin {
-  background-image: url("/sprites/coin.svg");
-}
-
 .sprite-bag {
   background-image: url("/sprites/bag.svg");
 }
@@ -182,22 +178,26 @@ dd {
   mask-image: url("/sprites/open.svg");
 }
 
-.keycap.frame {
-  display: inline-flex;
-  justify-content: center;
-  min-width: 22px;
-  padding: 1px 4px;
-  font: var(--ui-small);
-  color: var(--ink);
-  cursor: inherit;
+/* a toolbar's 16 × 16 pixel icon at 2×, its art's empty border left to
+   overlap the button around it */
+.pixel-icon {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background-color: currentColor;
+  mask: no-repeat center / 100% 100%;
 }
 
-/* a legend's keycap is a button that presses its key: the keycap's look,
-   none of the browser's. */
-button.keycap.frame {
-  margin: 0;
-  cursor: pointer;
-}
+.pixel-icon[data-icon="magnifier"] { mask-image: url("/sprites/magnifier.svg"); }
+.pixel-icon[data-icon="coins"] { mask-image: url("/sprites/coins.svg"); }
+.pixel-icon[data-icon="zip_folder"] { mask-image: url("/sprites/zip_folder.svg"); }
+.pixel-icon[data-icon="loot_bag"] { mask-image: url("/sprites/loot_bag.svg"); }
+.pixel-icon[data-icon="gear"] { mask-image: url("/sprites/gear.svg"); }
+.pixel-icon[data-icon="expand"] { mask-image: url("/sprites/expand.svg"); }
+.pixel-icon[data-icon="copy"] { mask-image: url("/sprites/copy.svg"); }
+.pixel-icon[data-icon="loop"] { mask-image: url("/sprites/loop.svg"); }
+.pixel-icon[data-icon="trim"] { mask-image: url("/sprites/trim.svg"); }
 
 .button.frame {
   display: inline-flex;
@@ -216,24 +216,119 @@ button.keycap.frame {
   color: var(--on-accent);
 }
 
+.icon-button.frame {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font: var(--title);
+  cursor: pointer;
+}
+
+.icon-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.icon-button.copied {
+  border-color: var(--new);
+  color: var(--new);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* a mark hugs its text; a tag's and a token's are --accent, a click away */
 .mark.frame {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 6px;
+  padding: 2px 7px;
+  color: var(--muted);
+  font: var(--ui-small);
+}
+
+.mark.tag,
+.mark.token {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* a field: a control in a frame, its label before it when it has one */
+.field.frame {
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  background: var(--tile);
+  cursor: text;
+}
+
+.field.frame:focus-within {
+  border-color: var(--accent);
+}
+
+.field-label {
   font: var(--ui-small);
+  color: var(--muted);
+}
+
+.field :is(input, select) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--body);
+  outline: none;
+  appearance: none;
+}
+
+.field input::placeholder {
+  color: var(--muted);
+}
+
+.select-field.frame,
+.field select {
   cursor: pointer;
 }
 
-/* the layout: the main column, and the side on search */
+.field select {
+  text-overflow: ellipsis;
+}
+
+.field option {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.field-arrow {
+  font: var(--ui);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+/* the three zones (decisions/0033): the inventory at the left, the sidebar
+   at the right, their tops and bottoms level; the tabs over the inventory.
+   the sidebar is placed on the page itself, so it is at the one place even
+   inside the inventory's own element. nothing between may be positioned or
+   clipped. */
 .page {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: var(--space-l);
-  padding: var(--space-l);
+  padding: 66px 384px var(--space-l) var(--space-l);
 }
 
 main {
@@ -242,6 +337,45 @@ main {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.tabs-slot {
+  position: absolute;
+  top: var(--space-l);
+  left: var(--space-l);
+  right: 384px;
+  height: 42px;
+}
+
+aside.side {
+  position: absolute;
+  top: 66px;
+  right: var(--space-l);
+  bottom: var(--space-l);
+  box-sizing: border-box;
+  width: 336px;
+}
+
+.panel.frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+}
+
+.nothing {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+[hidden] {
+  display: none !important;
 }
 
 .message {
@@ -272,24 +406,11 @@ main > .message {
   color: var(--ink);
 }
 
-.bag-count {
-  font: var(--ui-small);
-  color: var(--muted);
-}
-
-.key {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 0;
-  color: var(--ink);
-}
-
-/* a checkerboard, so transparency reads: 16 px squares, 8 in the bag */
+/* a checkerboard, so transparency reads: 16 px squares, 8 in a small slot */
 .tile[data-kind="image"] .face,
-.bag-slot.image,
-section.asset .viewer.image,
-.audition .viewer.image {
+.pack-sample.image,
+.tray-slot.image,
+.viewer.image {
   background-color: var(--tile);
   background-image: linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%),
     linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%);
@@ -297,29 +418,19 @@ section.asset .viewer.image,
   background-position: 0 0, 8px 8px;
 }
 
-.bag-slot.image {
+.pack-sample.image,
+.tray-slot.image {
   background-size: 8px 8px;
   background-position: 0 0, 4px 4px;
 }
 
-.tile:not([data-kind="image"]) .face.frame,
-.bag-slot.frame {
+.tile:not([data-kind="image"]) .face.frame {
   background-color: var(--tile);
 }
 
-.tile .face img,
-.bag-slot img {
+.tile .face img {
   flex: none;
   max-width: 100px;
   max-height: 100px;
   image-rendering: pixelated;
-}
-
-.bag-slot img {
-  max-width: 40px;
-  max-height: 40px;
-}
-
-.player {
-  display: none;
 }

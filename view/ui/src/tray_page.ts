@@ -1,20 +1,16 @@
 // tray_page.ts: the export screen (/export, decisions/0013, 0018): the main
 // panel (export the bag and its count, the game select and its folder, a
 // row per asset in the bag, or the bag is empty) beside the side: the plan
-// (its counts, its one line, export) and the keys. every change asks a dry
+// (its counts, its one line, export). every change asks a dry
 // run of POST /api/export; export runs only while the plan has no conflict.
 import { asset, exportPlan, games, type ExportPlan, type Games, type Pack } from "./api";
-import { keyHint, keyRow, panel } from "./components";
+import { field, panel } from "./components";
 import { h } from "./dom";
-import { field } from "./header";
 import { chooseGame, chosenGame, emptySelection, foldersOf, removeFromSelection, selectedIDs, setFolder, type SelectionStore } from "./tray";
 import { canExport, CHOOSE_LINE, CONFLICT_LINE, doneText, exportRequestOf, filesText, planCounts } from "./tray_plan";
 import { trayRow, type TrayItem, type TrayRow } from "./tray_row";
 
 export type { TrayItem } from "./tray_row";
-
-// TRAY_KEYS are the keys that work on the export screen.
-export const TRAY_KEYS: [string, string][] = [["esc", "back"]];
 
 // Tray is what the export screen shows: each id in the bag as the index
 // holds it (null once gone), the games folder's games (or why they could
@@ -59,7 +55,7 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
   const run = h("button", { type: "button", class: "export-run button frame pressable", disabled: "" }, "export");
   // emptyBag is shown only beside the done line: the bag just exported.
   const emptyBag = h("button", { type: "button", class: "empty-bag button frame pressable" }, "empty the bag");
-  const planPanel = panel("plan", "plan", null, facts, message, run);
+  const planPanel = panel("plan", "plan", facts, message, run);
   const picker = h("select", { class: "game-picker", "aria-label": "game" });
   const games = list instanceof Error ? [] : list.games;
   let game = chosenGame(store, games);
@@ -165,7 +161,7 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
     const n = rows.size;
     if (n === 0) count.remove();
     else count.replaceChildren(filesText(n));
-    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty"), keyHint("x", "put in bag")) : itemList);
+    body.replaceChildren(n === 0 ? h("div", { class: "tray-empty" }, h("h2", {}, "the bag is empty")) : itemList);
   };
   const folders = foldersOf(store);
   for (const item of items) {
@@ -197,11 +193,5 @@ export function renderTrayPage(tray: Tray, opts: TrayPageOptions): HTMLElement {
     h("div", { class: "tray-game" }, field("game", picker, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾")), folder),
     body,
   );
-  const side = h(
-    "aside",
-    { class: "side" },
-    planPanel,
-    panel("keys", "keys", null, ...TRAY_KEYS.map(([k, d]) => keyRow(k, d))),
-  );
-  return h("section", { class: "tray" }, main, side);
+  return h("section", { class: "tray" }, main, h("aside", { class: "side", "data-zone": "sidebar" }, planPanel));
 }

@@ -39,14 +39,33 @@ export interface SearchResult {
   next?: string;
 }
 
-// Pack is a pack, in /api/packs: its key, what pack= takes, its name, and
-// how many assets it holds itself (a zip nested in it counts its own): the
-// bar's coins are their sum, its jars the packs.
+// Pack is what names a pack: its key, what pack= takes, its name, and how
+// many assets it holds itself (a zip nested in it counts its own).
 export interface Pack {
   key: string;
   name: string;
   assets: number;
   error?: string; // why it could not be read
+}
+
+// PackRow is a pack in /api/packs, all a row of the packs view shows: a
+// Pack's fields, its size, its assets counted by kind, its licence, null
+// until confirmed, and up to 4 of its own assets, images first, by path.
+export interface PackRow {
+  key: string;
+  name: string;
+  assets: number;
+  size: number;
+  kinds: Record<string, number>;
+  licence: Licence | null;
+  samples: PackSample[];
+  error?: string; // why it could not be read
+}
+
+// PackSample is one of a pack's own assets, for its thumbnail.
+export interface PackSample {
+  id: string;
+  kind: string;
 }
 
 // TagEdit is PUT /api/tags's request: burk tag <id> <word>... on the asset
@@ -178,10 +197,10 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
 }
 
 // packs asks /api/packs: every pack, by key.
-export async function packs(): Promise<Pack[]> {
+export async function packs(): Promise<PackRow[]> {
   const res = await fetch("/api/packs");
   if (!res.ok) throw new Error(await errorOf(res));
-  return (await res.json()) as Pack[];
+  return (await res.json()) as PackRow[];
 }
 
 // asset asks /api/assets/<id>: the asset's facts and its tags; a non-ok

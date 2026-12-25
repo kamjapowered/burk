@@ -1,15 +1,16 @@
-/* the bar on every screen (decisions/0013): the logo, the find and pack
-   fields, the three counters. */
+/* the toolbar on every view (decisions/0033): the logo at the left, the
+   search at the page's dead center, the four slots at the right. each is
+   placed on the bar itself, so none moves another. */
 
-/* the bar */
 header.bar {
+  position: relative;
   flex: none;
   box-sizing: border-box;
   height: 64px;
   display: flex;
   align-items: center;
-  gap: var(--space-l);
-  padding: 0 var(--space-l);
+  justify-content: space-between;
+  padding: 2px var(--space-l) 0;
   background: var(--surface);
   border-bottom: 2px solid var(--edge);
 }
@@ -23,40 +24,49 @@ header.bar {
   text-decoration: none;
 }
 
-.field.frame {
-  box-sizing: border-box;
+.search.frame {
+  position: absolute;
+  left: calc(50% - 260px);
+  width: 520px;
   height: 36px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 10px;
+  gap: 6px;
+  padding: 0 2px;
   background: var(--tile);
-  cursor: text;
 }
 
-.field.frame:focus-within {
+.search.frame:focus-within {
   border-color: var(--accent);
 }
 
-header .field:first-of-type {
-  flex: 1;
-  min-width: 0;
-}
-
-header .field + .field {
-  flex: none;
-  width: 220px;
-  cursor: pointer;
-}
-
-.field-label {
-  font: var(--ui-small);
+.search > .pixel-icon {
   color: var(--muted);
 }
 
-.field input,
-.field-control,
-.pack-filter {
+.tokens {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.tokens:empty {
+  display: none;
+}
+
+.token.mark.frame {
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.token-text {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search input {
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -65,53 +75,83 @@ header .field + .field {
   color: var(--ink);
   font: var(--body);
   outline: none;
+  appearance: none;
 }
 
-.pack-filter {
-  width: 100%;
+/* the browser's own × would be a colour of its own, outside the tokens. */
+.search input::-webkit-search-cancel-button {
   appearance: none;
+}
+
+/* the scope: two halves of one switch, the one on raised */
+.scopes {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  background: var(--check);
+}
+
+.scope {
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: var(--ui-small);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.pack-filter option {
+.scope[aria-pressed="true"] {
   background: var(--surface);
   color: var(--ink);
 }
 
-.field-arrow {
-  font: var(--ui);
-  color: var(--muted);
+.scope:focus-visible {
+  outline: 2px solid var(--accent);
 }
 
-.counter {
+header.bar nav {
   display: flex;
-  align-items: center;
   gap: var(--space-s);
-  white-space: nowrap;
 }
 
-.counter-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.counter-n {
-  font: var(--title);
+.slot {
+  position: relative;
+  width: 36px;
+  height: 36px;
   color: var(--ink);
-}
-
-.counter-label {
-  font: var(--small);
-  color: var(--muted);
-}
-
-.counter-link {
-  color: inherit;
   text-decoration: none;
 }
 
-/* find clears with the keyboard; the browser's own × would be a colour of
-   its own, outside the tokens. */
-.field input::-webkit-search-cancel-button {
-  appearance: none;
+.slot-face.frame {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.slot[aria-current="page"] {
+  color: var(--accent);
+}
+
+.slot[aria-current="page"] .slot-face {
+  border-color: var(--accent);
+}
+
+/* the bag's count, over its slot's corner: cut out of the icon by 2 px of
+   the bar, and growing away from it */
+.slot .counter-n {
+  position: absolute;
+  top: -8px;
+  left: 22px;
+  min-width: 8px;
+  padding: 0 4px;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: var(--ui-small);
+  text-align: center;
 }

@@ -39,13 +39,13 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`).
 
 #### m22.2: shell, assets inspector & packs view (`issues/0007`, `issues/0008`)
-- [ ] immovable 3-zone layout in `burk serve`: `64 px` toolbar, `1032 × 746` inventory (with `42 px` tabs above), and `336 × 746` sidebar aligned to the exact same top and bottom (excluding tabs)
-- [ ] static toolbar: `[jar] burk` logo, centered `520 px` search bar (`magnifier` 1-bit SVG, removable active tag/pack filter tokens, `all` | `this view` scope toggle, no `"find"` text, no `[/]` keycap), and four uniform `36 × 36` 1-bit pixel icon slots (`assets`, `packs`, `bag` with capped `99+` corner badge, `settings`)
-- [ ] click-only ui: `keys` legend panel and keycap badges removed from all views
-- [ ] `assets` standardized 4-zone sidebar: pure `300 × 240` preview (checkerboard image, seekable pixel waveform for audio, font specimen, 3D orbit viewport, `.ext` for other), fixed `32 px` preview toolbar (`[expand]`, `[play]`, `[loop]`, sample input, clip selector), zero-middot identity/uniform marks/tags, and pinned `put in bag` + `[copy]`
-- [ ] clicking `[expand]` opens the full-size viewer inside the `inventory` frame (dropping the duplicated small preview from the sidebar and showing the full relative path), and `×` collapses back to the grid at the same scroll and selection
-- [ ] `packs` view (`/packs`): `all`, `unconfirmed`, `unreadable` tabs; single-line pack rows with `40 × 40` content-aware thumbnails, unboxed count/size, single licence/status mark (real error line only on unreadable packs); sidebar with 4-slot sample preview, tags, compact licence confirmation, and `open pack` (plus double-click on row) opening `assets` with a `[pack ×]` search token
-- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+- [x] immovable 3-zone layout in `burk serve`: `64 px` toolbar, `1032 × 746` inventory (with `42 px` tabs above), and `336 × 746` sidebar aligned to the exact same top and bottom (excluding tabs)
+- [x] static toolbar: `[jar] burk` logo, centered `520 px` search bar (`magnifier` 1-bit SVG, removable active tag/pack filter tokens, `all` | `this view` scope toggle, no `"find"` text, no `[/]` keycap), and four uniform `36 × 36` 1-bit pixel icon slots (`assets`, `packs`, `bag` with capped `99+` corner badge, `settings`)
+- [x] click-only ui: `keys` legend panel and keycap badges removed from all views
+- [x] `assets` standardized 4-zone sidebar: pure `300 × 240` preview (checkerboard image, seekable pixel waveform for audio, font specimen, 3D orbit viewport, `.ext` for other), fixed `32 px` preview toolbar (`[expand]`, `[play]`, `[loop]`, sample input, clip selector), zero-middot identity/uniform marks/tags, and pinned `put in bag` + `[copy]`
+- [x] clicking `[expand]` opens the full-size viewer inside the `inventory` frame (dropping the duplicated small preview from the sidebar and showing the full relative path), and `×` collapses back to the grid at the same scroll and selection
+- [x] `packs` view (`/packs`): `all`, `unconfirmed`, `unreadable` tabs; single-line pack rows with `40 × 40` content-aware thumbnails, unboxed count/size, single licence/status mark (real error line only on unreadable packs); sidebar with 4-slot sample preview, tags, compact licence confirmation, and `open pack` (plus double-click on row) opening `assets` with a `[pack ×]` search token
+- [x] `just check` green, `just untouched <sha>` clean, `just real` green
 
 #### m22.3: unified bag — selected & to review (`issues/0006`)
 - [ ] `bag` toolbar slot opens unified bag view with `selected` and `to review` tabs (retiring the separate bolted-on `/shortlists` chrome)

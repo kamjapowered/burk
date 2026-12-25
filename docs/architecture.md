@@ -39,6 +39,7 @@ every dependency lives in one place. this is the allowlist, and nothing else:
 | typescript `tsc` | `view/ui/`, locked in `package.json` and `bun.lock` | type-checking only (`decisions/0028`) |
 | `three` and `@types/three` | `view/ui/src/viewer3d.ts` + `model_load.ts`, bundled into `view/ui/static/viewer3d.js`, locked in `package.json` and `bun.lock` | lazy 3d & animation viewer (`decisions/0031`) |
 | pixelify sans, karla (ofl woff2) | `view/ui/static/fonts/` | the ui's fonts (`decisions/0013`) |
+| 1-bit pixel icons (cc0 svgs) | `view/ui/static/sprites/` | the toolbars' icons (`decisions/0033`) |
 | `playwright-core` | `e2e/`, locked in `package.json` and `bun.lock` | browser checks (`decisions/0009`) |
 | `archive/zip`, `image/*` writers | `testkit/` | synthetic packs; never imported by a non-test package, except `e2e/gen` |
 

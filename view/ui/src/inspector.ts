@@ -1,0 +1,99 @@
+// inspector.ts: the asset sidebar, section.chosen (decisions/0033 §5): its
+// preview, the preview's toolbar, what the file is, and its actions pinned
+// at the bottom, each zone at one place whatever the kind. while the asset
+// is expanded (asset_page.ts) the preview is there, and the full path here.
+import { putTags, type Asset, type PackInfo } from "./api";
+import { createCopies, exportLine } from "./asset_copy";
+import { urlOfQuery } from "./bar";
+import { appLink, button, iconButton, pixelIcon } from "./components";
+import { licenceText, shapeText, sizeText } from "./detail";
+import { h } from "./dom";
+import { renderTags, type TagWord } from "./tags";
+import type { ThumbQueue } from "./thumb_queue";
+import { baseName } from "./tile";
+import { bagVerb, foldersOf, GAME_KEY } from "./tray";
+import { viewerOf, type ViewerHooks } from "./viewer";
+
+// InspectorOptions are what the sidebar reads and calls out to.
+export interface InspectorOptions {
+  put: (id: string) => void; // put in bag, or take out
+  inBag: (id: string) => boolean;
+  follow: (path: string) => void; // an in-app link
+  store: Pick<Storage, "getItem">; // sessionStorage: the game chosen and the folders, for copy
+  thumbs: ThumbQueue; // keeps a model's thumbnail
+  expand: (a: Asset) => void;
+}
+
+// Inspector is section.chosen of one asset; leave stops what it started.
+export interface Inspector {
+  readonly element: HTMLElement;
+  readonly hooks: ViewerHooks; // what its viewer tells it, wherever that is
+  showBag(): void; // put in bag or take out, as the bag now is
+  fail(text: string): void; // says text on the error line
+  leave(): void;
+}
+
+// mark is one fact of the file, hugging its text.
+function mark(text: string): HTMLElement {
+  return h("span", { class: "mark frame" }, text);
+}
+
+// zone is one of the sidebar's parts, at its fixed place.
+function zone(name: string, ...children: Node[]): HTMLElement {
+  return h("div", { "data-part": name }, ...children);
+}
+
+// tagsOf is a's tags, each a pack around it holds naming that pack.
+function tagsOf(a: Asset): TagWord[] {
+  return (a.tags ?? []).map((word) => ({ word, from: a.pack_tags?.find((p) => p.tag === word)?.pack }));
+}
+
+// createInspector is a's sidebar; p is its pack, null when it could not be
+// read. a file not indexed (an archive) has no tags and no actions.
+export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOptions, expanded: boolean): Inspector {
+  const indexed = a.kind !== "archive";
+  const message = h("p", { class: "message" });
+  const fail = (text: string) => message.replaceChildren(text);
+  const shape = mark(shapeText(a));
+  const hooks: ViewerHooks = {
+    thumbs: opts.thumbs,
+    failed: fail,
+    clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`),
+  };
+
+  const identity = zone(
+    "identity",
+    h("h2", { title: a.path }, baseName(a.path)),
+    appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack),
+    ...(expanded ? [h("p", { "data-part": "path" }, a.path)] : []),
+    h("div", { class: "marks" }, shape, mark(sizeText(a.size)), ...(p === null ? [] : [mark(licenceText(p.licence))])),
+  );
+  if (indexed) {
+    const edit = async (words: string[], remove: boolean) => tagsOf(await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }));
+    identity.append(renderTags(tagsOf(a), { edit, failed: fail, follow: opts.follow }));
+  }
+
+  const put = button("put-in-bag primary", "", () => opts.put(a.id));
+  const showBag = () => put.replaceChildren(bagVerb(opts.inBag(a.id)));
+  showBag();
+  // the line an agent runs, the game and folder read as the press happens.
+  const line = () => exportLine(a, opts.store.getItem(GAME_KEY) ?? "", foldersOf(opts.store)[a.id] ?? "");
+  const copies = createCopies([["copy", "copy", line, () => pixelIcon("copy")]], fail);
+
+  const viewer = expanded ? null : viewerOf(a, hooks);
+  const above: Node[] = [];
+  if (viewer !== null) {
+    const expand = iconButton("expand", "expand", pixelIcon("expand"), () => opts.expand(a));
+    above.push(zone("preview", viewer.element), zone("toolbar", ...(viewer.controls === null ? [] : [viewer.controls, expand])));
+  }
+  return {
+    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...(indexed ? [put, copies.element] : []))),
+    hooks,
+    showBag,
+    fail,
+    leave(): void {
+      copies.leave();
+      viewer?.leave();
+    },
+  };
+}

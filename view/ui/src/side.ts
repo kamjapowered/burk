@@ -1,238 +1,55 @@
-// side.ts: the search screen's side column, aside.side (decisions/0013,
-// docs/design.md): the selected asset while a slot is selected (chosen.ts),
-// or how many are picked (picked.ts), the bag, and the keys that work there. a bag slot is picked by a click (its slot in
-// the grid, or its asset in the chosen panel), opened by a double click,
-// and taken out by its corner's button.
-import { KINDS, type Asset, type PackInfo } from "./api";
-import { numberText } from "./bar";
-import { renderChosen } from "./chosen";
-import { icon, keyRow, panel, type IconName } from "./components";
+// side.ts: the sidebar beside the assets grid: the selected slot's
+// inspector (inspector.ts), empty with none; and the frame every view's
+// sidebar is drawn in.
+import type { Asset, PackInfo } from "./api";
+import { readAsset } from "./detail";
 import { h } from "./dom";
-import { pickedVerb, renderPicked } from "./picked";
-import { baseName, thumbOf } from "./tile";
-import { bagVerb } from "./tray";
+import { createInspector, type Inspector, type InspectorOptions } from "./inspector";
 
-export { renderChosen } from "./chosen";
-export { pickedText } from "./picked";
-
-// SideOptions are what the side calls out to and reads from.
-export interface SideOptions {
-  open: (a: Asset) => void; // the selected asset's open
-  play: (a: Asset) => void; // an audio's play, or stop while it plays
-  put: (a: Asset) => void; // its put in bag, or take out
-  inBag?: (id: string) => boolean; // whether the bag holds id; never when left out
-  pick?: (id: string) => boolean; // selects a bag slot's in the grid, saying whether it holds it; it never does when left out
-  takeOut?: (id: string) => void; // takes a bag slot's out of the bag; no take out when left out
-  putPicked?: (assets: Asset[]) => void; // puts the picked in the bag, or takes them out
-  follow: (path: string) => void; // an in-app link
-  packInfo: (key: string) => Promise<PackInfo>; // the pack's name and licence
-  asset: (id: string) => Promise<Asset>; // a bag slot's asset not seen yet
+// sidebar is an empty aside.side.frame, at the one place every view has it.
+export function sidebar(): HTMLElement {
+  return h("aside", { class: "side frame", "data-zone": "sidebar" });
 }
 
-// Side is aside.side and what the screen tells it.
+// Side is the sidebar and what the grid tells it.
 export interface Side {
   readonly element: HTMLElement;
   choose(a: Asset | null): void; // the selected slot's asset, or none
-  playing(id: string | null): void; // the asset whose sound plays now, or none
-  forgetPacks(): void; // the packs' names and licences are asked again
+  showBag(): void; // the bag changed
   packOf(key: string): Promise<PackInfo | null>; // the pack's, asked once until forgotten; null when it failed
-  showBag(ids: string[]): void; // the bag's ids, in the order put in
-  showKeys(results: boolean): void; // whether the grid holds results
-  // showPicked is the grid's picked assets: two or more show section.picked
-  // in the chosen panel's place, "n picked" and put in bag (take out
-  // when the bag holds them all) on x; fewer give the place back.
-  showPicked(assets: Asset[]): void;
-  // shown is the asset the chosen panel shows while the side is in the
-  // page, the one its keys act on; null else.
-  readonly shown: Asset | null;
+  forgetPacks(): void; // the packs' names and licences are asked again
 }
 
-// BAG_SLOTS is how many slots the bag shows at least: two rows of five.
-export const BAG_SLOTS = 10;
-
-// RESULT_KEYS are the keys that work while the grid holds results; with
-// none, only / does. x's row says bagVerb of the asset it acts on.
-export const RESULT_KEYS: [string, string][] = [
-  ["/", "find"],
-  ["arrows", "move"],
-  ["enter", "open"],
-  ["space", "play"],
-  ["x", "put in bag"],
-];
-
-// bagSlotCount is how many slots a bag of n shows: BAG_SLOTS, or whole rows
-// of five past it.
-export function bagSlotCount(n: number): number {
-  return Math.max(BAG_SLOTS, Math.ceil(n / 5) * 5);
-}
-
-// bagFace is what a bag slot shows of a: an image its thumbnail on the
-// checkerboard, a font Aa, anything else its kind's glyph.
-export function bagFace(a: Asset): Node {
-  if (a.kind === "image") return thumbOf(a, baseName(a.path), 40);
-  if (a.kind === "font") return h("span", { class: "bag-font" }, "Aa");
-  return icon((KINDS as readonly string[]).includes(a.kind) ? (a.kind as IconName) : "other");
-}
-
-// bagSlot is one place in the bag: empty, or an asset's face.
-export function bagSlot(id: string | null, a: Asset | undefined): HTMLElement {
-  if (id === null) return h("div", { class: "bag-slot frame" });
-  const face = a === undefined ? [] : [bagFace(a)];
-  const cls = a?.kind === "image" ? "bag-slot frame filled image" : "bag-slot frame filled";
-  return h("div", { class: cls, "data-id": id, title: a === undefined ? id : baseName(a.path) }, ...face);
-}
-
-// createSide returns the side with the bag empty and the start's keys.
-export function createSide(opts: SideOptions): Side {
-  const element = h("aside", { class: "side" });
-  const known = new Map<string, Asset>();
-  // packsRead holds each pack's answer, asked once: every api request
-  // refreshes the index, and arrows move the selection slot by slot.
+export function createSide(opts: InspectorOptions, packInfo: (key: string) => Promise<PackInfo>): Side {
+  const element = sidebar();
   const packsRead = new Map<string, Promise<PackInfo | null>>();
-  let chosenAsset: Asset | null = null;
-  let chosenPack: PackInfo | null = null;
-  let playingID: string | null = null;
-  let chosen: HTMLElement | null = null;
-  // many are the picked, shown in picked while two or more.
-  let many: Asset[] = [];
-  let picked: HTMLElement | null = null;
-  // current is the asset the keys act on: the selected slot's, else the
-  // chosen panel's, given at once while its pack is still read.
-  let current: Asset | null = null;
-  let results = false;
-  let bag = h("section", {});
-  let keys = h("section", {});
-  const inBag = (id: string) => opts.inBag?.(id) === true;
-  // choosing counts the choices: a pack that lands for an older one is dropped.
+  let shown: Inspector | null = null;
+  // choosing counts the choices: an asset read for an older one is dropped.
   let choosing = 0;
-  let bagging = 0;
 
-  // place holds the chosen panel's place while none is shown, as tall as
-  // it (side.css): the bag under it never moves, so a double click's second
-  // press lands on the slot the first one picked.
-  const place = h("div", { class: "chosen-place", "aria-hidden": "true" });
-
-  function draw(): void {
-    element.replaceChildren(picked ?? chosen ?? place, bag, keys);
-  }
-
-  function drawPicked(): void {
-    const these = many;
-    picked = these.length > 1 ? renderPicked(these, pickedVerb(these, inBag), () => opts.putPicked?.(these)) : null;
-  }
-
-  // drawChosen draws the chosen panel of the asset it shows again.
-  function drawChosen(): void {
-    if (chosenAsset !== null) chosen = renderChosen(chosenAsset, chosenPack, opts, playingID === chosenAsset.id, inBag(chosenAsset.id));
-  }
-
-  function drawKeys(): void {
-    const x = many.length > 1 ? pickedVerb(many, inBag) : bagVerb(current !== null && inBag(current.id));
-    const rows = (results ? RESULT_KEYS : RESULT_KEYS.slice(0, 1)).map(([k, d]): [string, string] => [k, k === "x" ? x : d]);
-    keys = panel("keys", "keys", null, ...rows.map(([k, d]) => keyRow(k, d)));
-    draw();
-  }
-
-  function openBagged(id: string): void {
-    const a = known.get(id);
-    if (a !== undefined) opts.open(a);
-    else opts.follow(`/a/${encodeURIComponent(id)}`);
-  }
-
-  // pickBagged shows id: its slot selected in the grid when the grid
-  // holds it, else its asset in the chosen panel, no slot selected.
-  function pickBagged(id: string): void {
-    if (opts.pick?.(id) === true) return;
-    const a = known.get(id);
-    if (a !== undefined) side.choose(a);
-  }
-
-  // takeOutAt takes out the index-th held slot's id. from the keyboard
-  // (a click of detail 0) the focus moves to the take out now in its place,
-  // else the one before it, else the bag's heading; a mouse's second click
-  // (a double click) takes out nothing more.
-  function takeOutAt(e: MouseEvent, id: string, index: number, takeOut: (id: string) => void): void {
-    e.stopPropagation();
-    if (e.detail > 1) return;
-    takeOut(id);
-    if (e.detail !== 0) return;
-    (takeOuts[Math.min(index, takeOuts.length - 1)] ?? bagHeading).focus();
-  }
-
-  // heldSlot is the index-th held slot, id's, with its listeners and its
-  // take out, a button in the corner, always shown.
-  function heldSlot(id: string, index: number): HTMLElement {
-    const el = bagSlot(id, known.get(id));
-    el.addEventListener("click", () => pickBagged(id));
-    el.addEventListener("dblclick", () => openBagged(id));
-    const takeOut = opts.takeOut;
-    if (takeOut === undefined) return el;
-    const out = h("button", {
-      type: "button",
-      class: "take-out",
-      title: "take out",
-      "aria-label": "take out",
-      onclick: (e: Event) => takeOutAt(e as MouseEvent, id, index, takeOut),
-      ondblclick: (e: Event) => e.stopPropagation(),
-    }, h("span", { class: "take-out-face" }, icon("remove")));
-    el.append(out);
-    takeOuts.push(out);
-    return el;
-  }
-
-  // takeOuts are the bag's take outs, in order; bagHeading its h2, which
-  // takes the focus when a take out leaves no other.
-  let takeOuts: HTMLElement[] = [];
-  let bagHeading = h("h2", {});
-
-  function drawBag(ids: string[]): void {
-    takeOuts = [];
-    const slots: HTMLElement[] = [];
-    for (let i = 0; i < bagSlotCount(ids.length); i++) slots.push(i < ids.length ? heldSlot(ids[i], i) : bagSlot(null, undefined));
-    const go = h("a", { class: "export-link button frame pressable primary", href: "/export", onclick: (e: Event) => {
-      e.preventDefault();
-      opts.follow("/export");
-    } }, "export to a game");
-    bagHeading = h("h2", { tabindex: "-1" }, "bag");
-    const head = h("div", { class: "heading" }, bagHeading, h("span", { class: "bag-count" }, numberText(ids.length)));
-    bag = h("section", { class: "bag frame" }, head, h("div", { class: "bag-grid" }, ...slots), go);
-    draw();
+  function show(next: Inspector | null): void {
+    shown?.leave();
+    shown = next;
+    element.replaceChildren(...(next === null ? [] : [next.element]));
   }
 
   const side: Side = {
     element,
-    get shown() {
-      return element.isConnected && chosen !== null ? chosenAsset : null;
-    },
     choose(a: Asset | null): void {
       const mine = ++choosing;
-      current = a;
-      drawKeys();
-      if (a === null) {
-        chosen = null;
-        chosenAsset = null;
-        draw();
-        return;
-      }
-      known.set(a.id, a);
-      void side.packOf(a.pack).then((p) => {
-        if (mine !== choosing) return;
-        chosenAsset = a;
-        chosenPack = p;
-        drawChosen();
-        draw();
-      });
+      if (a === null) return show(null);
+      const draw = (full: Asset, p: PackInfo | null) => {
+        if (mine === choosing) show(createInspector(full, p, opts, false));
+      };
+      // a hit carries no tags: the asset is read whole. one gone from the
+      // index meanwhile is shown as the grid holds it.
+      readAsset(a.id, a, side.packOf).then(([full, p]) => draw(full, p), () => draw(a, null));
     },
-    playing(id: string | null): void {
-      playingID = id;
-      if (chosenAsset === null || chosenAsset.kind !== "audio") return;
-      drawChosen();
-      draw();
-    },
+    showBag: () => shown?.showBag(),
     packOf(key: string): Promise<PackInfo | null> {
       let read = packsRead.get(key);
       if (read === undefined) {
-        read = opts.packInfo(key).then(
+        read = packInfo(key).then(
           (p) => p,
           () => {
             packsRead.delete(key);
@@ -243,32 +60,7 @@ export function createSide(opts: SideOptions): Side {
       }
       return read;
     },
-    forgetPacks(): void {
-      packsRead.clear();
-    },
-    showBag(ids: string[]): void {
-      const mine = ++bagging;
-      drawChosen();
-      drawPicked();
-      drawBag(ids);
-      drawKeys();
-      const missing = ids.filter((id) => !known.has(id));
-      if (missing.length === 0) return;
-      void Promise.all(missing.map((id) => opts.asset(id).then((a) => known.set(a.id, a), () => undefined))).then(() => {
-        if (mine === bagging) drawBag(ids);
-      });
-    },
-    showPicked(assets: Asset[]): void {
-      many = assets;
-      drawPicked();
-      drawKeys();
-    },
-    showKeys(on: boolean): void {
-      results = on;
-      drawKeys();
-    },
+    forgetPacks: () => packsRead.clear(),
   };
-  side.showBag([]);
-  side.showKeys(false);
   return side;
 }

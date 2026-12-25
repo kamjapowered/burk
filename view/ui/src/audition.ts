@@ -1,15 +1,19 @@
 // audition.ts: shortlist decisions and the active asset viewer.
-import { updateShortlist, type ShortlistDetail } from "./api";
-import { keyRow, panel } from "./components";
-import { assetFacts } from "./detail";
+import { updateShortlist, type Asset, type ShortlistDetail } from "./api";
+import { panel } from "./components";
+import { shapeText, sizeText } from "./detail";
 import { h } from "./dom";
 import { addToSelection, bagVerb } from "./tray";
 import { viewerOf, type Viewer } from "./viewer";
 
 export interface AuditionPage {
   element: HTMLElement;
-  key: (key: string) => boolean;
   leave: () => void;
+}
+
+// itemFacts are the active asset's facts, a term and a value each.
+function itemFacts(a: Asset): [string, string][] {
+  return [["path", a.path], ["kind", a.kind], ["size", sizeText(a.size)], ["shape", shapeText(a)], ["id", a.id]];
 }
 
 export function audition(
@@ -19,7 +23,6 @@ export function audition(
     has: (id: string) => boolean;
     toggle: (id: string) => void;
     showBag: (ids: string[]) => void;
-    counted: () => void;
   },
 ): AuditionPage {
   let data = initial;
@@ -33,10 +36,10 @@ export function audition(
   const message = h("p", { class: "message" });
   const heading = h("div", { class: "heading" });
   const strip = h("div", { class: "shortlist-items" });
-  const side = h("aside", { class: "audition-side" });
+  const side = h("aside", { class: "side audition-side", "data-zone": "sidebar" });
   const main = h(
     "div",
-    { class: "audition-main" },
+    { class: "audition-main panel frame" },
     heading,
     message,
     ...(data.note
@@ -51,7 +54,6 @@ export function audition(
   const update = async (method: string, suffix: string, body?: object) => {
     try {
       const next = await updateShortlist(data.name, suffix, method, body);
-      opts.counted();
       if (left) return;
       data = next;
       message.replaceChildren();
@@ -71,26 +73,6 @@ export function audition(
     body[which].push(item.id);
     void update("PUT", "/decide", body);
   };
-  const key = (k: string): boolean => {
-    const item = data.items[index];
-    if (k === "Escape") opts.follow("/shortlists");
-    else if (k === "ArrowLeft" || k === "ArrowRight") {
-      index = Math.max(
-        0,
-        Math.min(data.items.length - 1, index + (k === "ArrowLeft" ? -1 : 1)),
-      );
-      message.replaceChildren();
-      draw();
-    } else if (k === "p") decide("pick");
-    else if (k === "r") decide("reject");
-    else if (k === "u") decide("reset");
-    else if (k === " " && viewer?.toggle) viewer.toggle();
-    else if (k === "x" && item?.asset) {
-      opts.toggle(item.id);
-      draw();
-    } else return false;
-    return true;
-  };
   const button = (label: string, click: () => void, disabled = false) => {
     const b = h(
       "button",
@@ -107,11 +89,10 @@ export function audition(
       viewer?.leave();
       viewer = null;
       activeID = item?.id;
-      const next = item?.asset
-        ? (viewer = viewerOf(item.asset, {
-            failed: fail,
-            playable: () => draw(),
-          })).element
+      viewer = item?.asset ? viewerOf(item.asset, { failed: fail }) : null;
+      if (viewer?.controls && item?.asset?.kind !== "image") viewer.element.append(viewer.controls);
+      const next = viewer
+        ? viewer.element
         : h(
             "div",
             { class: "viewer frame none" },
@@ -122,29 +103,8 @@ export function audition(
       else main.insertBefore(next, strip);
       preview = next;
     }
-    const keys = panel("keys", "keys", null);
-    const drawKeys = () => {
-      keys.replaceChildren(
-        h("div", { class: "heading" }, h("h2", {}, "keys")),
-        ...[
-          ["←", "previous"],
-          ["→", "next"],
-          ...(!data.closed
-            ? [
-                ["p", "pick"],
-                ["r", "reject"],
-                ["u", "reset"],
-              ]
-            : []),
-          ...(viewer?.toggle ? [["space", "play"]] : []),
-          ...(item?.asset ? [["x", bagVerb(opts.has(item.id))]] : []),
-          ["esc", "back"],
-        ].map(([k, v]) => keyRow(k, v)),
-      );
-    };
-    drawKeys();
     const facts = item?.asset
-      ? assetFacts(item.asset).map(([k, v]) =>
+      ? itemFacts(item.asset).map(([k, v]) =>
           h(
             "div",
             { class: "shortlist-fact" },
@@ -156,7 +116,6 @@ export function audition(
     const itemPanel = panel(
       "shortlist-item",
       "item",
-      null,
       ...facts,
       h(
         "div",
@@ -186,7 +145,6 @@ export function audition(
     const summary = panel(
       "shortlist-summary",
       "shortlist",
-      null,
       h("p", {}, counts),
       button("send picked to bag", () => {
         for (const i of data.items)
@@ -225,12 +183,11 @@ export function audition(
       ),
     );
     strip.replaceChildren(...rows);
-    side.replaceChildren(itemPanel, summary, keys);
+    side.replaceChildren(itemPanel, summary);
   };
   draw();
   return {
     element,
-    key,
     leave: () => {
       left = true;
       viewer?.leave();

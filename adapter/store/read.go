@@ -35,7 +35,25 @@ func (s *Store) Packs() ([]model.Pack, error) {
 
 // Assets returns the assets of the pack whose key is pack, sorted by path.
 func (s *Store) Assets(pack string) ([]model.Asset, error) {
-	rows, err := s.db.Query(`SELECT `+assetColumns+` FROM assets a WHERE a.pack = ? ORDER BY a.path`, pack)
+	return s.assetsOf(pack, `ORDER BY a.path`)
+}
+
+// Samples returns at most n assets of the pack whose key is pack, its images
+// first, each part by path. each part is read off an index up to its limit:
+// one sort by kind would read the whole pack.
+func (s *Store) Samples(pack string, n int) ([]model.Asset, error) {
+	out, err := s.assetsOf(pack, `AND a.kind = ? ORDER BY a.path LIMIT ?`, string(model.KindImage), n)
+	if err != nil || len(out) == n {
+		return out, err
+	}
+	rest, err := s.assetsOf(pack, `AND a.kind != ? ORDER BY a.path LIMIT ?`, string(model.KindImage), n-len(out))
+	return append(out, rest...), err
+}
+
+// assetsOf returns the assets of the pack whose key is pack that rest, the
+// sql after its condition, keeps, in the order it gives.
+func (s *Store) assetsOf(pack, rest string, args ...any) ([]model.Asset, error) {
+	rows, err := s.db.Query(`SELECT `+assetColumns+` FROM assets a WHERE a.pack = ? `+rest, append([]any{pack}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("list assets of %s: %w", pack, err)
 	}

@@ -40,14 +40,33 @@ type SearchResult struct {
 	Next   string         `json:"next,omitempty"`
 }
 
-// Pack is a pack, in /api/packs: its key, what --pack and pack= take, its
-// name, and how many assets it holds itself (a zip nested in it counts its
-// own): the bar's coins are their sum, its jars the packs.
+// Pack is what names a pack: its key, what --pack and pack= take, its name,
+// and how many assets it holds itself (a zip nested in it counts its own).
 type Pack struct {
 	Key    string `json:"key"`
 	Name   string `json:"name"`
 	Assets int    `json:"assets"`
 	Error  string `json:"error,omitempty"` // why it could not be read
+}
+
+// PackRow is a pack in /api/packs, all a row of the packs view shows: a
+// Pack's fields, its size, its assets counted by kind, its licence, null
+// until confirmed, and up to 4 of its own assets, images first, by path.
+type PackRow struct {
+	Key     string         `json:"key"`
+	Name    string         `json:"name"`
+	Assets  int            `json:"assets"`
+	Size    int64          `json:"size"`
+	Kinds   map[string]int `json:"kinds"`
+	Licence *Licence       `json:"licence"`
+	Samples []PackSample   `json:"samples"`
+	Error   string         `json:"error,omitempty"` // why it could not be read
+}
+
+// PackSample is one of a pack's own assets, for its thumbnail.
+type PackSample struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
 }
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.

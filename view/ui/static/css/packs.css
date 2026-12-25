@@ -1,0 +1,239 @@
+/* the packs view (decisions/0033 §7): a row per pack, and the selected
+   one's sidebar. */
+
+.pack-list {
+  flex: 1;
+  min-height: 0;
+  margin: calc(-1 * var(--space-s)) calc(-1 * var(--space-m)) calc(-1 * var(--space-m)) calc(-1 * var(--space-s));
+  padding-right: var(--space-s);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* a row: the thumbnail, the name, then the count, size and mark in columns */
+.pack-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 104px 64px 176px;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pack-row:hover .pack-name {
+  color: var(--accent);
+}
+
+.pack-row.selected {
+  background: var(--tile);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.pack-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pack-thumb.frame {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.pack-thumb[data-thumb="mosaic"] {
+  display: grid;
+  grid-template: repeat(2, 16px) / repeat(2, 16px);
+  place-content: center;
+  place-items: center;
+  gap: 2px;
+}
+
+.pack-thumb img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* fewer than four images make no mosaic: the first alone, larger */
+.pack-thumb.single {
+  grid-template: 32px / 32px;
+}
+
+.pack-thumb.single img {
+  width: 32px;
+  height: 32px;
+}
+
+.pack-thumb[data-thumb="mosaic"] .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pack-thumb[data-thumb="broken"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pack-thumb .icon-remove {
+  width: 24px;
+  height: 24px;
+}
+
+.pack-words {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pack-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--ui);
+}
+
+.pack-error {
+  font: var(--small);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.pack-count,
+.pack-size {
+  font: var(--body);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pack-licence {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.pack-status.mark.frame {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-color: var(--new);
+  color: var(--new);
+}
+
+.pack-status.unconfirmed.frame {
+  border-color: var(--edge);
+  color: var(--muted);
+}
+
+.pack-status.broken.frame {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* the sidebar: four samples, the name, the tags, the licence, open pack */
+.pack-chosen {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+}
+
+.pack-samples {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, 69px);
+  gap: var(--space-s);
+}
+
+.pack-sample.frame {
+  width: 69px;
+  height: 69px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--tile);
+  color: var(--muted);
+}
+
+.pack-sample.empty {
+  background-color: transparent;
+}
+
+.pack-sample img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pack-sample.model img {
+  image-rendering: auto;
+}
+
+.pack-about {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* the licence: a file and a label to confirm, or what was confirmed */
+.licence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.licence-choice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.licence-choice .field {
+  flex: 1;
+}
+
+.licence-choice .button {
+  box-sizing: border-box;
+  height: 32px;
+}
+
+.licence-read:empty {
+  display: none;
+}
+
+:is(.licence-file, .candidate-file) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.candidate-file {
+  padding: 10px;
+}

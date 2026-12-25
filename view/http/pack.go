@@ -127,14 +127,11 @@ func (s *server) answerPack(w http.ResponseWriter, key string) {
 func packInfoOf(p model.PackInfo) PackInfo {
 	out := PackInfo{
 		Key: p.Key, Name: p.Name, Kind: string(p.Kind), Size: p.Size,
-		Assets: p.Assets, Kinds: map[string]int{}, Tags: append([]string{}, p.Tags...),
+		Assets: p.Assets, Kinds: kindsOf(p.Kinds), Tags: append([]string{}, p.Tags...),
 		IDs: map[string]string{}, Error: p.Error,
 	}
-	for k, n := range p.Kinds {
-		out.Kinds[string(k)] = n
-	}
 	if p.Licence != nil {
-		out.Licence = &Licence{File: p.Licence.File, None: p.Licence.File == "", Label: p.Licence.Label}
+		out.Licence = licenceOf(p.Licence)
 		if p.Licence.File != "" {
 			out.IDs[p.Licence.File] = model.NewAsset(p.Key, p.Licence.File, 0).ID
 		}
@@ -146,4 +143,33 @@ func packInfoOf(p model.PackInfo) PackInfo {
 		out.IDs[c] = model.NewAsset(p.Key, c, 0).ID
 	}
 	return out
+}
+
+// packRowOf is p's json shape in /api/packs.
+func packRowOf(p model.PackRow) PackRow {
+	out := PackRow{
+		Key: p.Key, Name: p.Name, Assets: p.Assets, Size: p.Size, Kinds: kindsOf(p.Kinds),
+		Licence: licenceOf(p.Licence), Samples: make([]PackSample, 0, len(p.Samples)), Error: p.Error,
+	}
+	for _, a := range p.Samples {
+		out.Samples = append(out.Samples, PackSample{ID: a.ID, Kind: string(a.Kind)})
+	}
+	return out
+}
+
+// kindsOf is counts by the kinds' json names.
+func kindsOf(counts map[model.Kind]int) map[string]int {
+	out := make(map[string]int, len(counts))
+	for k, n := range counts {
+		out[string(k)] = n
+	}
+	return out
+}
+
+// licenceOf is l's json shape, nil when the owner confirmed none.
+func licenceOf(l *model.Licence) *Licence {
+	if l == nil {
+		return nil
+	}
+	return &Licence{File: l.File, None: l.File == "", Label: l.Label}
 }

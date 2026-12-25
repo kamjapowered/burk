@@ -3,16 +3,11 @@ import { fetchShortlists, loadShortlist } from "./api";
 import { audition, type AuditionPage } from "./audition";
 import { h } from "./dom";
 
-export async function shortlistCount(): Promise<number> {
-  return (await fetchShortlists()).shortlists.length;
-}
-
 export interface ShortlistScreenOptions {
   follow: (path: string) => void;
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   showBag: (ids: string[]) => void;
-  counted: () => void;
 }
 
 // loadShortlistScreen loads either the shortlist index (name null) or an audition screen.
@@ -72,7 +67,7 @@ export async function shortlistList(
   await draw();
   return h(
     "section",
-    { class: "shortlists" },
+    { class: "shortlists panel frame" },
     h("h1", {}, "shortlists"),
     h("label", {}, toggle, " include closed"),
     error,

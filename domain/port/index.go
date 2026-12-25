@@ -33,6 +33,9 @@ type Index interface {
 	// KindCounts returns how many assets of each kind the pack with key
 	// holds. a kind it holds none of is absent.
 	KindCounts(key string) (map[model.Kind]int, error)
+	// Samples returns at most n assets of the pack with key, its images
+	// first, each part by path. a zip nested in it holds its own.
+	Samples(key string, n int) ([]model.Asset, error)
 	// Counts returns how many packs and assets the index holds.
 	Counts() (packs, assets int, err error)
 	// Clear empties the index.

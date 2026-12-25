@@ -115,21 +115,21 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// packs is GET /api/packs: every pack, nested zips included, by key, for
-// the pack filter, each with its own asset count, for the bar.
+// packs is GET /api/packs: every pack, nested zips included, by key, each
+// with all a row of the packs view shows.
 func (s *server) packs(w http.ResponseWriter, r *http.Request) {
 	if err := s.refresh(); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	packs, err := s.x.Packs()
+	rows, err := s.x.PackRows()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := make([]Pack, 0, len(packs))
-	for _, p := range packs {
-		out = append(out, Pack{Key: p.Key, Name: p.Name, Assets: p.Assets, Error: p.Error})
+	out := make([]PackRow, 0, len(rows))
+	for _, p := range rows {
+		out = append(out, packRowOf(p))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

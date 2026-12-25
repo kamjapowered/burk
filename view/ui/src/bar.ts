@@ -1,10 +1,11 @@
-// bar.ts: the search's parts: its words, its kind tabs, its tag mark and
-// the pack filter, and the search they hold. the search lives
+// bar.ts: the search's parts: its words, its kind tabs, its pack and tag
+// tokens, and the search they hold. the search lives
 // in the page's url (/?q=…&kind=…&pack=…&tag=…), so back, forward, a reload and a
 // pasted link all show it again.
-import { KINDS, type Pack, type SearchQuery } from "./api";
+import { KINDS, type SearchQuery } from "./api";
 import { icon, type IconName } from "./components";
 import { h } from "./dom";
+import { tabList } from "./tabs";
 
 // queryOfURL is the search the url's query string holds (location.search,
 // its ? included or not): q, and kind, pack and tag when they are set and
@@ -29,27 +30,6 @@ export function urlOfQuery(q: SearchQuery): string {
   if (q.pack !== undefined && q.pack !== "") params.set("pack", q.pack);
   if (q.tag !== undefined && q.tag !== "") params.set("tag", q.tag);
   return `/?${params}`;
-}
-
-// renderPackFilter is the pack filter: a select.pack-filter whose first
-// option, value "", is all packs, then an option per pack, its value the
-// key and its text the name (an unreadable pack's says so), the selected
-// one marked selected. a change
-// picks the chosen key, or none (undefined) for every pack.
-export function renderPackFilter(packs: Pack[], selected: string | undefined, pick: (key: string | undefined) => void): HTMLElement {
-  const option = (value: string, text: string) =>
-    h("option", value === (selected ?? "") ? { value, selected: "" } : { value }, text);
-  const select = h(
-    "select",
-    {
-      class: "pack-filter",
-      "aria-label": "pack",
-      onchange: () => pick(select.value === "" ? undefined : select.value),
-    },
-    option("", "all packs"),
-    ...packs.map((p) => option(p.key, p.error === undefined ? p.name : `${p.name} (unreadable)`)),
-  );
-  return select;
 }
 
 // numberText is a number as the screen writes it: thousands grouped with a
@@ -81,39 +61,24 @@ export function nothingText(q: string): string {
   return `nothing matches “${q}”`;
 }
 
-// RESULTS_ID is the id of the panel the kind tabs control (role=tabpanel).
-export const RESULTS_ID = "results";
-
-// renderTabs is the kind tabs: a .tabs[role=tablist] of button.tab.frame
-// [role=tab], data-kind all then each kind of KINDS, each its icon, a
-// .tab-label and a .tab-count (its kind's count, all their sum); the
-// selected one (all when no kind) aria-selected="true" and .tab-on. a click
-// on a kind's tab picks it; on the all tab, none (undefined).
+// renderTabs is the kind tabs, data-kind all then each kind of KINDS, each
+// with its glyph and its count (all their sum), the selected one (all when
+// no kind) on. a click on a kind's tab picks it; on the all tab, none
+// (undefined).
 export function renderTabs(counts: Record<string, number>, selected: string | undefined, pick: (kind: string | undefined) => void): HTMLElement {
   const all = KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0);
-  const tab = (kind: IconName, count: number, picks: string | undefined) => {
-    const on = picks === selected;
-    return h(
-      "button",
-      {
-        type: "button",
-        role: "tab",
-        class: on ? "tab frame tab-on" : "tab frame",
-        "data-kind": kind,
-        "aria-selected": on ? "true" : "false",
-        "aria-controls": RESULTS_ID,
-        onclick: () => pick(picks),
-      },
-      icon(kind),
-      h("span", { class: "tab-label" }, kind),
-      h("span", { class: "tab-count" }, numberText(count)),
-    );
-  };
+  const tab = (kind: IconName, count: number, picks: string | undefined) => ({ name: kind, count, on: picks === selected, pick: () => pick(picks), icon: icon(kind) });
+  return tabList("kind", "data-kind", [tab("all", all, undefined), ...KINDS.map((k) => tab(k, counts[k] ?? 0, k))]);
+}
+
+// renderPackToken is the pack filter as a token of the search: button.mark
+// [data-token=pack], the pack's name and the remove glyph; a click removes it.
+export function renderPackToken(name: string, clear: () => void): HTMLElement {
   return h(
-    "div",
-    { class: "tabs", role: "tablist", "aria-label": "kind" },
-    tab("all", all, undefined),
-    ...KINDS.map((k) => tab(k, counts[k] ?? 0, k)),
+    "button",
+    { type: "button", class: "token mark frame", "data-token": "pack", title: `only the pack ${name}`, "aria-label": `remove the pack ${name}`, onclick: () => clear() },
+    h("span", { class: "token-text" }, name),
+    icon("remove"),
   );
 }
 
@@ -129,13 +94,14 @@ export function renderTagMark(tag: string | undefined, clear: () => void): HTMLE
       "button",
       {
         type: "button",
-        class: "mark frame tag-mark",
+        class: "token mark frame tag-mark",
+        "data-token": "tag",
         "data-tag": tag,
-        title: `only assets tagged ${tag}: click to search them all`,
+        title: `only assets tagged ${tag}`,
         "aria-label": `remove the tag ${tag}`,
         onclick: () => clear(),
       },
-      tag,
+      h("span", { class: "token-text" }, tag),
       icon("remove"),
     ),
   );

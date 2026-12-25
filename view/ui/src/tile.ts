@@ -1,7 +1,7 @@
 // tile.ts: one slot of the grid (decisions/0013): a 128 px framed face over
 // the file's name. the class stays "tile", the grid's word for it.
 import type { Asset } from "./api";
-import { icon } from "./components";
+import { icon, kindIcon, sprite } from "./components";
 import { h } from "./dom";
 import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
@@ -105,7 +105,9 @@ export function markTile(el: HTMLElement, selected: boolean, inBag: boolean): vo
 
 // bagMark is the bag's sprite in a slot's corner: the asset is in the bag.
 function bagMark(): HTMLElement {
-  return h("span", { class: "sprite sprite-bag bag-mark", title: "in the bag" });
+  const mark = sprite("bag");
+  mark.setAttribute("class", "sprite sprite-bag bag-mark");
+  return mark;
 }
 
 // renderTile is the slot of a, the index-th hit: an a.tile linking to its
@@ -123,4 +125,12 @@ export function renderTile(a: Asset, index: number, inBag = false, thumbs?: Thum
   );
   if (inBag) markTile(el, false, true);
   return el;
+}
+
+// bagFace is what a small slot shows of a: an image its thumbnail on the
+// checkerboard, a font Aa, anything else its kind's glyph.
+export function bagFace(a: Asset): Node {
+  if (a.kind === "image") return thumbOf(a, baseName(a.path), 40);
+  if (a.kind === "font") return h("span", { class: "bag-font" }, "Aa");
+  return kindIcon(a.kind);
 }

@@ -31,14 +31,3 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   return el;
 }
-
-// focusedKey says whether e belongs to what has the focus rather than to
-// the page: any key typed into a field, space and enter on a button or link.
-// a grid's slot is a link a click leaves focused, but its keys are the
-// page's: enter opens it in the app, space plays it.
-export function focusedKey(e: KeyboardEvent): boolean {
-  const t = e.target;
-  if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return true;
-  const link = t instanceof HTMLAnchorElement && !t.classList.contains("tile");
-  return (e.key === " " || e.key === "Enter") && (t instanceof HTMLButtonElement || link);
-}

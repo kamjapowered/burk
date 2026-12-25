@@ -3,21 +3,20 @@
 // once as its thumbnail (decisions/0032). only
 // this bundle imports three.js; app.js loads it when a model is opened.
 import {
-  AnimationMixer, Box3, DirectionalLight, HemisphereLight, Line, Mesh, PerspectiveCamera, Points, Scene, SkinnedMesh,
+  AnimationMixer, Box3, DirectionalLight, HemisphereLight, Line, LoopOnce, LoopRepeat, Mesh, PerspectiveCamera, Points, Scene, SkinnedMesh,
   Sphere, Texture, Timer, Vector3, WebGLRenderer, type AnimationAction, type Object3D,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadModel } from "./model_load";
 
-// ModelScene is a model on screen. clips is empty for a static one.
+// ModelScene is a model on screen, its first clip playing over and over.
+// clips are its clips' names, none for a static one.
 export interface ModelScene {
-  readonly clips: { name: string; seconds: number }[];
+  readonly clips: string[];
   readonly playing: boolean;
-  readonly time: number; // seconds into the clip
-  readonly seconds: number; // the clip's length
-  toggle(): void;
+  toggle(): void; // plays or pauses; a clip that ended starts over
   select(clip: number): void;
-  seek(share: number): void;
+  loop(on: boolean): void; // whether a clip starts over at its end
   dispose(): void;
 }
 
@@ -95,8 +94,8 @@ function squareOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return square;
 }
 
-// openScene draws the model of data into stage, calling drawn every frame.
-// it rejects on a model that does not load; aborted, it makes no context. a
+// openScene draws the model of data into stage; ended is called when a clip
+// that does not loop stops at its end. it rejects on a model that does not load; aborted, it makes no context. a
 // frame that does not draw ends the scene, disposed, and is told to failed.
 // shot, when given, gets a thumbnail of the first frame drawn.
 export async function openScene(
@@ -104,7 +103,7 @@ export async function openScene(
   data: ArrayBuffer,
   format: "glb" | "fbx",
   signal: AbortSignal,
-  drawn: () => void,
+  ended: () => void,
   failed: (e: unknown) => void,
   shot?: (png: Blob) => void,
 ): Promise<ModelScene> {
@@ -132,12 +131,24 @@ export async function openScene(
   const mixer = new AnimationMixer(object);
   let action: AnimationAction | null = null;
   let playing = clips.length > 0;
+  let looping = true;
+  // turn makes the clip loop or not; its last pose is held at its end.
+  const turn = () => {
+    if (action === null) return;
+    action.setLoop(looping ? LoopRepeat : LoopOnce, looping ? Infinity : 1);
+    action.clampWhenFinished = true;
+  };
   const select = (i: number) => {
     mixer.stopAllAction();
-    action = mixer.clipAction(clips[i]!);
+    action = mixer.clipAction(clips[i]!).reset();
+    turn();
     action.play();
     mixer.update(0);
   };
+  mixer.addEventListener("finished", () => {
+    playing = false;
+    ended();
+  });
   if (clips.length > 0) select(0);
   controls.target.copy(frame(object, camera));
   controls.update();
@@ -168,7 +179,6 @@ export async function openScene(
         // a png the canvas does not give leaves the thumbnail to the grid.
         pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
       }
-      drawn();
     } catch (e) {
       dispose();
       failed(e);
@@ -177,25 +187,19 @@ export async function openScene(
   request = requestAnimationFrame(tick);
 
   return {
-    clips: clips.map((c, i) => ({ name: c.name || `clip ${i + 1}`, seconds: c.duration })),
+    clips: clips.map((c, i) => c.name || `clip ${i + 1}`),
     get playing() {
       return playing;
     },
-    get time() {
-      return action?.time ?? 0;
-    },
-    get seconds() {
-      return action?.getClip().duration ?? 0;
-    },
     toggle() {
       playing = !playing;
+      // a clip that ended is paused at its last pose.
+      if (playing && action?.paused === true) action.reset().play();
     },
     select,
-    seek(share) {
-      if (action === null) return;
-      // the clip's very end wraps to its start.
-      action.time = Math.min(0.999, Math.max(0, share)) * action.getClip().duration;
-      mixer.update(0);
+    loop(on) {
+      looping = on;
+      turn();
     },
     dispose,
   };

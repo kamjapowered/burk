@@ -69,6 +69,18 @@ type PackInfo struct {
 	Candidates []string // the files that may be its licence, best first
 }
 
+// SampleCount is how many of its own assets a PackRow shows at most.
+const SampleCount = 4
+
+// PackRow is a pack as a list of packs shows it: the pack, how many of its
+// assets are of each kind, its licence, and a few of its own assets.
+type PackRow struct {
+	Pack
+	Kinds   map[Kind]int
+	Licence *Licence // the owner's confirmation; nil when there is none
+	Samples []Asset  // at most SampleCount, images first, then by path
+}
+
 // Licence is the owner's confirmation of a pack's licence: the file inside
 // the pack that holds it, or none, and an optional label.
 type Licence struct {

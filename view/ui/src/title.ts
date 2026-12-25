@@ -1,11 +1,10 @@
 // title.ts: the page title each screen sets (decisions/0024): what the
 // screen shows, then " · burk". a search names its words, else its tag,
 // else every asset; its pack and kind never change it. route sets it
-// before anything loads; an asset or pack not known then is named once read.
+// before anything loads; an asset not known then is named once read.
 import type { Asset, Pack } from "./api";
 import { assetOfPath } from "./asset_step";
 import { queryOfURL } from "./bar";
-import { keyOfPackPath } from "./pack";
 import { baseName } from "./tile";
 
 // APP is the title while a screen's name is not known yet.
@@ -31,19 +30,15 @@ export function searchTitle(search: string): string {
 }
 
 // routeTitle is the title of the screen at pathname and search: an asset's
-// when held is it (the grid's selected asset), a pack's when packs lists
-// it, else APP until it is read.
+// when held is it (the grid's selected asset), else APP until it is read; a
+// view's name; a search's, its words else its tag.
 export function routeTitle(pathname: string, search: string, packs: Pack[], held: Asset | null): string {
   const id = assetOfPath(pathname);
   if (id !== "") return held?.id === id ? assetTitle(held) : APP;
-  const key = keyOfPackPath(pathname);
-  if (key !== null) {
-    const name = packs.find((p) => p.key === key)?.name;
-    return name === undefined ? APP : titled(name);
-  }
   if (pathname === "/shortlists") return titled("shortlists");
   if (pathname.startsWith("/shortlists/")) return titled(shortlistName(pathname));
   if (pathname === "/export") return titled("export");
+  if (pathname === "/packs" || pathname === "/settings") return titled(pathname.slice(1));
   return searchTitle(search);
 }
 

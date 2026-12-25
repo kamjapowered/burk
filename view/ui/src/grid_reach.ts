@@ -1,8 +1,7 @@
 // grid_reach.ts: reaching a hit past the grid's loaded pages: seek walks to
-// an id (decisions/0021), hitAt to an index (asset_step.ts, decisions/0022).
-// both fetch one page at a time through Reach, the grid's narrow side: the
-// cursors are keysets, so the pages cannot be asked in parallel.
-import type { Asset } from "./api";
+// an id (decisions/0021), one page at a time through Reach, the grid's
+// narrow side: the cursors are keysets, so the pages cannot be asked in
+// parallel.
 
 // Reaching is what the grid offers of it (grid.ts's Grid).
 export interface Reaching {
@@ -11,15 +10,11 @@ export interface Reaching {
   // meanwhile, or going (when given) says to stop.
   seek(id: string, going?: () => boolean): Promise<number>;
   indexOf(id: string): number; // the loaded hit holding id's index, -1 for none
-  // hitAt is the hit at index, the pages up to it fetched one at a time
-  // (page's limit); null when the search has none there or another came.
-  hitAt(index: number): Promise<Asset | null>;
 }
 
 // Reach is what of the grid reaching needs.
 export interface Reach {
   indexOf(id: string): number; // the loaded hit holding id's index, -1 for none
-  loaded(index: number): Asset | null; // the loaded hit at index, null for none
   // more fetches the page of limit after the loaded hits, or waits for the
   // one in flight; false when the search has no more.
   more(limit: number): Promise<boolean>;
@@ -43,16 +38,5 @@ export async function seekIn(r: Reach, id: string, limit: number, going: () => b
     }
   } finally {
     if (mine === r.search()) r.seeking(false);
-  }
-}
-
-// hitAtIn fetches pages of limit until one reaches index and says its hit:
-// null when the search has none there, or another search came meanwhile.
-export async function hitAtIn(r: Reach, index: number, limit: number): Promise<Asset | null> {
-  const mine = r.search();
-  for (;;) {
-    const hit = r.loaded(index);
-    if (hit !== null || index < 0) return hit;
-    if (!(await r.more(limit)) || mine !== r.search()) return null;
   }
 }

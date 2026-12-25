@@ -1,9 +1,9 @@
-// asset_copy.ts: the asset page's copy buttons (decisions/0024): its id, and
-// the burk export line an agent runs for it. the clipboard is a secure
+// asset_copy.ts: the sidebar's copy (decisions/0024): the burk export line an
+// agent runs for the asset, its id in it. the clipboard is a secure
 // context's, which localhost is (decisions/0007); a refused write is said
-// on the page's error line.
+// on the sidebar's error line.
 import type { Asset } from "./api";
-import { h } from "./dom";
+import { h, type Child } from "./dom";
 
 // COPIED_MS is how long a copy button says copied before its own words again.
 export const COPIED_MS = 1500;
@@ -32,25 +32,32 @@ export function exportLine(a: Asset, game: string, folder = ""): string {
   return a.kind === "other" ? `${line} --to ${FOLDER_HOLE}` : line;
 }
 
-// Copies is the asset page's copy buttons; leave stops what they started.
+// Copies is the copy buttons; leave stops what they started.
 export interface Copies {
   readonly element: HTMLElement;
   leave(): void;
 }
 
-// CopyButton is one copy button: its class, its words, what it copies.
-export type CopyButton = [cls: string, text: string, value: () => string];
+// CopyButton is one copy button: its class, its words, what it copies, and
+// the glyph it shows in place of its words, which then name it.
+export type CopyButton = [cls: string, text: string, value: () => string, glyph?: () => Node];
 
 // createCopies is div.actions.copies: a framed, pressable button per one of
 // buttons. a press puts its value on the clipboard, then it says copied for
-// COPIED_MS; failed gets what went wrong when the clipboard refuses. once
+// COPIED_MS, one with a glyph by its class copied alone; failed gets what went wrong when the clipboard refuses. once
 // left, nothing changes and nothing is said.
 export function createCopies(buttons: CopyButton[], failed: (text: string) => void): Copies {
   let left = false;
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  const make = ([cls, text, value]: CopyButton) => {
+  const make = ([cls, text, value, glyph]: CopyButton) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const button = h("button", { type: "button", class: `${cls} button frame pressable`, onclick: () => {
+    const look = `${cls} ${glyph === undefined ? "button frame pressable" : "icon-button frame"}`;
+    const say = (copied: boolean) => {
+      if (glyph === undefined) button.replaceChildren(copied ? "copied" : text);
+      else button.setAttribute("class", copied ? `${look} copied` : look);
+    };
+    const face: Child = glyph === undefined ? text : glyph();
+    const button = h("button", { type: "button", class: look, "aria-label": text, title: text, onclick: () => {
       const clipboard = (navigator as { clipboard?: Clipboard }).clipboard;
       if (clipboard === undefined) {
         failed(NO_CLIPBOARD);
@@ -63,15 +70,15 @@ export function createCopies(buttons: CopyButton[], failed: (text: string) => vo
             if (left) return;
             if (timer !== undefined) timers.delete(timer);
             clearTimeout(timer);
-            button.replaceChildren("copied");
-            timer = setTimeout(() => button.replaceChildren(text), COPIED_MS);
+            say(true);
+            timer = setTimeout(() => say(false), COPIED_MS);
             timers.add(timer);
           },
           (e: unknown) => {
             if (!left) failed(`could not copy: ${e instanceof Error ? e.message : String(e)}`);
           },
         );
-    } }, text);
+    } }, face);
     return button;
   };
   const element = h("div", { class: "actions copies" }, ...buttons.map(make));

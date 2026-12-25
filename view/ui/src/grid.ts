@@ -10,7 +10,7 @@ import {
 } from "./grid_layout";
 import { listenTile } from "./grid_mouse";
 import { createPicking } from "./grid_pick";
-import { hitAtIn, seekIn, type Reach, type Reaching } from "./grid_reach";
+import { seekIn, type Reach, type Reaching } from "./grid_reach";
 import type { ThumbQueue } from "./thumb_queue";
 import { markTile, renderTile } from "./tile";
 
@@ -22,10 +22,9 @@ export {
 
 // GridOptions are what a grid calls out to.
 export interface GridOptions {
-  open: (a: Asset) => void; // enter on the selected tile, or a double click on one
+  open: (a: Asset) => void; // a double click on a tile, or Enter given to key
   counted?: (total: number) => void; // a fetched page's total, which a restart may change
   chosen?: (a: Asset | null) => void; // the selected tile's asset, each time the selection changes
-  picked?: (assets: Asset[]) => void; // the picked tiles' assets, in the grid's order, each time they change
   inBag?: (id: string) => boolean; // whether a tile carries the bag's mark; none when left out
   thumbs?: ThumbQueue; // draws the models' missing thumbnails; none are when left out
   tiles?: Tiles; // TILES when left out
@@ -61,25 +60,13 @@ export interface Grid extends Reaching {
   // selectID selects the loaded tile holding id, scrolled into view, and
   // says whether one does; when none does, the selection is dropped.
   selectID(id: string): boolean;
-  // picked are the picked tiles' assets in the grid's order: the range
-  // from the anchor (the last plain selection) to the selected tile, one
-  // with no range, none with nothing selected.
-  readonly picked: Asset[];
-  // extend picks the tiles from the anchor to index, index selected; with
-  // no anchor it selects index alone.
-  extend(index: number): void;
-  // collapse makes a range picked its selected tile alone, and says
-  // whether there was one (grid_pick.ts).
-  collapse(): boolean;
   // picks counts the selections made: select, selectID, a click, a key.
   readonly picks: number;
   // markBag draws the bag's mark again on the drawn tiles, as inBag says.
   markBag(): void;
   // key handles an arrow (moveSelection, then scrollToShow the selected
-  // tile; extend, with shift, picks from the anchor to it), Enter (opens
-  // the selected tile) or Escape (a range picked collapses to its selected
-  // tile), and says whether it did.
-  key(key: string, extend?: boolean): boolean;
+  // tile) or Enter (opens the selected tile), and says whether it did.
+  key(key: string): boolean;
 }
 
 // viewOfGrid is what the grid's scroller el shows now: its scroll, its
@@ -119,11 +106,10 @@ export function createGrid(opts: GridOptions): Grid {
 
   const inBag = opts.inBag ?? (() => false);
 
-  // the selection and the range picked; every picked tile is drawn selected.
-  const picking = createPicking({ hits: () => hits, marked: markAll, chosen: opts.chosen, picked: opts.picked });
+  const picking = createPicking({ hits: () => hits, marked: markAll, chosen: opts.chosen });
 
   function markAll(): void {
-    for (const [i, el] of drawn) markTile(el, picking.isPicked(i), inBag(hits[i].id));
+    for (const [i, el] of drawn) markTile(el, i === picking.selected, inBag(hits[i].id));
   }
 
   function clear(): void {
@@ -156,8 +142,8 @@ export function createGrid(opts: GridOptions): Grid {
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
-      listenTile(el, i, { select: picking.select, extend: picking.extend, open: (index) => opts.open(hits[index]) });
-      markTile(el, picking.isPicked(i), inBag(hits[i].id));
+      listenTile(el, i, { select: picking.select, open: (index) => opts.open(hits[index]) });
+      markTile(el, i === picking.selected, inBag(hits[i].id));
       rows.appendChild(el);
       drawn.set(i, el);
     }
@@ -220,7 +206,6 @@ export function createGrid(opts: GridOptions): Grid {
   // reach is the grid as grid_reach.ts walks it past the loaded pages.
   const reach: Reach = {
     indexOf,
-    loaded: (index) => (index >= 0 && index < hits.length ? hits[index] : null),
     async more(limit: number): Promise<boolean> {
       if (cursor === undefined && fetching === null) return false;
       await (fetching ?? (fetching = fetchNext(cursor ?? "", limit)));
@@ -258,11 +243,6 @@ export function createGrid(opts: GridOptions): Grid {
     get picks() {
       return picking.picks;
     },
-    get picked() {
-      return picking.picked;
-    },
-    extend: picking.extend,
-    collapse: picking.collapse,
     get selectedAsset() {
       return hits[picking.selected] ?? null;
     },
@@ -289,18 +269,16 @@ export function createGrid(opts: GridOptions): Grid {
     },
     seek: (id: string, going = () => true) => seekIn(reach, id, maxPage, going),
     indexOf,
-    hitAt: (index: number) => hitAtIn(reach, index, page),
     markBag: markAll,
-    key(key: string, extend = false): boolean {
+    key(key: string): boolean {
       const selected = picking.selected;
       if (key === "Enter") {
         if (selected < 0) return false;
         opts.open(hits[selected]);
         return true;
       }
-      if (key === "Escape") return picking.collapse();
       if (!ARROWS.has(key) || hits.length === 0) return false;
-      (extend ? picking.extend : picking.select)(moveSelection(selected, key, columns(), hits.length));
+      picking.select(moveSelection(selected, key, columns(), hits.length));
       reveal();
       return true;
     },
