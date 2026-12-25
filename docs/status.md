@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.3` (unified bag — selected & to review). `m22.1` (`milestones/m22.1.md`) and `m22.2` (`milestones/m22.2.md`) are closed.
+active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.4` (`settings` view). `m22.1` (`milestones/m22.1.md`), `m22.2` (`milestones/m22.2.md`), and `m22.3` (`milestones/m22.3.md`, unified `bag` + CC0 `monogram` font) are closed.
 
 ## where things are
 
@@ -15,4 +15,4 @@ active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.3
 
 ## open issues
 
-`0004`, `0005`, `0006`, `0007`, `0008`, `0009`, `0010`, `0011` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`.)
+`0004`, `0005`, `0009`, `0010`, `0011` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
