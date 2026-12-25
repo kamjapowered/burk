@@ -1,7 +1,7 @@
 // spot_drive.ts: the grid keeps its place (decisions/0021): each kind tab keeps its
 // spot (its scroll and its selected slot) while the query is the same, a
 // tab switch carries the selected asset to the new tab when that tab holds
-// it, and back from an asset puts the focus on its slot. steered in the
+// it, and collapsing an expanded asset keeps its slot. steered in the
 // chromium headless shell through playwright-core, locked by bun.lock
 // (decisions/0028), through one scenario, at the figma frames' size; prints
 // one json report on stdout. spot.test.ts runs it with bun run.
@@ -19,16 +19,12 @@
 // "cell" assets, in that order):
 //
 //	tabs   /?q=cell: all scrolled and an image picked; audio; all; back and
-//	       forward; image; audio and a sound picked; image; audio; enter
-//	       and escape; then the words wav, and cell again, from find
-//	carry  /?q=cell: a wav deep in all picked; audio; → ; all
-//	pack   /p/<grid.zip>: as tabs, shorter; enter and escape from image
+//	       forward; image; audio and a sound picked; image; audio; expand
+//	       and collapse; then the words wav, and cell again, from find
+//	carry  /?q=cell: a wav deep in all picked; audio; the next one clicked; all
 import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { viewport, watch } from "./asset_page";
-import { openPack } from "./pack_page";
-
-const gridKey = "assets/grid.zip";
 
 // Spot is the grid as read after a step.
 export interface Spot {
@@ -56,8 +52,7 @@ export interface Tabbed {
   audio: Spot; // audio, the sound picked
   imageKept: Spot; // the image tab after that
   audioKept: Spot; // the audio tab after image
-  fromAsset: Spot; // escape from the sound's page, opened by enter
-  arrowed: Spot; // ArrowRight then
+  fromAsset: Spot; // the sound expanded, then collapsed
   wav: Spot; // the words wav from find, on the audio tab
   wavAll: Spot; // its all tab
   cell: Spot; // the words cell from find again, on all
@@ -68,27 +63,15 @@ export interface Carried {
   wav: string; // the wav picked deep in all
   all: Spot;
   audio: Spot; // the audio tab after all
-  next: string; // the sound ArrowRight selects in audio
-  arrowed: Spot;
+  next: string; // the sound clicked after wav in audio
+  clicked: Spot;
   allAgain: Spot; // all after audio
-}
-
-// Packed is the pack scenario's report.
-export interface Packed {
-  image: string;
-  all: Spot;
-  audioFresh: Spot;
-  audioScroll: number;
-  allAgain: Spot;
-  imageCarried: Spot;
-  fromAsset: Spot;
-  arrowed: Spot;
 }
 
 export interface Report {
   errors: string[];
   failure: string;
-  result: Tabbed | Carried | Packed | null;
+  result: Tabbed | Carried | null;
 }
 
 const [url, scenario] = process.argv.slice(2);
@@ -148,7 +131,7 @@ async function settle(page: Page, want: Want): Promise<Spot> {
         if (w.selected === undefined) return true;
         // the search's side shows the selected asset once its pack is read.
         const chosen = document.querySelector("aside.side section.chosen")?.getAttribute("data-id") ?? "";
-        return sel === w.selected && (location.pathname.startsWith("/p/") || chosen === w.selected);
+        return sel === w.selected && chosen === w.selected;
       },
       { ...want, count: want.count.toLocaleString("en-US") },
       { timeout: want.wait ?? 3_000 },
@@ -194,15 +177,11 @@ async function tab(page: Page, kind: string): Promise<void> {
   await page.locator(`button.tab[data-kind="${kind}"]`).click();
 }
 
-// openAndBack blurs what has the focus, opens the selected slot with
-// enter, and leaves its page with escape. with id not selected, enter
-// opens nothing and the spot read after shows it.
+// openAndBack expands the selected slot and collapses it again.
 async function openAndBack(page: Page, id: string): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("Enter");
-  const opened = await page.waitForSelector(`section.asset[data-id="${id}"]`, { timeout: 3_000 }).then(() => true, () => false);
-  if (!opened) return;
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "expand", exact: true }).click();
+  await page.waitForSelector(`section.asset[data-id="${id}"]`);
+  await page.getByRole("button", { name: "collapse", exact: true }).click();
   await page.waitForFunction(() => !location.pathname.startsWith("/a/"));
 }
 
@@ -242,15 +221,13 @@ async function tabsScenario(page: Page): Promise<Tabbed> {
   await openAndBack(page, sound);
   const fromAsset = await settle(page, { kind: "audio", count: 1_500, scroll: audio.scroll, selected: sound });
   await shot(page, "from-asset");
-  await page.keyboard.press("ArrowRight");
-  const arrowed = await spotOf(page);
   await find(page, "wav");
   const wav = await settle(page, { kind: "audio", count: 1_504, scroll: 0, selected: "" });
   await tab(page, "all");
   const wavAll = await settle(page, { kind: "", count: 1_504, scroll: 0, selected: "" });
   await find(page, "cell");
   const cell = await settle(page, { kind: "", count: 10_000, scroll: 0, selected: "" });
-  return { image, sound, all, audioFresh, audioScroll, allAgain, back, forward, imageCarried, audioAgain, audio, imageKept, audioKept, fromAsset, arrowed, wav, wavAll, cell };
+  return { image, sound, all, audioFresh, audioScroll, allAgain, back, forward, imageCarried, audioAgain, audio, imageKept, audioKept, fromAsset, wav, wavAll, cell };
 }
 
 // columns is how many tiles the grid's first row holds.
@@ -273,38 +250,17 @@ async function carryScenario(page: Page): Promise<Carried> {
   await tab(page, "audio");
   const audio = await settle(page, { kind: "audio", count: 1_500, selected: wav, wait: 10_000 });
   await shot(page, "carried-audio");
-  await page.keyboard.press("ArrowRight");
+  await page.locator(`.tile[data-index="501"]`).click();
   await page.waitForTimeout(200);
-  const arrowed = await spotOf(page);
-  const next = arrowed.selected[0] ?? "";
+  const clicked = await spotOf(page);
+  const next = clicked.selected[0] ?? "";
   await tab(page, "all");
   const allAgain = await settle(page, { kind: "", count: 10_000, selected: next, wait: 10_000 });
   await shot(page, "carried-all");
-  return { wav, all, audio, next, arrowed, allAgain };
+  return { wav, all, audio, next, clicked, allAgain };
 }
 
-async function packScenario(page: Page): Promise<Packed> {
-  await openPack(page, url, gridKey);
-  await settle(page, { count: 10_000 });
-  await scrollTo(page, 2_000);
-  const image = await pickVisible(page, 3);
-  const all = await spotOf(page);
-  await tab(page, "audio");
-  const audioFresh = await settle(page, { kind: "audio", count: 1_500, scroll: 0, selected: "" });
-  const audioScroll = await scrollTo(page, 1_000);
-  await tab(page, "all");
-  const allAgain = await settle(page, { kind: "", count: 10_000, scroll: all.scroll, selected: image });
-  await tab(page, "image");
-  const imageCarried = await settle(page, { kind: "image", count: 8_000, selected: image });
-  await shot(page, "pack-image");
-  await openAndBack(page, image);
-  const fromAsset = await settle(page, { kind: "image", count: 8_000, scroll: imageCarried.scroll, selected: image });
-  await page.keyboard.press("ArrowRight");
-  const arrowed = await spotOf(page);
-  return { image, all, audioFresh, audioScroll, allAgain, imageCarried, fromAsset, arrowed };
-}
-
-const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { tabs: tabsScenario, carry: carryScenario, pack: packScenario };
+const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { tabs: tabsScenario, carry: carryScenario };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {

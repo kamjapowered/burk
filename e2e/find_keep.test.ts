@@ -5,7 +5,7 @@
 // selected (decisions/0021). behaviour, never pixels. run by just e2e,
 // which sets BURK_CHROME.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Focused, Freshed, Kinded, Packed, Report, Tagged } from "./find_keep_drive";
+import type { Freshed, Kinded, Report, Tagged } from "./find_keep_drive";
 import { FOLLOW } from "./find_page";
 import { drive, serve, type Served } from "./harness";
 
@@ -33,29 +33,6 @@ function scenario<R>(name: string): R {
 
 const params = (u: string) => new URLSearchParams(u.slice(u.indexOf("?")));
 
-test("arrows typed in find are the field's: the grid's selection stays", () => {
-  const r = scenario<Focused>("focus");
-  expect(r.picked.selected.length).toBe(1);
-  expect(r.arrowed.selected).toEqual(r.picked.selected);
-  expect(r.arrowed.focused).toBe(true);
-}, 120_000);
-
-test("a landed search keeps the focus in find and its caret where it was", () => {
-  const r = scenario<Focused>("focus");
-  expect(r.landed.url).toBe("/?q=pickups");
-  expect(r.landed.focused).toBe(true);
-  expect(r.landed.caret).toBe(7);
-  expect(r.after.url).toBe("/?q=pickupxs");
-  expect(r.after.value).toBe("pickupxs");
-  expect(r.after.caret).toBe(7);
-  expect(r.after.focused).toBe(true);
-}, 120_000);
-
-test("x typed in find is a letter, not the bag's key", () => {
-  const r = scenario<Focused>("focus");
-  expect(r.after.bag).toBe(r.picked.bag);
-}, 120_000);
-
 test("typing keeps the active kind tab", () => {
   const r = scenario<Kinded>("kind");
   expect(r.ms).toBeGreaterThanOrEqual(0);
@@ -64,16 +41,6 @@ test("typing keeps the active kind tab", () => {
   expect(r.after.tab).toBe("image");
   expect(r.after.tiles).toBeGreaterThan(0);
   expect(r.after.kinds).toEqual(["image"]);
-}, 120_000);
-
-test("the pack select applies on change, no enter, and keeps the words typed", () => {
-  const r = scenario<Packed>("pack");
-  expect(params(r.at.url).get("q")).toBe("pickup");
-  expect(params(r.at.url).get("pack")).toBe("assets/pickup.zip");
-  expect(params(r.after.url).get("q")).toBe("pickup");
-  expect(params(r.after.url).get("pack")).toBe("assets/pickup.zip");
-  expect(r.after.heading).toBe("10 found");
-  expect(r.after.value).toBe("pickup");
 }, 120_000);
 
 test("typing keeps the tag mark, and the mark's click keeps the words", () => {

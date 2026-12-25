@@ -6,22 +6,22 @@
 //
 // the page, as the scenarios read it:
 //
-//	section.asset .viewer.frame.model
-//	  canvas             the webgl viewport
-//	  button.play        only with clips: "play" or "pause", and a keycap
-//	  .progress .played  only with clips: the scrubber, a click seeks there
-//	  .time              only with clips: "1.0 s of 4.0 s"
-//	  select             only with 2 clips or more: an option per clip name
-//	section.asset .message   the error line
+//	section.asset .viewer.model canvas   the webgl viewport
+//	section.asset button.play            only with clips, under the viewer: named
+//	                                     "play", or "pause" while playing
+//	section.asset select[aria-label=clip]  only with clips: an option per clip
+//	section.asset .message               the error line
 //
-// scenarios: lazy, shown, orbit, broken, clips, single, step, leave.
+// scenarios: lazy, shown, orbit, broken, clips, single, leave.
 import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
-import { idOf, keysOf, openAsset, viewport, watch } from "./asset_page";
+import { idOf, openAsset, viewport, watch } from "./asset_page";
 
 const PACK = "assets/models3d";
 const VIEWER = "section.asset .viewer.model";
 const CANVAS = `${VIEWER} canvas`;
+const CLIP = 'section.asset select[aria-label="clip"]';
+const PLAY = "section.asset button.play";
 const BUNDLE = "/static/viewer3d.js";
 
 // Picture is what a screenshot of the canvas holds.
@@ -37,9 +37,8 @@ export interface Lazy {
 
 export interface Shown extends Picture {
   name: string;
-  controls: number; // play buttons, scrubbers and clip selects in the viewer
+  controls: number; // play buttons and clip selects
   noPreview: number;
-  keys: [string, string][];
   message: string;
 }
 
@@ -54,36 +53,18 @@ export interface Broken {
   message: string;
 }
 
-export interface Seek {
-  played: number; // .played's share of .progress
-  time: string;
-}
-
 export interface Clips {
   name: string;
   options: string[];
-  keys: [string, string][];
-  cap: string; // the play button's keycap
-  walk: string; // .time with Walk selected
-  idle: string; // .time with Idle selected
-  paused: [string, string]; // .time twice, 400 ms apart, while the button says play
-  clicked: string; // the button after a click on it while it said play
-  advanced: boolean; // .time changed then
-  spaced: [string, string]; // the button after space, then after space again
-  early: Seek; // a click a tenth along the scrubber, Walk selected, paused
-  late: Seek; // and at three quarters
-  posed: boolean; // the picture differs between the two
+  held: boolean; // the picture stood still while the button said play
+  advanced: boolean; // and moved once it was clicked
+  clicked: string; // the button's name after that click
+  switched: boolean; // choosing the other clip while paused changed the picture
 }
 
 export interface Single {
   play: number;
   select: number;
-}
-
-export interface Stepped {
-  seen: string[]; // the names stepped through
-  live: number[]; // webgl contexts not lost after each step
-  canvases: number[]; // canvases in the viewer after each step
 }
 
 export interface Left {
@@ -95,8 +76,7 @@ export interface Left {
 }
 
 export interface Leaving {
-  escape: Left;
-  back: Left;
+  packs: Left;
 }
 
 export interface Report {
@@ -168,7 +148,7 @@ async function lazy(page: Page): Promise<Lazy> {
   await page.waitForSelector(".tile[data-id]");
   for (const [words, pack, path, wait] of [
     ["door_open", "assets/kenney.zip", "Sprites/door_open.png", ".viewer.image img"],
-    ["footstep", "assets/kenney.zip", "Audio/footstep_grass.wav", ".viewer.audio button.play"],
+    ["footstep", "assets/kenney.zip", "Audio/footstep_grass.wav", ".viewer.audio"],
     ["blocky", "assets/kenney.zip", "Fonts/blocky.ttf", ".viewer.font .font-sample"],
     ["plain", PACK, "plain.obj", ".viewer.none .no-preview"],
   ]) {
@@ -193,9 +173,8 @@ async function shown(page: Page): Promise<Shown[]> {
       name,
       filled,
       red,
-      controls: await page.locator(`${VIEWER} button.play, ${VIEWER} .progress, ${VIEWER} select`).count(),
+      controls: await page.locator(`section.asset button.play, ${CLIP}`).count(),
       noPreview: await page.locator("section.asset .no-preview").count(),
-      keys: await keysOf(page),
       message: (await page.locator("section.asset .message").textContent()) ?? "",
     });
   }
@@ -234,54 +213,28 @@ async function broken(page: Page): Promise<Broken[]> {
   return out;
 }
 
-const text = async (page: Page, selector: string) => ((await page.locator(selector).textContent()) ?? "").trim();
-const button = async (page: Page) => (await text(page, `${VIEWER} button.play`)).startsWith("pause") ? "pause" : "play";
-const time = (page: Page) => text(page, `${VIEWER} .time`);
-
-async function seek(page: Page, share: number): Promise<Seek> {
-  const bar = page.locator(`${VIEWER} .progress`);
-  const at = (await bar.boundingBox())!;
-  await bar.click({ position: { x: at.width * share, y: at.height / 2 } });
-  await page.waitForTimeout(200);
-  const played = (await page.locator(`${VIEWER} .progress .played`).boundingBox())?.width ?? 0;
-  return { played: played / at.width, time: await time(page) };
-}
+const button = async (page: Page) =>
+  (await page.getByRole("button", { name: "pause", exact: true }).count()) > 0 ? "pause" : "play";
 
 async function clipsOf(page: Page, name: string): Promise<Clips> {
   await open(page, name);
   await drawn(page, name);
-  await page.waitForSelector(`${VIEWER} select`);
-  const options = (await page.locator(`${VIEWER} select option`).allTextContents()).map((o) => o.trim());
-  const keys = await keysOf(page);
-  const cap = await text(page, `${VIEWER} button.play .keycap`);
-  const select = async (label: string, length: string) => {
-    await page.selectOption(`${VIEWER} select`, { label });
-    await page.waitForFunction(([s, l]) => (document.querySelector(s)?.textContent ?? "").endsWith(`of ${l}`), [`${VIEWER} .time`, length]);
-    return time(page);
-  };
-  const walk = await select("Walk", "4.0 s");
-  const idle = await select("Idle", "2.0 s");
-  await select("Walk", "4.0 s");
-  const play = page.locator(`${VIEWER} button.play`);
-  if ((await button(page)) === "pause") await play.click();
-  await page.waitForTimeout(100);
-  const held = await time(page);
+  await page.waitForSelector(CLIP);
+  const options = (await page.locator(`${CLIP} option`).allTextContents()).map((o) => o.trim());
+  await page.selectOption(CLIP, { label: "Walk" });
+  if ((await button(page)) === "pause") await page.locator(PLAY).click();
+  await page.waitForTimeout(200);
+  const first = await picture(page);
   await page.waitForTimeout(400);
-  const paused: [string, string] = [held, await time(page)];
-  await play.click();
+  const held = (await picture(page)).bytes === first.bytes;
+  await page.locator(PLAY).click();
   const clicked = await button(page);
-  await page.waitForTimeout(400);
-  const advanced = (await time(page)) !== paused[1];
-  await page.keyboard.press("Space");
-  const first = await button(page);
-  await page.keyboard.press("Space");
-  const spaced: [string, string] = [first, await button(page)];
-  if ((await button(page)) === "pause") await page.keyboard.press("Space");
-  const early = await seek(page, 0.1);
-  const before = await picture(page);
-  const late = await seek(page, 0.75);
-  const posed = await changed(page, before.bytes);
-  return { name, options, keys, cap, walk, idle, paused, clicked, advanced, spaced, early, late, posed };
+  const advanced = await changed(page, first.bytes);
+  await page.locator(PLAY).click();
+  await page.waitForTimeout(200);
+  const walk = await picture(page);
+  await page.selectOption(CLIP, { label: "Idle" });
+  return { name, options, held, advanced, clicked, switched: await changed(page, walk.bytes) };
 }
 
 async function clips(page: Page): Promise<Clips[]> {
@@ -291,10 +244,10 @@ async function clips(page: Page): Promise<Clips[]> {
 async function single(page: Page): Promise<Single> {
   await open(page, "single.glb");
   await drawn(page, "single.glb");
-  await page.waitForSelector(`${VIEWER} button.play`);
+  await page.waitForSelector(PLAY);
   return {
-    play: await page.locator(`${VIEWER} button.play`).count(),
-    select: await page.locator(`${VIEWER} select`).count(),
+    play: await page.locator(PLAY).count(),
+    select: await page.locator(CLIP).count(),
   };
 }
 
@@ -325,38 +278,17 @@ const contexts = (page: Page) =>
     return { opened: made.length, live: made.filter((c) => !c.isContextLost()).length };
   });
 
-// fromGrid opens name from the grid of /?q=words, so the page steps and
-// goes back.
+// fromGrid expands name from the grid of /?q=words.
 async function fromGrid(page: Page, words: string, name: string): Promise<void> {
   const id = await idFor(name);
   await page.goto(`${url}/?q=${words}`);
   await page.locator(`.tile[data-id="${id}"]`).click();
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "expand", exact: true }).click();
   await page.waitForSelector(`section.asset[data-id="${id}"]`);
 }
 
-async function step(page: Page): Promise<Stepped> {
-  await spy(page);
-  await fromGrid(page, "step", "step_1.glb");
-  await drawn(page, "step_1.glb");
-  const out: Stepped = { seen: [], live: [], canvases: [] };
-  const heading = "section.asset .panel .heading h2";
-  const trip = ["ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowRight"];
-  for (const key of [...trip, ...trip, ...trip]) {
-    const was = await text(page, heading);
-    await page.keyboard.press(key);
-    await page.waitForFunction((w) => document.querySelector("section.asset .panel .heading h2")?.textContent?.trim() !== w, was);
-    const name = await text(page, heading);
-    await drawn(page, name);
-    out.seen.push(name);
-    out.live.push((await contexts(page)).live);
-    out.canvases.push(await page.locator(CANVAS).count());
-  }
-  return out;
-}
-
 async function left(page: Page): Promise<Left> {
-  await page.waitForFunction(() => location.pathname === "/" && document.querySelector("section.asset") === null);
+  await page.waitForFunction(() => location.pathname === "/packs" && document.querySelector("section.asset") === null);
   // a frame already asked for may still run.
   await page.waitForTimeout(200);
   const frames = () => page.evaluate(() => Reflect.get(window, "burkFrames") as number);
@@ -374,15 +306,11 @@ async function leave(page: Page): Promise<Leaving> {
   await spy(page);
   await fromGrid(page, "clips", "clips.glb");
   await drawn(page, "clips.glb");
-  await page.keyboard.press("Escape");
-  const escape = await left(page);
-  await fromGrid(page, "clips", "clips.fbx");
-  await drawn(page, "clips.fbx");
-  await page.goBack();
-  return { escape, back: await left(page) };
+  await page.getByRole("link", { name: "packs", exact: true }).click();
+  return { packs: await left(page) };
 }
 
-const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, single, step, leave };
+const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, single, leave };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {

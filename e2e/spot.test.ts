@@ -2,10 +2,10 @@
 // grid.zip: 8,000 png, 1,500 wav, 500 ttf), driven by spot_drive.ts: each
 // tab keeps its spot (scroll and selection) while the query is the same, a
 // tab switch carries the selected asset when the new tab holds it, and back
-// from an asset puts the focus on its slot. behaviour, never pixels. run by
+// from an expanded asset keeps its slot. behaviour, never pixels. run by
 // just e2e, which sets BURK_CHROME.
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import type { Carried, Packed, Report, Spot, Tabbed } from "./spot_drive";
+import type { Carried, Report, Spot, Tabbed } from "./spot_drive";
 import { drive, serve, type Served } from "./harness";
 
 let served: Served | null = null;
@@ -32,16 +32,16 @@ const kindOf = (s: Spot) => new URLSearchParams(s.url.slice(s.url.indexOf("?")))
 
 // kept says the spot s is the one left: scrolled to scroll, id selected and
 // in view (none when id is ""), the chosen panel showing it on the search.
-function kept(s: Spot, scroll: number, id: string, search = true): void {
+function kept(s: Spot, scroll: number, id: string): void {
   expect(Math.round(s.scroll)).toBe(Math.round(scroll));
-  carried(s, id, search);
+  carried(s, id);
 }
 
 // carried says id is selected in s and in view, or nothing is when id is "".
-function carried(s: Spot, id: string, search = true): void {
+function carried(s: Spot, id: string): void {
   expect(s.selected).toEqual(id === "" ? [] : [id]);
   if (id !== "") expect(s.inView).toBe(true);
-  if (search) expect(s.chosen).toBe(id);
+  expect(s.chosen).toBe(id);
 }
 
 test("a tab first shown starts at the top with nothing selected, the selection left lacking in it", () => {
@@ -92,19 +92,17 @@ test("a selected wav deep in all is selected and in view on the audio tab, past 
 
 test("a selection in audio is kept going to all: selected and in view there, its pages fetched up to it", () => {
   const r = scenario<Carried>("carry");
-  expect(r.arrowed.index).toBe(501);
+  expect(r.clicked.index).toBe(501);
   expect(r.next).not.toBe(r.wav);
   expect(r.allAgain.url).toBe("/?q=cell");
   carried(r.allAgain, r.next);
   expect(r.allAgain.index).toBe(8_501);
 }, 120_000);
 
-test("back from an asset returns the focus to its slot, selected and in view, and arrows go on from it", () => {
+test("collapsing an expanded asset returns to its slot, selected and in view, the grid where it was", () => {
   const r = scenario<Tabbed>("tabs");
   expect(kindOf(r.fromAsset)).toBe("audio");
   kept(r.fromAsset, r.audio.scroll, r.sound);
-  expect(r.fromAsset.focused).toBe(r.sound);
-  expect(r.arrowed.index).toBe(r.fromAsset.index + 1);
 }, 120_000);
 
 test("a fresh query starts at the top with nothing selected, and its tabs forget the old query's spots", () => {
@@ -116,19 +114,3 @@ test("a fresh query starts at the top with nothing selected, and its tabs forget
   kept(r.cell, 0, "");
 }, 120_000);
 
-test("the pack page: each tab keeps its spot, a switch carries the selection", () => {
-  const r = scenario<Packed>("pack");
-  expect(r.all.scroll > 1_000).toBe(true);
-  kept(r.audioFresh, 0, "", false);
-  kept(r.allAgain, r.all.scroll, r.image, false);
-  expect(kindOf(r.imageCarried)).toBe("image");
-  carried(r.imageCarried, r.image, false);
-}, 120_000);
-
-test("the pack page: back from an asset returns the focus to its slot, and arrows go on from it", () => {
-  const r = scenario<Packed>("pack");
-  expect(kindOf(r.fromAsset)).toBe("image");
-  kept(r.fromAsset, r.imageCarried.scroll, r.image, false);
-  expect(r.fromAsset.focused).toBe(r.image);
-  expect(r.arrowed.index).toBe(r.fromAsset.index + 1);
-}, 120_000);

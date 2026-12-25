@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drive, serve, type Served } from "./harness";
-import type { Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single, Stepped } from "./viewer3d_drive";
+import type { Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single } from "./viewer3d_drive";
 import { writeModels } from "./viewer3d_fixtures";
 
 let served: Served | null = null;
@@ -96,11 +96,9 @@ test("a .glb's embedded texture is drawn, under the page's content security poli
   expect(textured.red).toBeGreaterThan(0.02);
 }, 30_000);
 
-test("a static model has no animation controls and no space key", () => {
+test("a static model has no animation controls", () => {
   for (const s of scenario<Shown[]>("shown")) {
     expect({ name: s.name, controls: s.controls }).toEqual({ name: s.name, controls: 0 });
-    expect(s.keys.map(([cap]) => cap)).not.toContain("space");
-    expect(s.keys.map(([cap]) => cap)).toContain("x");
   }
 }, 30_000);
 
@@ -114,36 +112,18 @@ test("a corrupt .glb or .fbx says so on the error line, with no uncaught error",
   for (const b of r) expect(b.message).not.toBe("");
 }, 30_000);
 
-test("an animated model has a play button with its space key, and a clip select of its clips", () => {
-  for (const c of scenario<Clips[]>("clips")) {
-    expect(c.options).toEqual(["Idle", "Walk"]);
-    expect(c.cap).toBe("space");
-    expect(c.keys.map(([cap]) => cap)).toContain("space");
-  }
+test("an animated model has a clip select of its clips", () => {
+  for (const c of scenario<Clips[]>("clips")) expect(c.options).toEqual(["Idle", "Walk"]);
 }, 30_000);
 
 test("choosing a clip in the select switches to it", () => {
-  for (const c of scenario<Clips[]>("clips")) {
-    expect(c.walk).toEndWith("of 4.0 s");
-    expect(c.idle).toEndWith("of 2.0 s");
-  }
+  for (const c of scenario<Clips[]>("clips")) expect({ name: c.name, switched: c.switched }).toEqual({ name: c.name, switched: true });
 }, 30_000);
 
-test("the button and space play and pause the clip", () => {
+test("the button plays and pauses the clip", () => {
   for (const c of scenario<Clips[]>("clips")) {
-    expect(c.paused[1]).toBe(c.paused[0]);
-    expect({ name: c.name, clicked: c.clicked, advanced: c.advanced, spaced: c.spaced })
-      .toEqual({ name: c.name, clicked: "pause", advanced: true, spaced: ["play", "pause"] });
-  }
-}, 30_000);
-
-test("a click on the scrubber seeks the clip and poses the model there", () => {
-  for (const c of scenario<Clips[]>("clips")) {
-    for (const [seek, share] of [[c.early, 0.1], [c.late, 0.75]] as const) {
-      expect(Math.abs(seek.played - share)).toBeLessThan(0.03);
-      expect(Math.abs(parseFloat(seek.time) - share * 4)).toBeLessThan(0.15);
-    }
-    expect(c.posed).toBe(true);
+    expect({ name: c.name, held: c.held, clicked: c.clicked, advanced: c.advanced })
+      .toEqual({ name: c.name, held: true, clicked: "pause", advanced: true });
   }
 }, 30_000);
 
@@ -151,24 +131,14 @@ test("a model with one clip has a play button and no select", () => {
   expect(scenario<Single>("single")).toEqual({ play: 1, select: 0 });
 }, 30_000);
 
-test("stepping between models keeps one canvas and one webgl context, with no error", () => {
-  const r = scenario<Stepped>("step");
-  expect(r.seen).toHaveLength(12);
-  expect(new Set(r.seen)).toEqual(new Set(["step_1.glb", "step_2.fbx", "step_3.glb"]));
-  expect(r.canvases.every((n) => n === 1)).toBe(true);
-  expect(r.live.every((n) => n === 1)).toBe(true);
-}, 30_000);
-
 function wantDisposed(l: Left): void {
-  expect(l.path).toBe("/");
+  expect(l.path).toBe("/packs");
   expect(l.opened).toBeGreaterThan(0);
   expect(l.live).toBe(0);
   expect(l.canvases).toBe(0);
   expect(l.frames).toBeLessThan(5);
 }
 
-test("leaving a model's page by escape or back drops its canvas and context and stops its loop", () => {
-  const r = scenario<Leaving>("leave");
-  wantDisposed(r.escape);
-  wantDisposed(r.back);
+test("leaving an expanded model for packs drops its canvas and context and stops its loop", () => {
+  wantDisposed(scenario<Leaving>("leave").packs);
 }, 30_000);

@@ -50,10 +50,11 @@ export async function idOf(url: string, words: string, pack: string, path: strin
   return hit.id;
 }
 
-// openAsset loads the asset page of id and waits for its pack's facts.
+// openAsset loads the expanded asset of id and waits for its sidebar.
 export async function openAsset(page: Page, url: string, id: string): Promise<void> {
   await page.goto(`${url}/a/${id}`);
-  await page.waitForSelector(`section.asset[data-id="${id}"] aside.side section.asset-pack dl.facts dd`);
+  await page.waitForSelector(`section.asset[data-id="${id}"]`);
+  await page.waitForSelector(`aside.side section.chosen[data-id="${id}"]`);
 }
 
 export async function tokens(page: Page): Promise<Tokens> {
@@ -83,17 +84,6 @@ export async function textOf(page: Page, selector: string): Promise<string> {
   const loc = page.locator(selector).first();
   if ((await loc.count()) === 0) return "";
   return ((await loc.textContent()) ?? "").trim();
-}
-
-// keysOf are the side's keys: each .key's keycap, then what it does.
-export async function keysOf(page: Page): Promise<[string, string][]> {
-  return page.locator("section.asset aside.side section.keys .key").evaluateAll((els) =>
-    els.map((k): [string, string] => {
-      const cap = (k.querySelector(".keycap")?.textContent ?? "").trim();
-      const all = (k.textContent ?? "").trim();
-      return [cap, all.slice(all.indexOf(cap) + cap.length).trim()];
-    }),
-  );
 }
 
 // bagCount is the bar's bag counter.

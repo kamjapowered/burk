@@ -2,7 +2,7 @@
 // kind tabs and the pack filter, against the fake document (testdata/fake_document.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { KINDS, type Pack, type SearchQuery } from "./api";
-import { foundText, headingText, nothingText, numberText, queryOfURL, renderPackFilter, renderTabs, urlOfQuery } from "./bar";
+import { foundText, headingText, nothingText, numberText, queryOfURL, renderTabs, urlOfQuery } from "./bar";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
 beforeEach(() => {
@@ -153,59 +153,3 @@ describe("the kind tabs", () => {
   });
 });
 
-describe("the pack filter", () => {
-  const listed: Pack[] = [
-    { key: "assets/kenney.zip", name: "kenney", assets: 7 },
-    { key: "assets/kenney.zip!/Nested/extra.zip", name: "extra", assets: 1 },
-    { key: "assets/sounds", name: "sounds", assets: 1 },
-  ];
-
-  function select(root: FakeElement): FakeElement {
-    const found = elements(root).filter((e) => e.tagName === "select" && classes(e).includes("pack-filter"));
-    expect(found).toHaveLength(1);
-    return found[0];
-  }
-
-  function options(root: FakeElement): FakeElement[] {
-    return elements(select(root)).filter((e) => e.tagName === "option");
-  }
-
-  function isSelected(o: FakeElement): boolean {
-    return o.getAttribute("selected") !== null || Reflect.get(o, "selected") === true;
-  }
-
-  test("all packs first, then an option per pack: its key and name", () => {
-    const got = options(fake(renderPackFilter(listed, undefined, () => {})));
-    expect(got.map((o) => o.getAttribute("value"))).toEqual(["", ...listed.map((p) => p.key)]);
-    expect(got[0].textContent).toBe("all packs");
-    expect(got.slice(1).map((o) => o.textContent)).toEqual(listed.map((p) => p.name));
-  });
-
-  test("the selected pack's option is selected, only it", () => {
-    const got = options(fake(renderPackFilter(listed, "assets/sounds", () => {})));
-    expect(got.filter(isSelected).map((o) => o.getAttribute("value"))).toEqual(["assets/sounds"]);
-  });
-
-  test("choosing a pack picks its key", () => {
-    const picked: (string | undefined)[] = [];
-    const sel = select(fake(renderPackFilter(listed, undefined, (k) => picked.push(k))));
-    sel.value = "assets/kenney.zip!/Nested/extra.zip";
-    fire(sel, "change");
-    expect(picked).toEqual(["assets/kenney.zip!/Nested/extra.zip"]);
-  });
-
-  test("choosing every pack picks none", () => {
-    const picked: (string | undefined)[] = [];
-    const sel = select(fake(renderPackFilter(listed, "assets/sounds", (k) => picked.push(k))));
-    sel.value = "";
-    fire(sel, "change");
-    expect(picked).toEqual([undefined]);
-  });
-
-  test("a pack name is text, never html", () => {
-    const evil: Pack[] = [{ key: "assets/x.zip", name: `<img src=x onerror="alert(1)">`, assets: 0 }];
-    const root = fake(renderPackFilter(evil, undefined, () => {}));
-    expect(options(root)[1].textContent).toBe(evil[0].name);
-    expect(elements(root).some((e) => e.tagName === "img")).toBe(false);
-  });
-});

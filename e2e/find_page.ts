@@ -6,11 +6,10 @@
 // the page, beyond screen_drive.ts's map:
 //
 //	header input[type=search]   find: the grid follows it as it is typed
-//	main .panel .count          the heading: "n found", or "n assets"
+//	main .count          the heading: "n found", or "n assets"
 //	.grid .tile[data-id]        a slot; .selected the selected one
 //	button.tab[data-kind]       aria-selected="true" the active tab
 //	.tag-mark[data-tag]         the search's tag, removable
-//	select.pack-filter          the pack select
 import type { Page } from "playwright-core";
 
 // GAP is the ms between two keys of a burst: a person typing quickly. the
@@ -28,7 +27,7 @@ export interface Found {
   value: string; // find's value
   caret: number; // find's selectionStart
   focused: boolean; // find holds the focus
-  heading: string; // main .panel .count's text, "" when none
+  heading: string; // main .count's text, "" when none
   tiles: number; // .tile[data-id] in the dom
   kinds: string[]; // the distinct data-kind of the tiles
   selected: string[]; // .tile.selected data-ids
@@ -48,7 +47,7 @@ export async function read(page: Page): Promise<Found> {
       value: f?.value ?? "",
       caret: f?.selectionStart ?? -1,
       focused: f !== null && document.activeElement === f,
-      heading: (document.querySelector("main .panel .count")?.textContent ?? "").trim(),
+      heading: (document.querySelector("main .count")?.textContent ?? "").trim(),
       tiles: tiles.length,
       kinds: [...new Set(tiles.map((t) => t.getAttribute("data-kind") ?? ""))],
       selected: [...document.querySelectorAll(".tile.selected")].map((e) => e.getAttribute("data-id") ?? ""),
@@ -100,7 +99,7 @@ export async function followed(page: Page, words: string, wait = 3_000): Promise
 // wait ends.
 export async function headed(page: Page, want: string, wait = 5_000): Promise<void> {
   await page
-    .waitForFunction((w) => new RegExp(w).test((document.querySelector("main .panel .count")?.textContent ?? "").trim()), want, { timeout: wait })
+    .waitForFunction((w) => new RegExp(w).test((document.querySelector("main .count")?.textContent ?? "").trim()), want, { timeout: wait })
     .catch(() => undefined);
 }
 

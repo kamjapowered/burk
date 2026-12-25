@@ -35,10 +35,10 @@ beforeAll(async () => {
 afterAll(async () => { await served?.stop(); });
 
 for (const [scenario, description] of [
-  ["list", "the bar links to the open shortlists and the closed toggle includes closed lists"],
-  ["audition", "audition displays the note, ordered items, preview, facts and clickable keys"],
+  ["list", "the shortlists are listed and the closed toggle includes closed lists"],
+  ["audition", "audition displays the note, ordered items and previews, with no keys panel"],
   ["previews", "image, audio, font, glb, fbx and unsupported previews use the shared viewer"],
-  ["decisions", "keys persist decisions, send picked to the bag, and close disables decisions"],
+  ["decisions", "buttons persist decisions, send picked to the bag, and close disables decisions"],
 ] as const) {
   test(description, () => {
     if (!served) throw new Error("server did not start");

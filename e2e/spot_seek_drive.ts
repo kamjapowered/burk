@@ -12,11 +12,8 @@
 //	        (seeking its kept image), all before it lands, then image again
 //	click   all: a deep wav picked; audio (seeking it), a slot clicked
 //	        before it lands
-//	arrow   the same, → pressed instead
 //	open    audio: a deep wav picked; all (seeking it), scrolled, a slot
-//	        clicked and opened by enter before it lands; escape
-//	bag     audio: a sound put in the bag, a deep wav picked; all (seeking
-//	        it), scrolled, the bag's slot opened by a double click; escape
+//	        clicked and expanded before it lands; collapsed
 import { chromium, type Page } from "playwright-core";
 import { viewport, watch } from "./asset_page";
 
@@ -140,17 +137,9 @@ async function clickScenario(page: Page): Promise<Seek> {
   });
 }
 
-async function arrowScenario(page: Page): Promise<Seek> {
-  return interrupted(page, async (p) => {
-    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await p.keyboard.press("ArrowRight");
-    return (await p.locator('.tile[data-index="0"]').getAttribute("data-id")) ?? "";
-  });
-}
-
 // openedMidSeek picks a deep wav on the audio tab (prep may do more there
 // first), switches to all, which seeks it, scrolls there and opens an
-// asset with open before the seek lands, then escapes back.
+// asset with open before the seek lands, then collapses back.
 async function openedMidSeek(page: Page, prep: (page: Page) => Promise<void>, open: (page: Page) => Promise<string>): Promise<Back> {
   await page.goto(url + "/?q=cell");
   await page.waitForSelector(".tile[data-id]");
@@ -175,7 +164,7 @@ async function openedMidSeek(page: Page, prep: (page: Page) => Promise<void>, op
   const shown = await page.waitForSelector("section.asset[data-id]");
   const openedID = (await shown.getAttribute("data-id")) ?? "";
   await page.waitForTimeout(HOLD * 2);
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "collapse", exact: true }).click();
   await page.waitForFunction(() => !location.pathname.startsWith("/a/"));
   await page.waitForTimeout(300);
   const read = await page.evaluate(() => {
@@ -211,31 +200,13 @@ async function openScenario(page: Page): Promise<Back> {
       return whole[2]?.getAttribute("data-id") ?? "";
     });
     await p.locator(`.tile[data-id="${id}"]`).click();
-    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await p.keyboard.press("Enter");
+    await p.getByRole("button", { name: "expand", exact: true }).click();
     return id;
   });
 }
 
-async function bagScenario(page: Page): Promise<Back> {
-  let bagged = "";
-  return openedMidSeek(
-    page,
-    async (p) => {
-      bagged = await pickAt(p, 2);
-      await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-      await p.keyboard.press("x");
-      await p.waitForSelector(`aside.side section.bag .bag-slot[data-id="${bagged}"]`);
-    },
-    async (p) => {
-      await p.locator(`aside.side section.bag .bag-slot[data-id="${bagged}"]`).dblclick();
-      return "";
-    },
-  );
-}
-
 const scenarios: Record<string, (page: Page) => Promise<Seek | Back>> = {
-  switch: switchScenario, click: clickScenario, arrow: arrowScenario, open: openScenario, bag: bagScenario,
+  switch: switchScenario, click: clickScenario, open: openScenario,
 };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);

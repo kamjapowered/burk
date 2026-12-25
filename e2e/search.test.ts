@@ -50,9 +50,9 @@ test("a second search replaces the first's results", () => {
   expect(second.count.includes("0")).toBe(true);
 }, 30_000);
 
-// the page title names the screen: the words, the asset, the pack, then
+// the page title names the screen: the words or the asset, then
 // " · burk"; with no words a tag, with neither every asset.
-test("each screen sets the page title: the query, the asset, the pack", async () => {
+test("each screen sets the page title: the query, the asset", async () => {
   if (served === null) throw new Error("burk serve did not start");
   const res = await fetch(`${served.url}/api/search?q=pickup_gem_blue`);
   const gem = ((await res.json()) as { hits: { id: string; path: string }[] }).hits.find((h) => h.path === "Sprites/pickup_gem_blue.png");
@@ -61,10 +61,9 @@ test("each screen sets the page title: the query, the asset, the pack", async ()
   const r = drive<TitleReport>(served, "title_drive.ts", "title").result;
   expect(r).not.toBeNull();
   if (r === null) return;
-  expect(r.pack).not.toBe("");
   expect({
     every: r.every, typed: r.typed, tag: r.tag, wordsAndTag: r.wordsAndTag,
-    asset: r.asset, back: r.back, packPage: r.packPage, exportScreen: r.exportScreen,
+    asset: r.asset, back: r.back, exportScreen: r.exportScreen,
   }).toEqual({
     every: "every asset · burk",
     typed: "pickup · burk",
@@ -72,7 +71,6 @@ test("each screen sets the page title: the query, the asset, the pack", async ()
     wordsAndTag: "pickup · burk",
     asset: "pickup_gem_blue.png · burk",
     back: "pickup · burk",
-    packPage: `${r.pack} · burk`,
     exportScreen: "export · burk",
   });
 }, 60_000);

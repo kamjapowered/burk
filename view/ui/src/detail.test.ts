@@ -3,7 +3,7 @@
 // and the words of the tag field.
 import { describe, expect, test } from "bun:test";
 import type { Asset } from "./api";
-import { assetFacts, imageScale, scaleText, sizeText, tagWords } from "./detail";
+import { imageScale, scaleText, sizeText, tagWords } from "./detail";
 
 describe("imageScale", () => {
   const cases: [string, [number, number, number, number], number][] = [
@@ -33,52 +33,6 @@ describe("imageScale", () => {
         expect(w * (s + 1) > 777 || h * (s + 1) > 555).toBe(true);
       }
     }
-  });
-});
-
-describe("assetFacts", () => {
-  const image: Asset = {
-    id: "k7q2m4xw9d", kind: "image", pack: "assets/kenney.zip", path: "2D assets/Tiles/door_open.png",
-    size: 412, crc32: "0a1b2c3d", width: 11, height: 9, tags: ["door", "ui"],
-  };
-  const sound: Asset = {
-    id: "3f8hq1z0ab", kind: "audio", pack: "assets/kevin-macleod", path: "Footsteps/footstep_grass.ogg",
-    size: 6349, duration_ms: 420,
-  };
-
-  test("an image's facts are its path, kind and extension, size, dimensions and id, in that order", () => {
-    expect(assetFacts(image)).toEqual([
-      ["path", "2D assets/Tiles/door_open.png"],
-      ["kind", "image · png"],
-      ["size", "412 B"],
-      ["dimensions", "11 × 9"],
-      ["id", "k7q2m4xw9d"],
-    ]);
-  });
-
-  test("a sound's length is its duration, as a slot writes it", () => {
-    expect(assetFacts(sound)).toEqual([
-      ["path", "Footsteps/footstep_grass.ogg"],
-      ["kind", "audio · ogg"],
-      ["size", "6.2 KB"],
-      ["duration", "0.4 s"],
-      ["id", "3f8hq1z0ab"],
-    ]);
-    expect(assetFacts({ ...sound, duration_ms: 600_000 }).find(([k]) => k === "duration")?.[1]).toBe("10:00");
-  });
-
-  test("what is unknown is left out; a file with no extension shows its kind alone", () => {
-    const file: Asset = { id: "f0f0f0f0f0", kind: "other", pack: "assets/fonts", path: "Docs/README", size: 900 };
-    expect(assetFacts(file)).toEqual([
-      ["path", "Docs/README"],
-      ["kind", "other"],
-      ["size", "900 B"],
-      ["id", "f0f0f0f0f0"],
-    ]);
-  });
-
-  test("the extension is lower case", () => {
-    expect(assetFacts({ ...image, path: "Tiles/DOOR.PNG" }).find(([k]) => k === "kind")?.[1]).toBe("image · png");
   });
 });
 

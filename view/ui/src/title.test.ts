@@ -23,10 +23,6 @@ describe("routeTitle", () => {
   const cases: [string, string, Asset | null, string][] = [
     ["an asset the grid holds selected", "/a/g1", gem, "gem.png · burk"],
     ["an asset not held yet", "/a/g2", gem, "burk"],
-    ["a pack listed", "/p/assets%2Fpickup.zip", null, "pickup · burk"],
-    ["a pack not listed yet", "/p/assets%2Fother.zip", null, "burk"],
-    ["the export screen", "/export", null, "export · burk"],
-    ["the search", "/", null, "every asset · burk"],
   ];
   for (const [name, path, held, want] of cases) test(name, () => expect(routeTitle(path, "", packs, held)).toBe(want));
 });

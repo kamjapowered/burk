@@ -59,7 +59,6 @@ export interface Stated {
   shots: Shot[];
 }
 
-// Keyed is the keys scenario's report.
 export interface Keyed {
   keys: Screen["keys"]; // the side's keys on the screen
   fromSearch: string; // pathname + search after esc, opened from /?q=pickup
@@ -178,37 +177,10 @@ async function statesScenario(browser: Browser): Promise<Stated> {
   return { light, dark, shots };
 }
 
-async function keysScenario(browser: Browser): Promise<Keyed> {
-  const page = await browser.newPage({ viewport });
-  page.setDefaultTimeout(5_000);
-  watch(page, report.errors);
-  const where = () => page.evaluate(() => location.pathname + location.search);
-
-  await page.goto(url + "/?q=pickup");
-  await page.waitForSelector(".tile[data-id]");
-  await page.locator('header a[href="/export"]').click();
-  await page.waitForSelector("section.tray aside.side section.keys .key");
-  const keys = (await screenOf(page)).keys;
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => location.pathname !== "/export");
-  const fromSearch = await where();
-
-  const direct = await browser.newPage({ viewport });
-  direct.setDefaultTimeout(5_000);
-  watch(direct, report.errors);
-  await direct.goto(url + "/export");
-  await direct.waitForSelector("section.tray aside.side section.keys .key");
-  await direct.keyboard.press("Escape");
-  await direct.waitForFunction(() => location.pathname !== "/export");
-  const loaded = await direct.evaluate(() => location.pathname + location.search);
-  return { keys, fromSearch, direct: loaded };
-}
-
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   if (scenario === "states") report.result = await statesScenario(browser);
-  else if (scenario === "keys") report.result = await keysScenario(browser);
-  else throw new Error(`no scenario ${scenario}: want states or keys`);
+  else throw new Error(`no scenario ${scenario}: want states`);
 } catch (e) {
   report.failure = e instanceof Error ? e.message : String(e);
 } finally {

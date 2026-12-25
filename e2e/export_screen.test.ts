@@ -11,7 +11,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Row } from "./export_page";
-import type { Keyed, Report, Stated, States } from "./export_screen_drive";
+import type { Report, Stated, States } from "./export_screen_drive";
 import { drive, serve, type Served } from "./harness";
 
 const frames = join(import.meta.dir, "shots");
@@ -107,14 +107,14 @@ test("a row per asset: its slot, name, pack, folder field, target, plan mark and
   }
 }, 120_000);
 
-test("the plan panel: new, already there and conflict counted, then export; the keys esc alone", () => {
+test("the plan panel: new, already there and conflict counted, then export; no keys panel", () => {
   for (const s of both()) {
     for (const screen of [s.empty, s.choose, s.conflict, s.ready, s.done]) {
-      expect(screen.sideSections).toEqual(["plan", "keys"]);
+      expect(screen.sideSections).toEqual(["plan"]);
       expect(screen.plan?.heading).toBe("plan");
       expect(screen.plan?.run?.text).toBe("export");
       expect(screen.plan?.run?.pressable).toBe(true);
-      expect(screen.keys).toEqual([["esc", "back"]]);
+      expect(screen.keys).toEqual([]);
     }
     expect(s.ready.plan?.facts).toEqual([["new", "2"], ["already there", "1"], ["conflict", "0"]]);
   }
@@ -192,12 +192,12 @@ test("after an export is done, empty the bag: only then shown; it empties the ba
   }
 }, 120_000);
 
-test("the empty bag: the bag is empty, the x key; no rows, no plan counted, export disabled", () => {
+test("the empty bag: the bag is empty, no keycap; no rows, no plan counted, export disabled", () => {
   for (const s of both()) {
     const e = s.empty;
     expect(e.rows).toEqual([]);
     expect(e.empty?.text.startsWith("the bag is empty")).toBe(true);
-    expect(e.empty?.keys).toEqual([["x", "put in bag"]]);
+    expect(e.empty?.keys).toEqual([]);
     expect(e.plan?.facts).toEqual([]);
     expect(e.plan?.line).toBe("");
     expect(e.plan?.run?.enabled).toBe(false);
@@ -218,13 +218,6 @@ test("choose a game: the select empty, rows with no target or mark, nothing coun
     expect(c.empty).toBeNull();
   }
 }, 120_000);
-
-test("esc goes back: to the search the screen was opened from, or to / when loaded directly", () => {
-  const r = scenario<Keyed>("keys");
-  expect(r.keys).toEqual([["esc", "back"]]);
-  expect(r.fromSearch).toBe("/?q=pickup");
-  expect(r.direct).toBe("/");
-}, 60_000);
 
 // pngSize reads a png's width and height from its ihdr.
 function pngSize(file: string): [number, number] {

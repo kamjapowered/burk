@@ -358,8 +358,8 @@ func TestE2ESharedBrowser(t *testing.T) {
 	const shell = "chrome-headless-shell-*/chrome-headless-shell"
 	cases := []struct{ file, env, cache, layout string }{
 		{"find.test.ts", "BURK_CHROME", "chromium_headless_shell-*", shell},
-		{"viewer.test.ts", "BURK_CHROME", "chromium_headless_shell-*", shell},
-		{"pack_licence.test.ts", "BURK_CHROME", "chromium_headless_shell-*", shell},
+		{"inspector.test.ts", "BURK_CHROME", "chromium_headless_shell-*", shell},
+		{"packs.test.ts", "BURK_CHROME", "chromium_headless_shell-*", shell},
 		{"firefox.test.ts", "BURK_FIREFOX", "firefox-*", firefoxLayout()},
 	}
 	for _, c := range cases {

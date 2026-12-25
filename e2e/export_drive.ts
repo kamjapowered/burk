@@ -13,7 +13,7 @@
 //	header a[href="/export"]         opens the tray: the bag's counter
 //	.tile[data-id]                   a grid's tile: a click selects it, x adds
 //	                                 the selected tile's asset to the selection
-//	section.asset button.put-in-bag  the asset page's "put in bag"; x on
+//	button.put-in-bag  the sidebar's "put in bag"; x on
 //	                                 the asset page adds it too
 //	section.tray                     the tray, at /export
 //	  select.game-picker             the games of /api/games, an option each
@@ -213,7 +213,7 @@ async function pickTile(page: Page, name: string): Promise<void> {
   const tile = page.locator(".tile[data-id]").filter({ has: page.locator(".name", { hasText: name }) }).first();
   await tile.waitFor();
   await tile.click();
-  await page.keyboard.press("x");
+  await page.locator("button.put-in-bag").click();
 }
 
 async function trayScenario(page: Page): Promise<Trayed> {
@@ -228,13 +228,13 @@ async function trayScenario(page: Page): Promise<Trayed> {
   await pickTile(page, "door_open.png");
   counts.push(await counted(page, 1));
   await page.goto(`${url}/a/${ids.footstep}`);
-  await page.locator("section.asset button.put-in-bag").click();
+  await page.locator("button.put-in-bag").click();
   counts.push(await counted(page, 2));
   await page.goto(`${url}/a/${ids.rain}`);
-  await page.waitForSelector(`section.asset[data-id="${ids.rain}"] dl.facts dd`);
-  await page.keyboard.press("x");
+  await page.waitForSelector(`section.asset[data-id="${ids.rain}"]`);
+  await page.locator("button.put-in-bag").click();
   counts.push(await counted(page, 3));
-  await page.goto(`${url}/p/${encodeURIComponent("assets/town pack.zip")}`);
+  await page.goto(`${url}/?q=&pack=${encodeURIComponent("assets/town pack.zip")}`);
   await pickTile(page, "cobble.png");
   counts.push(await counted(page, 4));
   await page.reload();
@@ -298,10 +298,10 @@ async function conflictScenario(page: Page): Promise<Conflicted> {
     townRoof: await idOf("roof", "assets/town pack.zip", "Tiles/roof.png"),
   };
   await page.goto(`${url}/a/${ids.kenneyRoof}`);
-  await page.locator("section.asset button.put-in-bag").click();
+  await page.locator("button.put-in-bag").click();
   await counted(page, 1);
   await page.goto(`${url}/a/${ids.townRoof}`);
-  await page.locator("section.asset button.put-in-bag").click();
+  await page.locator("button.put-in-bag").click();
   await counted(page, 2);
   await openTray(page, 2);
   await chooseGame(page, "other");

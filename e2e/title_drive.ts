@@ -7,8 +7,7 @@
 //
 // on gen's root, pickup_gem_blue.png tagged ui (search.test.ts tags it):
 // /, find typed "pickup", /?tag=ui, /?q=pickup&tag=ui, /?q=pickup and its
-// gem opened by a double click, escape back to the grid, the pickup pack's
-// page, then /export.
+// gem picked and expanded, collapsed back to the grid, then /export.
 import { chromium, type Page } from "playwright-core";
 import { idOf, viewport, watch } from "./asset_page";
 import { followed, retype } from "./find_page";
@@ -16,14 +15,12 @@ import { followed, retype } from "./find_page";
 // Titled is each screen's document.title, in the order the drive went.
 export interface Titled {
   gem: string; // the gem's id
-  pack: string; // pickup.zip's name, from /api/packs
   every: string; // /
   typed: string; // after "pickup" typed into find
   tag: string; // /?tag=ui
   wordsAndTag: string; // /?q=pickup&tag=ui
   asset: string; // the gem's page, opened from /?q=pickup
-  back: string; // escape back to the grid
-  packPage: string; // /p/assets%2Fpickup.zip
+  back: string; // collapsed back to the grid
   exportScreen: string; // /export
 }
 
@@ -46,8 +43,6 @@ async function titled(page: Page, want: string): Promise<string> {
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
   const gem = await idOf(url, "pickup_gem_blue", "assets/pickup.zip", "Sprites/pickup_gem_blue.png");
-  const packs = (await (await fetch(`${url}/api/packs`)).json()) as { key: string; name: string }[];
-  const pack = packs.find((p) => p.key === "assets/pickup.zip")?.name ?? "";
   const page = await browser.newPage({ viewport });
   page.setDefaultTimeout(5_000);
   watch(page, report.errors);
@@ -69,23 +64,20 @@ try {
   const wordsAndTag = await titled(page, "pickup · burk");
 
   await page.goto(url + "/?q=pickup");
-  await page.locator(`.tile[data-id="${gem}"]`).dblclick();
+  await page.locator(`.tile[data-id="${gem}"]`).click();
+  await page.getByRole("button", { name: "expand", exact: true }).click();
   await page.waitForSelector(`section.asset[data-id="${gem}"]`);
   const asset = await titled(page, "pickup_gem_blue.png · burk");
 
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "collapse", exact: true }).click();
   await page.waitForSelector(".tile[data-id]");
   const back = await titled(page, "pickup · burk");
-
-  await page.goto(`${url}/p/${encodeURIComponent("assets/pickup.zip")}`);
-  await page.waitForSelector(".tile[data-id]");
-  const packPage = await titled(page, `${pack} · burk`);
 
   await page.goto(url + "/export");
   await page.waitForSelector("section.tray");
   const exportScreen = await titled(page, "export · burk");
 
-  report.result = { gem, pack, every, typed, tag, wordsAndTag, asset, back, packPage, exportScreen };
+  report.result = { gem, every, typed, tag, wordsAndTag, asset, back, exportScreen };
 } catch (e) {
   report.failure = e instanceof Error ? e.message : String(e);
 } finally {

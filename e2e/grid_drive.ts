@@ -42,31 +42,6 @@ export interface Chipped {
   loadedWords: string; // the search bar's value then
 }
 
-// Packed is the pack scenario's report.
-export interface Packed {
-  all: string; // the count of q=wav
-  options: string[]; // the pack filter's option values
-  filtered: string; // the count once assets/sounds is chosen
-  filteredURL: string;
-  filteredNames: string[];
-}
-
-// Keyed is the keys scenario's report.
-export interface Keyed {
-  clicked: string; // the data-index of the .tile.selected after the click
-  right: string; // after ArrowRight
-  down: string; // after ArrowDown
-  rightBox: { x: number; y: number }; // where the selected tile was after ArrowRight
-  downBox: { x: number; y: number }; // and after ArrowDown
-  slashFocused: boolean; // after /, the search bar has the focus
-  slashWords: string; // the bar's value then: / is not typed into it
-  openedPath: string; // location.pathname after enter
-  openedID: string; // the data-id of the selected tile before enter
-  backPath: string; // location.pathname after escape
-  backSearch: string; // location.search then
-  backTiles: number; // the .tile elements then
-}
-
 // Face is an image tile's <img> once it has loaded.
 export interface Face {
   name: string; // the tile's .name
@@ -88,7 +63,7 @@ export interface Thumbed {
 export interface Report {
   errors: string[];
   failure: string;
-  result: Scrolled | Chipped | Packed | Keyed | Thumbed | null;
+  result: Scrolled | Chipped | Thumbed | null;
 }
 
 const [url, scenario] = process.argv.slice(2);
@@ -197,57 +172,6 @@ async function chips(page: Page): Promise<Chipped> {
   };
 }
 
-async function pack(page: Page): Promise<Packed> {
-  await page.goto(url + "/");
-  const all = await searchFor(page, "wav", 1_504);
-  const filter = page.locator("select.pack-filter");
-  await page.waitForFunction(() => document.querySelectorAll("select.pack-filter option").length > 1, null, { timeout: 5_000 });
-  const options = await filter.locator("option").evaluateAll((els) => els.map((e) => e.getAttribute("value") ?? ""));
-  await filter.selectOption("assets/sounds");
-  const filtered = await countIs(page, 1);
-  await shot(page, "sounds");
-  return { all, options, filtered, filteredURL: await page.evaluate(() => location.search), filteredNames: await names(page) };
-}
-
-async function keys(page: Page): Promise<Keyed> {
-  await page.goto(url + "/?q=cell");
-  await countIs(page, 10_000);
-  await page.locator('.tile[data-index="0"]').click();
-  const clicked = await selectedIndex(page);
-  await page.keyboard.press("ArrowRight");
-  const right = await selectedIndex(page);
-  const rightBox = await selectedBox(page);
-  await page.keyboard.press("ArrowDown");
-  const down = await selectedIndex(page);
-  const downBox = await selectedBox(page);
-  await shot(page, "selected");
-  await page.keyboard.press("/");
-  const slashFocused = await page.evaluate(() => document.activeElement?.matches('input[type="search"]') ?? false);
-  const slashWords = await page.locator('input[type="search"]').inputValue();
-  await page.locator('.tile[data-index="0"]').click();
-  const openedID = (await page.locator(".tile.selected").getAttribute("data-id")) ?? "";
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => location.pathname.startsWith("/a/"), null, { timeout: 5_000 });
-  const openedPath = await page.evaluate(() => location.pathname);
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => location.pathname === "/", null, { timeout: 5_000 });
-  await page.waitForSelector(".tile[data-index]", { timeout: 5_000 });
-  return {
-    clicked,
-    right,
-    down,
-    rightBox,
-    downBox,
-    slashFocused,
-    slashWords,
-    openedPath,
-    openedID,
-    backPath: await page.evaluate(() => location.pathname),
-    backSearch: await page.evaluate(() => location.search),
-    backTiles: await page.locator(".tile").count(),
-  };
-}
-
 // faces loads /?q=words and returns each image tile's face once every one
 // has loaded or failed.
 async function faces(page: Page, words: string): Promise<Face[]> {
@@ -287,7 +211,7 @@ async function thumbs(page: Page): Promise<Thumbed> {
   return { stone, door, cell, raw, failed };
 }
 
-const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, pack, keys, thumbs };
+const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, thumbs };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {
