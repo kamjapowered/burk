@@ -43,6 +43,13 @@ done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `deci
 - [ ] sidebar holds `cache` actions: `rebuild index` (forces full re-scan) and `clear thumbnails` (clears cached thumbnails in `~/.cache/burk/`)
 - [ ] `just check` green, `just untouched <sha>` clean, `just real` green
 
+#### m22.5: ui polish, audio cursor, logo & credits (owner review after `m22.3`)
+- [ ] smooth audio waveform playhead cursor with dynamic timestep (using `requestAnimationFrame` rather than coarse `timeupdate`) so short clips (`≤ 1 s`) animate smoothly without skipping
+- [ ] shrink the search bar `magnifier` icon (and align toolbar icon scale with Figma) so it is no longer oversized
+- [ ] include credits for the bundled free/CC0/OFL assets used in burk (1-bit pixel icons, `monogram`, `Karla`, etc.) in the app and/or `README.md`
+- [ ] improve the `[jar] burk` logo
+- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+
 ### m23: asset categories (`issues/0009`)
 slices (promises written when `m23` starts):
 - `m23.1`: `(proposed)` decision settling the category model (derived from paths/metadata, built on `tags.json`, or dedicated facet), then index + cli filter support

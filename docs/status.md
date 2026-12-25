@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.4` (`settings` view). `m22.1` (`milestones/m22.1.md`), `m22.2` (`milestones/m22.2.md`), and `m22.3` (`milestones/m22.3.md`, unified `bag` + CC0 `monogram` font) are closed.
+active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.4` (`settings` view), followed by `m22.5` (owner review polish: smooth audio playhead cursor, smaller magnifier icon, bundled asset credits, improved logo). `m22.1` (`milestones/m22.1.md`), `m22.2` (`milestones/m22.2.md`), and `m22.3` (`milestones/m22.3.md`, unified `bag` + CC0 `monogram` font) are closed.
 
 ## where things are
 
