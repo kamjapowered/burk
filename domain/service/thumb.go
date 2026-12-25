@@ -47,10 +47,16 @@ func (x *Index) Thumb(roots []model.Root, id string) (Thumb, bool, error) {
 // waits for one of thumbDecodes turns, and gives its place up when ctx is
 // done first. a kept thumbnail never waits.
 func (x *Index) ThumbContext(ctx context.Context, roots []model.Root, id string) (Thumb, bool, error) {
-	a, ok, err := x.index.Asset(id)
+	a, ok, err := x.LookupAsset(id)
 	if err != nil || !ok {
 		return Thumb{}, false, err
 	}
+	return x.ThumbAsset(ctx, roots, a)
+}
+
+// ThumbAsset makes the thumbnail of an asset whose metadata was already read.
+func (x *Index) ThumbAsset(ctx context.Context, roots []model.Root, a model.Asset) (Thumb, bool, error) {
+	var err error
 	if isShotModel(a) {
 		return x.modelThumb(roots, a)
 	}

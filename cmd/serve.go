@@ -85,13 +85,14 @@ func newServe() *cobra.Command {
 			}
 			x = x.WithShortlists(shortlists)
 
-			x = x.WithCache(newRawCache()).WithThumbs(newThumbs(thumbs))
+			thumbCache := newThumbs(thumbs)
+			x = x.WithCache(newRawCache()).WithThumbs(thumbCache)
 			// with no games folder in config.json serve still serves; the
 			// export tray's api says to add one.
 			if games, err := gamesPath(); err == nil {
 				x = x.WithGames(gamedir.Games(games))
 			}
-			err = httpview.Serve(l, httpview.NewSettingsHandler(x, roots, ui.Files(), settingsFile(config), func() (int, error) { return clearThumbnails(thumbs) }))
+			err = httpview.Serve(l, httpview.NewSettingsHandler(x, roots, ui.Files(), settingsFile(config), thumbCache.Clear, pool.Close))
 			if errors.Is(err, net.ErrClosed) {
 				return nil
 			}

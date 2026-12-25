@@ -42,7 +42,7 @@ func (r Raw) Close() error {
 // read whole: a loose file or a stored entry seeks in place, a deflated
 // entry is a Stream. the caller closes the Raw.
 func (x *Index) Raw(roots []model.Root, id string) (Raw, bool, error) {
-	a, ok, err := x.index.Asset(id)
+	a, ok, err := x.LookupAsset(id)
 	if err != nil || !ok {
 		return Raw{}, false, err
 	}
@@ -51,6 +51,16 @@ func (x *Index) Raw(roots []model.Root, id string) (Raw, bool, error) {
 		return Raw{}, false, err
 	}
 	return r, true, nil
+}
+
+// LookupAsset reads the indexed metadata for id.
+func (x *Index) LookupAsset(id string) (model.Asset, bool, error) {
+	return x.index.Asset(id)
+}
+
+// RawAsset opens the bytes of an asset whose metadata was already read.
+func (x *Index) RawAsset(roots []model.Root, a model.Asset) (Raw, error) {
+	return x.rawOf(roots, a)
 }
 
 // rawOf is Raw of the asset a.

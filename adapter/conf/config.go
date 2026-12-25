@@ -4,7 +4,9 @@ package conf
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -44,6 +46,19 @@ func WriteConfig(path string, c Config) error {
 	if err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("resolve config %s: %w", path, err)
+	} else if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("resolve config %s: %w", path, err)
+	}
+	mode := fs.FileMode(0o600)
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stat config %s: %w", path, err)
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create config folder %s: %w", dir, err)
@@ -53,9 +68,17 @@ func WriteConfig(path string, c Config) error {
 		return fmt.Errorf("create temporary config in %s: %w", dir, err)
 	}
 	defer os.Remove(f.Name())
+	if err := f.Chmod(mode); err != nil {
+		f.Close()
+		return fmt.Errorf("set config mode %s: %w", path, err)
+	}
 	if _, err := f.Write(append(data, '\n')); err != nil {
 		f.Close()
 		return fmt.Errorf("write config %s: %w", path, err)
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return fmt.Errorf("sync config %s: %w", path, err)
 	}
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("close config %s: %w", path, err)

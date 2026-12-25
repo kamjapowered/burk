@@ -2208,17 +2208,22 @@ function applyTheme(theme) {
 }
 function createSettingsView(saved) {
   let value = { roots: [], games: "", theme: "system" };
+  let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
   const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
   const games = h("input", { "aria-label": "games folder", placeholder: "~/games" });
   const status = h("p", { role: "status" });
   const cacheStatus = h("p", { role: "status" });
   const group = h("div", { role: "group", "aria-label": "theme", class: "settings-themes" });
-  const buttons = ["system", "dark", "light"].map((name) => h("button", { type: "button", class: "frame", onclick: () => {
-    value.theme = name;
-    applyTheme(name);
-    drawTheme();
-  } }, name));
+  const buttons = ["system", "dark", "light"].map((name) => h("button", {
+    type: "button",
+    class: "frame",
+    onclick: () => {
+      value.theme = name;
+      applyTheme(name);
+      drawTheme();
+    }
+  }, name));
   group.append(...buttons);
   function drawTheme() {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
@@ -2237,7 +2242,7 @@ function createSettingsView(saved) {
       drawRoots();
     }
   } }, "add");
-  const save = h("button", { type: "button", class: "frame settings-save", onclick: () => {
+  const save = h("button", { type: "button", class: "frame settings-save", disabled: "", onclick: () => {
     value.games = games.value;
     putSettings(value).then((result) => {
       value = result;
@@ -2248,29 +2253,39 @@ function createSettingsView(saved) {
     });
   } }, "save");
   const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group), h("div", { class: "settings-bottom" }, save, status));
-  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), h("button", { type: "button", class: "frame", onclick: () => {
+  const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     rebuildIndex().then((r) => {
       cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
     }).catch((e) => {
       cacheStatus.textContent = String(e);
     });
-  } }, "rebuild index"), h("button", { type: "button", class: "frame", onclick: () => {
+  } }, "rebuild index");
+  const clear = h("button", { type: "button", class: "frame", onclick: () => {
     clearThumbs().then((r) => {
       cacheStatus.textContent = `${r.removed} thumbnails cleared`;
     }).catch((e) => {
       cacheStatus.textContent = String(e);
     });
-  } }, "clear thumbnails"), cacheStatus);
+  } }, "clear thumbnails");
+  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), rebuild, clear, cacheStatus);
   function load() {
+    const current = ++generation;
+    save.disabled = true;
+    status.textContent = "";
+    cacheStatus.textContent = "";
     settings().then((s) => {
+      if (current !== generation)
+        return;
       value = s;
       saved(s);
       applyTheme(s.theme);
       games.value = s.games;
       drawRoots();
       drawTheme();
+      save.disabled = false;
     }).catch((e) => {
-      status.textContent = String(e);
+      if (current === generation)
+        status.textContent = String(e);
     });
   }
   return { panel, side, load };

@@ -65,14 +65,15 @@ configured roots and the configured games folder.
 
 ## config
 
-`~/.config/burk/config.json` (or under `$XDG_CONFIG_HOME`), hand-written:
+`~/.config/burk/config.json` (or under `$XDG_CONFIG_HOME`), edited by hand or in settings:
 
-    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games"}
+    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games", "theme": "system"}
 
 `~` is expanded and relative paths resolve against the working folder. two roots
 with the same folder name are refused. under a root, every zip at any depth is a
 pack, every top-level folder is a pack of its other files, and the loose files at
 the top form a pack named after the root.
+`theme` is `system` (the default), `dark` or `light`; root and games changes need a serve restart.
 
 ## licences
 
@@ -152,6 +153,10 @@ click-driven, at 1440 × 900 first (`decisions/0033`). every view has the same t
 - to review (`/shortlists`), the bag's other tab: a group per open shortlist, its note and its items, the rejected ones dimmed. a click shows one in the assets' sidebar, with pick, which records it and puts it in the bag, and reject. an old `/shortlists/<name>` link goes there too; `burk shortlist` resets an item and closes a list.
 
 ## serve
+
+`GET /api/settings` reads roots, games and theme; `PUT /api/settings` writes them.
+`POST /api/cache/rebuild` forces a full index scan and answers pack and asset counts;
+`POST /api/cache/thumbs/clear` removes cached png thumbnails and answers the number removed.
 
 the routes: `GET /api/search?q=&kind=&pack=&tag=&limit=&after=` (as `burk search --json`, plus
 `crc32`; an empty `q` with no tag is every asset, as `burk search` with no terms; limit 50 by default, a larger one than 2,000 clamped to 2,000; `after=` takes a page's `next`; a bad query, an unknown pack or a bad cursor is a 400, a stale cursor a 409, on which the grid starts over from the first page),

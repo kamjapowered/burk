@@ -31,6 +31,8 @@ func (c *Cache) Kept(key string) ([]byte, bool, error) {
 // Keep is port.KeptThumbs.Keep: the png is decoded whole, within MaxBytes,
 // so a cut off one is never kept.
 func (c *Cache) Keep(key string, data []byte) error {
+	c.clearing.RLock()
+	defer c.clearing.RUnlock()
 	cfg, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return fmt.Errorf("%w: %w", model.ErrBadThumb, err)

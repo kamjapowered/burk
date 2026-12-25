@@ -165,14 +165,21 @@ func (s *server) answerAsset(w http.ResponseWriter, id string) {
 
 // raw is GET /raw/{id}: the asset's bytes, with range requests.
 func (s *server) raw(w http.ResponseWriter, r *http.Request) {
+	s.refreshing.RLock()
 	id := r.PathValue("id")
-	raw, ok, err := s.x.Raw(s.roots, id)
+	a, ok, err := s.x.LookupAsset(id)
+	s.refreshing.RUnlock()
 	switch {
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	case !ok:
 		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
+		return
+	}
+	raw, err := s.x.RawAsset(s.roots, a)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
 	defer raw.Close()
@@ -206,8 +213,19 @@ func serveRaw(w http.ResponseWriter, r *http.Request, raw service.Raw) {
 // sandboxed the same. what has no thumbnail is a 404, so the tile draws its
 // own face.
 func (s *server) thumb(w http.ResponseWriter, r *http.Request) {
+	s.refreshing.RLock()
 	id := r.PathValue("id")
-	th, ok, err := s.x.ThumbContext(r.Context(), s.roots, id)
+	a, ok, err := s.x.LookupAsset(id)
+	s.refreshing.RUnlock()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
+		return
+	}
+	th, ok, err := s.x.ThumbAsset(r.Context(), s.roots, a)
 	switch {
 	case r.Context().Err() != nil:
 		return // the browser went away: nobody reads an answer

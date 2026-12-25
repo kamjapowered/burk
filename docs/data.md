@@ -4,7 +4,7 @@
 
 | what | where | lifetime |
 | --- | --- | --- |
-| config: roots, games folder | `~/.config/burk/config.json` | the owner's, hand-edited |
+| config: roots, games folder, theme | `~/.config/burk/config.json` | the owner's, edited by hand or in settings |
 | confirmed licences | `~/.config/burk/licences.json` | the owner's, written by `burk licence` and the pack page |
 | tags | `~/.config/burk/tags.json` | the owner's (`decisions/0011`) |
 | shortlists | `~/.config/burk/shortlists.json` | the owner's, written by `burk shortlist` |
@@ -21,7 +21,8 @@ the index is a cache (`decisions/0002`): no migrations. the schema version is `P
 ```json
 {
   "roots": ["~/piwa/kamjapowered/assets"],
-  "games": "~/piwa/kamjapowered/games"
+  "games": "~/piwa/kamjapowered/games",
+  "theme": "system"
 }
 ```
 

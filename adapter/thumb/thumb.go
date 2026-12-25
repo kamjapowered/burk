@@ -40,8 +40,9 @@ type Cache struct {
 	dir string
 	// mu guards keys, the locks of the keys being thumbed now: one thumb
 	// of a key at a time, so first requests at once decode it once.
-	mu   sync.Mutex
-	keys map[string]*keyLock
+	mu       sync.Mutex
+	keys     map[string]*keyLock
+	clearing sync.RWMutex
 }
 
 // keyLock is the lock of one key, and how many thumbs hold or wait for it.
@@ -63,6 +64,8 @@ func New(dir string) *Cache {
 // side becomes model.ThumbSide and the shorter keeps the aspect, rounded,
 // at least 1.
 func (c *Cache) Thumb(key, name string, open func() (io.ReadCloser, error)) ([]byte, error) {
+	c.clearing.RLock()
+	defer c.clearing.RUnlock()
 	unlock := c.lock(key)
 	defer unlock()
 	file := filepath.Join(c.dir, key+".png")
