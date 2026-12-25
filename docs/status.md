@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.2` (shell, standardized assets inspector & packs view). `m22.1` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`) is closed.
+active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.3` (unified bag — selected & to review). `m22.1` (`milestones/m22.1.md`) and `m22.2` (`milestones/m22.2.md`) are closed.
 
 ## where things are
 
