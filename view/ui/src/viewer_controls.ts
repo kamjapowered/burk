@@ -1,6 +1,6 @@
 // viewer_controls.ts: what a sound's and a model's controls share: play,
 // which says pause while it plays, and loop, pressed while on.
-import { button, iconButton, pixelIcon } from "./components";
+import { iconButton, pixelIcon } from "./components";
 
 // Play is button.play and what redraws it.
 export interface Play {
@@ -9,12 +9,15 @@ export interface Play {
 }
 
 export function playButton(run: () => void): Play {
-  const element = button("play", "play", run);
+  const element = iconButton("play", "play", pixelIcon("play"), run);
   return {
     element,
     show(playing: boolean): void {
-      const text = playing ? "pause" : "play";
-      if (element.textContent !== text) element.textContent = text;
+      const name = playing ? "pause" : "play";
+      if (element.getAttribute("aria-label") === name) return;
+      element.setAttribute("aria-label", name);
+      element.title = name;
+      element.replaceChildren(pixelIcon(name));
     },
   };
 }

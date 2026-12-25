@@ -324,13 +324,16 @@ function renderTagMark(tag, clear) {
 
 // view/ui/src/viewer_controls.ts
 function playButton(run) {
-  const element = button("play", "play", run);
+  const element = iconButton("play", "play", pixelIcon("play"), run);
   return {
     element,
     show(playing) {
-      const text = playing ? "pause" : "play";
-      if (element.textContent !== text)
-        element.textContent = text;
+      const name = playing ? "pause" : "play";
+      if (element.getAttribute("aria-label") === name)
+        return;
+      element.setAttribute("aria-label", name);
+      element.title = name;
+      element.replaceChildren(pixelIcon(name));
     }
   };
 }
@@ -654,9 +657,12 @@ function viewerOf(a, hooks) {
   const format = a.kind === "model" ? modelFormat(a.path) : null;
   return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
 }
+function previewed(a) {
+  return ["image", "audio", "font"].includes(a.kind) || a.kind === "model" && modelFormat(a.path) !== null;
+}
 function noViewer(a) {
   return {
-    element: h("div", { class: "viewer frame none" }, h("p", { class: "ext no-preview" }, extensionText(baseName(a.path), a.kind))),
+    element: h("div", { class: "viewer frame none" }, icon("other"), h("p", { class: "ext no-preview" }, extensionText(baseName(a.path), a.kind))),
     controls: null,
     leave: () => {
       return;
@@ -730,6 +736,9 @@ function licenceText(l) {
   if (l.file !== undefined && l.file !== "")
     return baseName(l.file);
   return "no licence file";
+}
+function licenceLook(l) {
+  return l === null ? "unconfirmed" : "confirmed";
 }
 function sizeText(bytes) {
   if (bytes < 1024)
@@ -915,8 +924,8 @@ function chooseGame(store, game) {
 }
 
 // view/ui/src/inspector.ts
-function mark(text) {
-  return h("span", { class: "mark frame" }, text);
+function mark(text, look = "") {
+  return h("span", { class: `mark frame ${look}`.trim() }, text);
 }
 function zone(name, ...children) {
   return h("div", { "data-part": name }, ...children);
@@ -929,12 +938,13 @@ function createInspector(a, p, opts, expanded) {
   const message = h("p", { class: "message" });
   const fail = (text) => message.replaceChildren(text);
   const shape = mark(shapeText(a));
+  const shapes = previewed(a) ? [shape] : [];
   const hooks = {
     thumbs: opts.thumbs,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`)
   };
-  const identity = zone("identity", h("h2", { title: a.path }, baseName(a.path)), appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack), ...expanded ? [h("p", { "data-part": "path" }, a.path)] : [], h("div", { class: "marks" }, shape, mark(sizeText(a.size)), ...p === null ? [] : [mark(licenceText(p.licence))]));
+  const identity = zone("identity", h("h2", { title: a.path }, baseName(a.path)), appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack), ...expanded ? [h("p", { "data-part": "path" }, a.path)] : [], h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))]));
   if (indexed) {
     const edit = async (words, remove) => tagsOf(await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }));
     identity.append(renderTags(tagsOf(a), { edit, failed: fail, follow: opts.follow }));
@@ -1014,7 +1024,7 @@ function renderAssetPage(a, p, opts, collapse) {
   const side = sidebar();
   side.append(inspector.element);
   return {
-    element: h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, viewer.element, toolbar), side),
+    element: h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, viewer.element, toolbar), side),
     showBag: inspector.showBag,
     fail: inspector.fail,
     leave() {
@@ -1025,6 +1035,11 @@ function renderAssetPage(a, p, opts, collapse) {
 }
 
 // view/ui/src/asset_step.ts
+function gridOfState(state) {
+  if (typeof state !== "object" || state === null || !("grid" in state))
+    return "";
+  return typeof state.grid === "string" ? state.grid : "";
+}
 function assetOfPath(pathname) {
   const m = pathname.match(/^\/a\/([^/]+)$/);
   if (m === null)
@@ -1661,8 +1676,8 @@ function packOpenPath(key) {
 function renderPackRow(p, selected, on) {
   const broken = p.error !== undefined;
   const status = broken ? "unreadable" : licenceText(p.licence);
-  const look = broken ? " broken" : p.licence === null ? " unconfirmed" : "";
-  const row = appLink(packOpenPath(p.key), { class: selected ? "pack-row selected" : "pack-row", "data-key": p.key, title: p.key, draggable: "false" }, on.select, thumb(p), h("span", { class: "pack-words" }, h("span", { class: "pack-name" }, p.name), ...broken ? [h("span", { class: "pack-error" }, p.error)] : []), h("span", { class: "pack-count" }, `${p.assets.toLocaleString("en-US")} ${p.assets === 1 ? "asset" : "assets"}`), h("span", { class: "pack-size" }, sizeText(p.size)), h("span", { class: "pack-licence" }, h("span", { class: `pack-status mark frame${look}` }, status)));
+  const look = broken ? "broken" : licenceLook(p.licence);
+  const row = appLink(packOpenPath(p.key), { class: selected ? "pack-row frame selected" : "pack-row frame", "data-key": p.key, title: p.key, draggable: "false" }, on.select, thumb(p), h("span", { class: "pack-words" }, h("span", { class: "pack-name" }, p.name), ...broken ? [h("span", { class: "pack-error" }, p.error)] : []), h("span", { class: "pack-count" }, numberText(p.assets)), h("span", { class: "pack-size" }, sizeText(p.size)), h("span", { class: "pack-licence" }, h("span", { class: `pack-status mark frame ${look}`, title: status }, status)));
   row.addEventListener("dblclick", on.open);
   return row;
 }
@@ -1724,14 +1739,16 @@ function renderLicence(p, failed, confirmed) {
 function drawConfirmed(box, p, l) {
   const named = l.label !== undefined && l.label !== "";
   const file = l.file !== undefined && l.file !== "" ? rawLink(p, l.file, "licence-file", l.file, icon("open")) : h("span", { class: "licence-none" }, "no licence file");
-  box.replaceChildren(file, ...named ? [h("span", { class: "mark frame" }, l.label)] : []);
+  box.replaceChildren(file, ...named ? [h("span", { class: `mark frame ${licenceLook(l)}` }, l.label)] : []);
 }
 
 // view/ui/src/packs_view.ts
+var TAB_ICONS = { all: "all", unconfirmed: "other", unreadable: "archive" };
 function createPacksView(opts) {
   const tabs = h("div", { class: "tabs-slot", "data-zone": "tabs" });
+  const count = h("h2", { class: "count" });
   const list = h("div", { class: "pack-list" });
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, list);
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, count, list);
   const side = sidebar();
   let packs = [];
   let query = { tab: "all", q: "" };
@@ -1747,9 +1764,17 @@ function createPacksView(opts) {
       name: tab,
       count: found.filter((p) => inTab(p, tab)).length,
       on: tab === query.tab,
-      pick: () => opts.follow(packsPath({ ...query, tab }))
+      pick: () => opts.follow(packsPath({ ...query, tab })),
+      icon: icon(TAB_ICONS[tab])
     }))));
-    const rows = found.filter((p) => inTab(p, query.tab)).map((p) => renderPackRow(p, p.key === selected, { select: () => select(p), open: () => open(p) }));
+    const listed = found.filter((p) => inTab(p, query.tab));
+    if (selected !== "" && !listed.some((p) => p.key === selected)) {
+      selected = "";
+      selecting++;
+      side.replaceChildren();
+    }
+    count.replaceChildren(`${numberText(listed.length)} ${listed.length === 1 ? "pack" : "packs"}`);
+    const rows = listed.map((p) => renderPackRow(p, p.key === selected, { select: () => select(p), open: () => open(p) }));
     const at = list.scrollTop;
     list.replaceChildren(...rows.length > 0 ? rows : [h("p", { class: "nothing" }, "no packs")]);
     list.scrollTop = at;
@@ -1768,7 +1793,7 @@ function createPacksView(opts) {
         follow: opts.follow,
         open: () => open(p),
         confirmed: (licence) => {
-          packs = packs.map((q) => q.key === p.key ? { ...q, licence } : q);
+          packs = opts.confirmed(p.key, licence);
           draw();
         }
       }));
@@ -1783,11 +1808,6 @@ function createPacksView(opts) {
     show(now, q) {
       packs = now;
       query = q;
-      if (selected !== "" && !packs.some((p) => p.key === selected)) {
-        selected = "";
-        selecting++;
-        side.replaceChildren();
-      }
       draw();
     }
   };
@@ -1803,9 +1823,12 @@ function scopedPath(scope, pathname, search, words) {
 }
 
 // view/ui/src/search.ts
+function tabsSlot(...children) {
+  return h("div", { class: "tabs-slot", "data-zone": "tabs" }, ...children);
+}
 function createSearchPanel(grid, go) {
   const count = h("h2", { class: "count" });
-  const tabs = h("div", { class: "tabs-slot", "data-zone": "tabs" });
+  const tabs = tabsSlot();
   const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
   let shown = { q: "" };
   return {
@@ -2305,7 +2328,7 @@ function boot() {
   }, sessionStorage);
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
-  const packsView = createPacksView({ follow, packInfo });
+  const packsView = createPacksView({ follow, packInfo, confirmed });
   const typing = createFindTyping({
     here: () => location,
     show: (path, replace) => {
@@ -2336,6 +2359,12 @@ function boot() {
       history.back();
     else
       follow("/");
+  }
+  function confirmed(key, licence) {
+    listed = listed.map((p) => p.key === key ? { ...p, licence } : p);
+    listing = Promise.resolve(listed);
+    side.forgetPacks();
+    return listed;
   }
   function scoped(scope) {
     const words = bar.words.value;
@@ -2410,7 +2439,10 @@ function boot() {
       return;
     if (listed.length > 0)
       listing = packs();
-    listing.then((now) => {
+    const asked = listing;
+    asked.then((now) => {
+      if (asked !== listing)
+        return;
       const same = JSON.stringify(now) === JSON.stringify(listed) && packsView.tabs.firstChild !== null;
       listed = now;
       if (mine === shown && !same)
@@ -2420,6 +2452,20 @@ function boot() {
         say(e);
     });
   }
+  function expandedTabs(mine) {
+    const from = gridOfState(history.state);
+    const q = queryOfURL(from.slice(from.indexOf("?") + 1));
+    const slot = tabsSlot();
+    const draw = (counts) => slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))));
+    if (from !== "" && from === gridPage)
+      draw(gridCounts);
+    else
+      search({ ...q, limit: 1 }).then((r) => draw(r.counts)).catch((e) => {
+        if (mine === shown)
+          say(e);
+      });
+    return slot;
+  }
   async function showAsset(id, mine) {
     bar.words.value = "";
     try {
@@ -2428,7 +2474,7 @@ function boot() {
         return;
       document.title = assetTitle(a);
       assetPage = renderAssetPage(a, p, inspecting, collapse);
-      lay(null, assetPage.element, null);
+      lay(expandedTabs(mine), assetPage.element, null);
     } catch (e) {
       if (mine !== shown)
         return;

@@ -1,0 +1,116 @@
+/* the three zones (decisions/0033): the inventory at the left, the sidebar
+   at the right, their tops and bottoms level; the tabs over the inventory.
+   the sidebar is placed on the page itself, so it is at the one place even
+   inside the inventory's own element. nothing between may be positioned or
+   clipped. */
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 66px 384px var(--space-l) var(--space-l);
+}
+
+main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tabs-slot {
+  position: absolute;
+  top: var(--space-l);
+  left: var(--space-l);
+  right: 384px;
+  height: 42px;
+}
+
+aside.side {
+  position: absolute;
+  top: 66px;
+  right: var(--space-l);
+  bottom: var(--space-l);
+  box-sizing: border-box;
+  width: 336px;
+}
+
+.panel.frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+}
+
+.nothing {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.message {
+  color: var(--accent);
+}
+
+.message:empty {
+  display: none;
+}
+
+main > .message {
+  padding-bottom: var(--space-s);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.heading h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--title);
+  color: var(--ink);
+}
+
+/* a checkerboard, so transparency reads: 16 px squares, 8 in a small slot */
+.tile[data-kind="image"] .face,
+.pack-sample.image,
+.tray-slot.image,
+.viewer.image {
+  background-color: var(--tile);
+  background-image: linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%),
+    linear-gradient(45deg, var(--check) 25%, transparent 25%, transparent 75%, var(--check) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.pack-sample.image,
+.tray-slot.image {
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+}
+
+.tile:not([data-kind="image"]) .face.frame {
+  background-color: var(--tile);
+}
+
+.tile .face img {
+  flex: none;
+  max-width: 100px;
+  max-height: 100px;
+  image-rendering: pixelated;
+}

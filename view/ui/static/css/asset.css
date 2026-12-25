@@ -48,12 +48,6 @@ section.asset > .panel.frame {
   gap: var(--space-s);
 }
 
-.viewer-controls .button {
-  box-sizing: border-box;
-  height: 32px;
-  min-width: 58px;
-}
-
 .viewer-controls .field {
   flex: 1;
 }
@@ -143,7 +137,17 @@ section.asset > .panel.frame {
   }
 }
 
-/* no preview: the extension */
+/* no preview: the file glyph over the extension */
+.viewer.none {
+  gap: var(--space-s);
+}
+
+.viewer.none .icon {
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+}
+
 .viewer.none .ext {
-  font: var(--display);
+  font: var(--ui);
 }

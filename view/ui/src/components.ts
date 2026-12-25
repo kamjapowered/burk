@@ -11,7 +11,7 @@ export const ICONS = ["all", "image", "audio", "font", "model", "archive", "othe
 export type IconName = (typeof ICONS)[number];
 
 // PixelName is a 16 × 16 pixel icon of the toolbars (decisions/0033).
-export type PixelName = "magnifier" | "coins" | "zip_folder" | "loot_bag" | "gear" | "expand" | "copy" | "loop" | "trim";
+export type PixelName = "magnifier" | "coins" | "zip_folder" | "loot_bag" | "gear" | "expand" | "copy" | "play" | "pause" | "loop" | "trim";
 
 // icon is span.icon.icon-<name>, its glyph drawn in the text's colour.
 export function icon(name: IconName): HTMLElement {
@@ -23,7 +23,8 @@ export function kindIcon(kind: string): HTMLElement {
   return icon((ICONS as readonly string[]).includes(kind) ? (kind as IconName) : "other");
 }
 
-// pixelIcon is span.pixel-icon[data-icon=name], drawn at 2× its pixels.
+// pixelIcon is span.pixel-icon[data-icon=name], drawn at 2× its pixels, at
+// 1× in an iconButton.
 export function pixelIcon(name: PixelName): HTMLElement {
   return h("span", { class: "pixel-icon", "data-icon": name, "aria-hidden": "true" });
 }

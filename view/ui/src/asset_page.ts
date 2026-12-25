@@ -6,6 +6,7 @@ import { iconButton, icon } from "./components";
 import { h } from "./dom";
 import { createInspector, type InspectorOptions } from "./inspector";
 import { sidebar } from "./side";
+import { RESULTS_ID } from "./tabs";
 import { viewerOf } from "./viewer";
 
 // AssetPage is section.asset; leave stops what its viewer started.
@@ -25,7 +26,7 @@ export function renderAssetPage(a: Asset, p: PackInfo | null, opts: InspectorOpt
   const side = sidebar();
   side.append(inspector.element);
   return {
-    element: h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame" }, viewer.element, toolbar), side),
+    element: h("section", { class: "asset", "data-id": a.id }, h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, viewer.element, toolbar), side),
     showBag: inspector.showBag,
     fail: inspector.fail,
     leave(): void {

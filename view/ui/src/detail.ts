@@ -24,6 +24,11 @@ export function licenceText(l: Licence | null): string {
   return "no licence file";
 }
 
+// licenceLook is the class that colours a licence's mark (css/controls.css).
+export function licenceLook(l: Licence | null): "confirmed" | "unconfirmed" {
+  return l === null ? "unconfirmed" : "confirmed";
+}
+
 // sizeText is a size in words: bytes under 1 KB (412 B), then KB, MB, GB of
 // 1024, one decimal under 10 (6.2 KB), whole from 10 (18 KB).
 export function sizeText(bytes: number): string {

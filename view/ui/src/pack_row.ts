@@ -3,9 +3,9 @@
 // read says why under its name.
 import type { PackRow, PackSample } from "./api";
 import { appLink, icon, kindIcon } from "./components";
-import { licenceText, sizeText } from "./detail";
+import { licenceLook, licenceText, sizeText } from "./detail";
 import { h } from "./dom";
-import { urlOfQuery } from "./bar";
+import { numberText, urlOfQuery } from "./bar";
 
 // SAMPLE_COUNT is how many samples /api/packs gives of a pack that has them.
 export const SAMPLE_COUNT = 4;
@@ -57,16 +57,16 @@ export function packOpenPath(key: string): string {
 export function renderPackRow(p: PackRow, selected: boolean, on: { select: () => void; open: () => void }): HTMLElement {
   const broken = p.error !== undefined;
   const status = broken ? "unreadable" : licenceText(p.licence);
-  const look = broken ? " broken" : p.licence === null ? " unconfirmed" : "";
+  const look = broken ? "broken" : licenceLook(p.licence);
   const row = appLink(
     packOpenPath(p.key),
-    { class: selected ? "pack-row selected" : "pack-row", "data-key": p.key, title: p.key, draggable: "false" },
+    { class: selected ? "pack-row frame selected" : "pack-row frame", "data-key": p.key, title: p.key, draggable: "false" },
     on.select,
     thumb(p),
     h("span", { class: "pack-words" }, h("span", { class: "pack-name" }, p.name), ...(broken ? [h("span", { class: "pack-error" }, p.error!)] : [])),
-    h("span", { class: "pack-count" }, `${p.assets.toLocaleString("en-US")} ${p.assets === 1 ? "asset" : "assets"}`),
+    h("span", { class: "pack-count" }, numberText(p.assets)),
     h("span", { class: "pack-size" }, sizeText(p.size)),
-    h("span", { class: "pack-licence" }, h("span", { class: `pack-status mark frame${look}` }, status)),
+    h("span", { class: "pack-licence" }, h("span", { class: `pack-status mark frame ${look}`, title: status }, status)),
   );
   row.addEventListener("dblclick", on.open);
   return row;

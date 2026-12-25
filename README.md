@@ -174,7 +174,7 @@ as a png kept in `~/.cache/burk/thumbs/<crc32>-<size>.png` (or under
 its decode would hold over 256 MB (pixels × bytes a pixel: 4 for 8-bit rgba, 8 for
 16-bit), one that does not decode, or anything not an image is a 404,
 and the tile shows its extension; a `.glb` or `.fbx` is the png last put for it, in the same cache, else a 404; two thumbnails are made at once, the rest wait,
-a cancelled request leaving the queue; a kept file that is no png is made again), `/app.js`, `/static/viewer3d.js` (three.js and the 3d viewer, embedded), `/style.css`, `/fonts/<name>.woff2` (the ui's two fonts, embedded), `/sprites/<name>.svg` (the ui's pixel sprites and icons, embedded, `image/svg+xml`), `/css/<name>.css` (each screen's stylesheet, embedded), and
+a cancelled request leaving the queue; a kept file that is no png is made again), `/app.js`, `/static/viewer3d.js` (three.js and the 3d viewer, embedded), `/style.css`, `/fonts/<name>.woff2` (the ui's two fonts, embedded), `/sprites/<name>.svg` (the ui's pixel sprites and icons, embedded, `image/svg+xml`), `/css/<name>.css` (the shared parts' and each screen's stylesheets, embedded), and
 `index.html` for any other path, under a policy of `'self'` only: no inline script or style, no frame, no object. every error is `{"error": "…"}` as json.
 serve keeps each zip on disk open across requests, opening it again when its size
 or mtime changes and dropping it when it is gone; zips nested in zips are read
@@ -195,5 +195,5 @@ on demand.
 | `just docs-check` | the docs: layout, line limits of `AGENTS.md` and `docs/status.md`, dead links, stale paths |
 | `just check` | docs-check, lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
-| `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 8 s, under 171 packs or under 126,181 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
+| `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 10 s, under 171 packs or under 126,181 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

@@ -40,6 +40,8 @@ every view lands inside the exact same three areas (`1440 × 900` desktop-first,
   - `gear` (settings): `Sprites/Software_Options_Settings_Cogwheel_Gear_Mechanics.png`
   - `expand`: `Sprites/Software_Window_Fullscreen_Mode_Select_1.png`
   - `copy`: `Sprites/Software_Clipbaord_List_File_Copy_Paste.png`
+  - `play`: `Sprites/Arrows_Media_Controls_Play_Triangle.png`
+  - `pause`: `Sprites/Arrows_Media_Controls_Pause.png`
   - `loop`: `Sprites/Arrows_Media_Controls_Loop_Reload_Refresh.png`
   - `trim`: `Sprites/Cosmetics_Tool_Scissors_Hairdresser_Haircut.png`
 - **font trial (`monogram`):** the owner wants to try `monogram` (from `~/piwa/kamjapowered/assets`) in the web UI. Figma cloud MCP only sees built-in Google Fonts so the Figma frames stay in `Pixelify Sans`; verify `monogram`'s licence before bundling `monogram.woff2` in `view/ui/static/fonts/`.

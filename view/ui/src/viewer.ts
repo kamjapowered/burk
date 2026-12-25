@@ -6,6 +6,7 @@
 // orbit viewport (model_viewer.ts), or the file's extension.
 import type { Asset } from "./api";
 import { audioViewer } from "./audio_viewer";
+import { icon } from "./components";
 import { h } from "./dom";
 import { modelFormat, modelViewer } from "./model_viewer";
 import { imageScale, scaleText } from "./scale";
@@ -49,10 +50,15 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
   return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
 }
 
-// noViewer is the extension of a file that has no preview.
+// previewed says whether a has a preview; any other file shows its extension.
+export function previewed(a: Asset): boolean {
+  return ["image", "audio", "font"].includes(a.kind) || (a.kind === "model" && modelFormat(a.path) !== null);
+}
+
+// noViewer is the file glyph and the extension of a file with no preview.
 function noViewer(a: Asset): Viewer {
   return {
-    element: h("div", { class: "viewer frame none" }, h("p", { class: "ext no-preview" }, extensionText(baseName(a.path), a.kind))),
+    element: h("div", { class: "viewer frame none" }, icon("other"), h("p", { class: "ext no-preview" }, extensionText(baseName(a.path), a.kind))),
     controls: null,
     leave: () => undefined,
   };

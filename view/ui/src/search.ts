@@ -6,6 +6,11 @@ import { everyAsset, headingText, nothingText, renderTabs } from "./bar";
 import { h } from "./dom";
 import { RESULTS_ID } from "./tabs";
 
+// tabsSlot is the tabs' place over the inventory.
+export function tabsSlot(...children: Node[]): HTMLElement {
+  return h("div", { class: "tabs-slot", "data-zone": "tabs" }, ...children);
+}
+
 // SearchPanel is the view's parts and what the screen tells them.
 export interface SearchPanel {
   readonly tabs: HTMLElement; // the tabs' place
@@ -17,7 +22,7 @@ export interface SearchPanel {
 // createSearchPanel shows grid, the grid's scroller; go is a tab's search.
 export function createSearchPanel(grid: HTMLElement, go: (q: SearchQuery) => void): SearchPanel {
   const count = h("h2", { class: "count" });
-  const tabs = h("div", { class: "tabs-slot", "data-zone": "tabs" });
+  const tabs = tabsSlot();
   const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
   // the search the heading counts, as the grid's pages land.
   let shown: SearchQuery = { q: "" };

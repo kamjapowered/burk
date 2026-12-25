@@ -6,12 +6,12 @@
 // (grid_spot.ts); collapsing an asset is back on the grid it left. all
 // lives inside boot: bun bundles top-level names as globals (status would
 // be window.status).
-import { packInfo, packs, search, type Asset, type PackRow, type SearchQuery } from "./api";
+import { packInfo, packs, search, type Asset, type Licence, type PackRow, type SearchQuery } from "./api";
 import { renderAssetPage, type AssetPage } from "./asset_page";
-import { assetOfPath, type StepState } from "./asset_step";
+import { assetOfPath, gridOfState, type StepState } from "./asset_step";
 import type { AuditionPage } from "./audition";
 import { createBag } from "./bag";
-import { queryOfURL, renderPackToken, renderTagMark, urlOfQuery } from "./bar";
+import { queryOfURL, renderPackToken, renderTabs, renderTagMark, urlOfQuery } from "./bar";
 import { readAsset } from "./detail";
 import { h } from "./dom";
 import { createFindTyping } from "./find_typing";
@@ -22,7 +22,7 @@ import type { InspectorOptions } from "./inspector";
 import { keyOfPackPath, kindOfPackSearch, queryOfPacks } from "./packs_query";
 import { createPacksView } from "./packs_view";
 import { scopedPath, type Scope } from "./scope";
-import { createSearchPanel } from "./search";
+import { createSearchPanel, tabsSlot } from "./search";
 import { loadShortlistScreen } from "./shortlists";
 import { createSide, sidebar } from "./side";
 import { createThumbQueue } from "./thumb_queue";
@@ -52,7 +52,7 @@ function boot(): void {
   }, sessionStorage);
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
-  const packsView = createPacksView({ follow, packInfo });
+  const packsView = createPacksView({ follow, packInfo, confirmed });
   const typing = createFindTyping({
     here: () => location,
     show: (path, replace) => {
@@ -91,6 +91,15 @@ function boot(): void {
   function collapse(): void {
     if (history.state !== null) history.back();
     else follow("/");
+  }
+
+  // confirmed is the packs once key's licence is, for every view: what was
+  // asked before it is out of date.
+  function confirmed(key: string, licence: Licence): PackRow[] {
+    listed = listed.map((p) => (p.key === key ? { ...p, licence } : p));
+    listing = Promise.resolve(listed);
+    side.forgetPacks();
+    return listed;
   }
 
   // scoped looks again for the words shown when all drops what narrows them.
@@ -164,13 +173,30 @@ function boot(): void {
     lay(packsView.tabs, packsView.panel, packsView.side);
     if (!entered) return;
     if (listed.length > 0) listing = packs();
-    listing.then((now) => {
+    const asked = listing;
+    asked.then((now) => {
+      if (asked !== listing) return;
       const same = JSON.stringify(now) === JSON.stringify(listed) && packsView.tabs.firstChild !== null;
       listed = now;
       if (mine === shown && !same) packsView.show(now, q);
     }).catch((e: unknown) => {
       if (mine === shown) say(e);
     });
+  }
+
+  // expandedTabs are the kind tabs over an expanded asset, of the search it
+  // was expanded from: its own tab collapses, another shows that kind.
+  function expandedTabs(mine: number): HTMLElement {
+    const from = gridOfState(history.state);
+    const q = queryOfURL(from.slice(from.indexOf("?") + 1));
+    const slot = tabsSlot();
+    const draw = (counts: Record<string, number>) =>
+      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })))));
+    if (from !== "" && from === gridPage) draw(gridCounts);
+    else search({ ...q, limit: 1 }).then((r) => draw(r.counts)).catch((e: unknown) => {
+      if (mine === shown) say(e);
+    });
+    return slot;
   }
 
   async function showAsset(id: string, mine: number): Promise<void> {
@@ -180,7 +206,7 @@ function boot(): void {
       if (mine !== shown) return;
       document.title = assetTitle(a);
       assetPage = renderAssetPage(a, p, inspecting, collapse);
-      lay(null, assetPage.element, null);
+      lay(expandedTabs(mine), assetPage.element, null);
     } catch (e) {
       if (mine !== shown) return;
       lay(null, null, sidebar());

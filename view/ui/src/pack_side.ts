@@ -4,6 +4,7 @@
 // repeats nothing its row says.
 import { putLicence, putPackTags, type Licence, type PackInfo, type PackRow } from "./api";
 import { button, icon, selectField } from "./components";
+import { licenceLook } from "./detail";
 import { h } from "./dom";
 import { SAMPLE_COUNT, sampleFace } from "./pack_row";
 import { renderTags } from "./tags";
@@ -83,5 +84,5 @@ function renderLicence(p: PackInfo, failed: (text: string) => void, confirmed: (
 function drawConfirmed(box: HTMLElement, p: PackInfo, l: Licence): void {
   const named = l.label !== undefined && l.label !== "";
   const file = l.file !== undefined && l.file !== "" ? rawLink(p, l.file, "licence-file", l.file, icon("open")) : h("span", { class: "licence-none" }, "no licence file");
-  box.replaceChildren(file, ...(named ? [h("span", { class: "mark frame" }, l.label!)] : []));
+  box.replaceChildren(file, ...(named ? [h("span", { class: `mark frame ${licenceLook(l)}` }, l.label!)] : []));
 }

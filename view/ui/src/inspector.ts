@@ -6,13 +6,13 @@ import { putTags, type Asset, type PackInfo } from "./api";
 import { createCopies, exportLine } from "./asset_copy";
 import { urlOfQuery } from "./bar";
 import { appLink, button, iconButton, pixelIcon } from "./components";
-import { licenceText, shapeText, sizeText } from "./detail";
+import { licenceLook, licenceText, shapeText, sizeText } from "./detail";
 import { h } from "./dom";
 import { renderTags, type TagWord } from "./tags";
 import type { ThumbQueue } from "./thumb_queue";
 import { baseName } from "./tile";
 import { bagVerb, foldersOf, GAME_KEY } from "./tray";
-import { viewerOf, type ViewerHooks } from "./viewer";
+import { previewed, viewerOf, type ViewerHooks } from "./viewer";
 
 // InspectorOptions are what the sidebar reads and calls out to.
 export interface InspectorOptions {
@@ -33,9 +33,9 @@ export interface Inspector {
   leave(): void;
 }
 
-// mark is one fact of the file, hugging its text.
-function mark(text: string): HTMLElement {
-  return h("span", { class: "mark frame" }, text);
+// mark is one fact of the file, hugging its text; look is its colour's class.
+function mark(text: string, look = ""): HTMLElement {
+  return h("span", { class: `mark frame ${look}`.trim() }, text);
 }
 
 // zone is one of the sidebar's parts, at its fixed place.
@@ -54,7 +54,9 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
   const indexed = a.kind !== "archive";
   const message = h("p", { class: "message" });
   const fail = (text: string) => message.replaceChildren(text);
+  // with no preview the extension stands in the preview's place, said once.
   const shape = mark(shapeText(a));
+  const shapes = previewed(a) ? [shape] : [];
   const hooks: ViewerHooks = {
     thumbs: opts.thumbs,
     failed: fail,
@@ -66,7 +68,7 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     h("h2", { title: a.path }, baseName(a.path)),
     appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack),
     ...(expanded ? [h("p", { "data-part": "path" }, a.path)] : []),
-    h("div", { class: "marks" }, shape, mark(sizeText(a.size)), ...(p === null ? [] : [mark(licenceText(p.licence))])),
+    h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...(p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))])),
   );
   if (indexed) {
     const edit = async (words: string[], remove: boolean) => tagsOf(await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }));

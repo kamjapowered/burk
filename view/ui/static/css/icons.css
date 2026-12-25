@@ -1,0 +1,75 @@
+/* the sprites and icons: figma's pixel drawings under /sprites. a sprite
+   keeps its colours; an icon is a mask over the text's colour. */
+.sprite {
+  display: inline-block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.sprite-jar {
+  background-image: url("/sprites/jar.svg");
+}
+
+.sprite-bag {
+  background-image: url("/sprites/bag.svg");
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  mask: no-repeat center / 100% 100%;
+}
+
+.icon-all { mask-image: url("/sprites/all.svg"); }
+.icon-image { mask-image: url("/sprites/image.svg"); }
+.icon-audio { mask-image: url("/sprites/audio.svg"); }
+.icon-font { mask-image: url("/sprites/font.svg"); }
+.icon-model { mask-image: url("/sprites/model.svg"); }
+.icon-archive { mask-image: url("/sprites/archive.svg"); }
+.icon-other { mask-image: url("/sprites/other.svg"); }
+
+.icon-remove {
+  width: 12px;
+  height: 12px;
+  mask-image: url("/sprites/remove.svg");
+}
+
+.icon-open {
+  width: 12px;
+  height: 12px;
+  mask-image: url("/sprites/open.svg");
+}
+
+/* a 16 × 16 pixel icon: at 2× in the toolbar, its art's empty border left
+   to overlap the slot around it; at 1× in an icon button */
+.pixel-icon {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background-color: currentColor;
+  mask: no-repeat center / 100% 100%;
+}
+
+.icon-button .pixel-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pixel-icon[data-icon="magnifier"] { mask-image: url("/sprites/magnifier.svg"); }
+.pixel-icon[data-icon="coins"] { mask-image: url("/sprites/coins.svg"); }
+.pixel-icon[data-icon="zip_folder"] { mask-image: url("/sprites/zip_folder.svg"); }
+.pixel-icon[data-icon="loot_bag"] { mask-image: url("/sprites/loot_bag.svg"); }
+.pixel-icon[data-icon="gear"] { mask-image: url("/sprites/gear.svg"); }
+.pixel-icon[data-icon="expand"] { mask-image: url("/sprites/expand.svg"); }
+.pixel-icon[data-icon="copy"] { mask-image: url("/sprites/copy.svg"); }
+.pixel-icon[data-icon="play"] { mask-image: url("/sprites/play.svg"); }
+.pixel-icon[data-icon="pause"] { mask-image: url("/sprites/pause.svg"); }
+.pixel-icon[data-icon="loop"] { mask-image: url("/sprites/loop.svg"); }
+.pixel-icon[data-icon="trim"] { mask-image: url("/sprites/trim.svg"); }
