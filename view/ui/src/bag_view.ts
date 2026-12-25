@@ -42,6 +42,7 @@ export function createBagView(opts: BagViewOptions): BagView {
   const selected = createSelected(opts);
   const review = createReview(opts);
   let shown: BagTab = "selected";
+  let here = false;
   let toReview = 0;
   // counting counts the asks: an answer for an older one is dropped.
   let counting = 0;
@@ -58,6 +59,7 @@ export function createBagView(opts: BagViewOptions): BagView {
     tabs,
     show(tab: BagTab): BagZones {
       shown = tab;
+      here = true;
       drawTabs();
       const mine = ++counting;
       const lists = fetchShortlists();
@@ -76,8 +78,13 @@ export function createBagView(opts: BagViewOptions): BagView {
     },
     showBag(): void {
       drawTabs();
+      // a pick sent from to review may answer once selected is shown.
+      if (here && shown === "selected") selected.showBag();
       review.showBag();
     },
-    leave: () => review.leave(),
+    leave(): void {
+      here = false;
+      review.leave();
+    },
   };
 }

@@ -35,11 +35,12 @@
   --new: #7ad6a0;
   --there: #9dbff4;
 
-  /* monogram's pixel is 1/16 em: only multiples of 16 px keep it whole */
+  /* monogram's pixel is 1/16 em: 32 px draws it whole at 1×, 24 px (a pixel
+     of 1.5) at 2×. at 16 its letters are too small to read as labels */
   --display: 400 32px/28px "monogram", monospace;
   --title: 400 32px/20px "monogram", monospace;
-  --ui: 400 16px/16px "monogram", monospace;
-  --ui-small: 400 16px/14px "monogram", monospace;
+  --ui: 400 24px/16px "monogram", monospace;
+  --ui-small: 400 24px/14px "monogram", monospace;
   --body: 400 13px/18px "Karla", sans-serif;
   --small: 400 11px/14px "Karla", sans-serif;
 

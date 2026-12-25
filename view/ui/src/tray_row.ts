@@ -18,11 +18,13 @@ export interface TrayItem {
 export interface TrayRow {
   readonly el: HTMLElement;
   show(step: ExportStep | undefined): void; // its step, or none with no plan
+  select(on: boolean): void; // whether it is the row selected
 }
 
 // trayRow is item's .tray-item[data-id]: .tray-slot, .tray-name (a link to
-// its page), .target and a conflict's .owner, the .outcome mark, .remove.
-export function trayRow(item: TrayItem, on: { remove: () => void; follow: (path: string) => void }): TrayRow {
+// its page), .target and a conflict's .owner, the .outcome mark, .remove. a
+// click on it, but on the link or the button, selects it.
+export function trayRow(item: TrayItem, on: { remove: () => void; select: () => void; follow: (path: string) => void }): TrayRow {
   const a = item.asset;
   const target = h("span", { class: "target" });
   const owner = h("span", { class: "owner" }, a === null ? "gone from the index" : "");
@@ -31,8 +33,14 @@ export function trayRow(item: TrayItem, on: { remove: () => void; follow: (path:
   const name = appLink(`/a/${encodeURIComponent(item.id)}`, { class: "tray-name" }, on.follow, a === null ? item.id : baseName(a.path));
   const slot = h("span", { class: a?.kind === "image" ? "tray-slot frame image" : "tray-slot frame" }, ...(a === null ? [] : [bagFace(a)]));
   const remove = iconButton("remove", "remove", document.createTextNode("×"), on.remove);
+  const el = h("div", { class: "tray-item frame", "data-id": item.id }, slot, h("span", { class: "tray-text" }, name, where), outcome, remove);
+  el.addEventListener("click", (e) => {
+    if (e.target instanceof Element && e.target.closest("a, button") !== null) return;
+    on.select();
+  });
   return {
-    el: h("div", { class: "tray-item frame", "data-id": item.id }, slot, h("span", { class: "tray-text" }, name, where), outcome, remove),
+    el,
+    select: (selected: boolean) => el.setAttribute("class", selected ? "tray-item frame selected" : "tray-item frame"),
     show(step: ExportStep | undefined): void {
       const said = step === undefined ? "" : outcomeText(step);
       target.replaceChildren(step?.file ?? "");

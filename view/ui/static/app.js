@@ -953,13 +953,13 @@ function createSide(opts, packInfo) {
   }
   const side = {
     element,
-    choose(a) {
+    choose(a, decide) {
       const mine = ++choosing;
       if (a === null)
         return show(null);
       const draw = (full, p) => {
         if (mine === choosing)
-          show(createInspector(full, p, opts, false));
+          show(createInspector(full, p, { ...opts, decide }, false));
       };
       readAsset(a.id, a, side.packOf).then(([full, p]) => draw(full, p), () => draw(a, null));
     },
@@ -1042,13 +1042,13 @@ function createReview(opts) {
   let showing = 0;
   let deciding = Promise.resolve();
   const fail = (e) => message.replaceChildren(e instanceof Error ? e.message : String(e));
-  const decide = (id, which) => {
-    if (chosen === null || chosen.id !== id)
+  const isChosen = (list, id) => chosen !== null && chosen.list === list && chosen.id === id;
+  function decide(list, id, which) {
+    if (!isChosen(list, id))
       return;
-    const { list } = chosen;
     deciding = deciding.then(() => send(list, id, which)).catch(fail);
-  };
-  const side = createSide({ ...opts.inspecting, decide }, opts.packInfo);
+  }
+  const side = createSide(opts.inspecting, opts.packInfo);
   async function send(list, id, which) {
     const now = await decideShortlist(list, { pick: [], reject: [], reset: [], [which]: [id] });
     message.replaceChildren();
@@ -1062,18 +1062,22 @@ function createReview(opts) {
   }
   function mark() {
     for (const s of slots) {
-      markTile(s.tile, s.list === chosen?.list && s.item.id === chosen.id, opts.inspecting.inBag(s.item.id));
+      if (s.asset !== undefined)
+        markTile(s.tile, isChosen(s.list, s.item.id), opts.inspecting.inBag(s.item.id));
       s.tile.classList.toggle("rejected", s.item.status === "rejected");
     }
   }
   function choose(s) {
-    chosen = s === undefined ? null : { list: s.list, id: s.item.id };
+    const of = s?.asset === undefined ? null : { list: s.list, id: s.item.id };
+    chosen = of;
     mark();
-    side.choose(s?.asset ?? null);
+    side.choose(s?.asset ?? null, of === null ? undefined : (id, which) => decide(of.list, id, which));
   }
   function slotOf(list, item, index) {
     if (item.asset === undefined) {
-      return h("div", { class: "tile missing", title: `${item.locator} is gone from the index` }, h("div", { class: "face frame" }, icon("other"), h("span", { class: "face-text" }, "missing")), h("div", { class: "name" }, baseName(item.locator)));
+      const gone = h("div", { class: "tile missing", title: `${item.locator} is gone from the index` }, h("div", { class: "face frame" }, icon("other"), h("span", { class: "face-text" }, "missing")), h("div", { class: "name" }, baseName(item.locator)));
+      slots.push({ list, item, asset: undefined, tile: gone });
+      return gone;
     }
     const { asset } = item;
     const tile = renderTile(asset, index, false, opts.inspecting.thumbs);
@@ -1096,7 +1100,7 @@ function createReview(opts) {
     if (lists.length === 0)
       groups.append(h("p", { class: "nothing" }, "nothing to review"));
     groups.scrollTop = scrolled;
-    choose(slots.find((s) => s.list === chosen?.list && s.item.id === chosen.id));
+    choose(slots.find((s) => isChosen(s.list, s.item.id)));
   }
   return {
     panel,
@@ -1106,10 +1110,16 @@ function createReview(opts) {
       here = true;
       side.forgetPacks();
       try {
-        await deciding;
-        const read = await Promise.all((await lists).map((s) => loadShortlist(s.name)));
-        if (mine !== showing)
-          return;
+        const open = await lists;
+        let read;
+        let settled;
+        do {
+          settled = deciding;
+          await settled;
+          read = await Promise.all(open.map((s) => loadShortlist(s.name)));
+          if (mine !== showing)
+            return;
+        } while (settled !== deciding);
         message.replaceChildren();
         draw(read);
       } catch (e) {
@@ -1139,8 +1149,15 @@ function trayRow(item, on) {
   const name = appLink(`/a/${encodeURIComponent(item.id)}`, { class: "tray-name" }, on.follow, a === null ? item.id : baseName(a.path));
   const slot = h("span", { class: a?.kind === "image" ? "tray-slot frame image" : "tray-slot frame" }, ...a === null ? [] : [bagFace(a)]);
   const remove = iconButton("remove", "remove", document.createTextNode("×"), on.remove);
+  const el = h("div", { class: "tray-item frame", "data-id": item.id }, slot, h("span", { class: "tray-text" }, name, where), outcome, remove);
+  el.addEventListener("click", (e) => {
+    if (e.target instanceof Element && e.target.closest("a, button") !== null)
+      return;
+    on.select();
+  });
   return {
-    el: h("div", { class: "tray-item frame", "data-id": item.id }, slot, h("span", { class: "tray-text" }, name, where), outcome, remove),
+    el,
+    select: (selected) => el.setAttribute("class", selected ? "tray-item frame selected" : "tray-item frame"),
     show(step) {
       const said = step === undefined ? "" : outcomeText(step);
       target.replaceChildren(step?.file ?? "");
@@ -1172,8 +1189,8 @@ function createSelected(opts) {
   const run = button("export-run primary", "export", exportNow);
   const empty = button("empty-bag", "empty bag", () => {
     emptySelection(store);
-    opts.changed([]);
     rows.clear();
+    opts.changed([]);
     drawRows();
     plan();
   });
@@ -1182,7 +1199,7 @@ function createSelected(opts) {
   const rows = new Map;
   let held = null;
   let game = "";
-  let planned = null;
+  let selected = "";
   let showing = 0;
   let planning = 0;
   let exporting = false;
@@ -1195,6 +1212,12 @@ function createSelected(opts) {
     count.replaceChildren(`${numberText(n)} selected`);
     empty.disabled = n === 0;
     list.replaceChildren(...n === 0 ? [h("p", { class: "nothing" }, "the bag is empty")] : [...rows.values()].map((r) => r.el));
+    select(rows.has(selected) ? selected : rows.keys().next().value ?? "");
+  }
+  function select(id) {
+    selected = id;
+    for (const [each, row] of rows)
+      row.select(each === id);
   }
   function drawGames() {
     const names = held === null || held instanceof Error ? [] : held.games;
@@ -1208,8 +1231,7 @@ function createSelected(opts) {
     gamePath.replaceChildren(at);
     gamePath.title = at;
   }
-  function show(p) {
-    planned = p;
+  function draw(p) {
     const steps = new Map((p?.steps ?? []).map((st) => [st.id, st]));
     for (const [id, row] of rows)
       row.show(steps.get(id));
@@ -1222,9 +1244,10 @@ function createSelected(opts) {
     if (exporting)
       return;
     const mine = ++planning;
+    run.disabled = true;
     const ids = selectedIDs(store);
     if (held === null || held instanceof Error || game === "" || ids.length === 0) {
-      show(null);
+      draw(null);
       if (note !== "")
         say(note, cls);
       else if (held instanceof Error)
@@ -1236,7 +1259,7 @@ function createSelected(opts) {
     exportPlan(exportRequestOf(game, ids, bagFolder(store), true)).then((p) => {
       if (mine !== planning)
         return;
-      show(p);
+      draw(p);
       if (planCounts(p).conflict > 0)
         say(CONFLICT_LINE);
       else
@@ -1244,7 +1267,7 @@ function createSelected(opts) {
     }, (e) => {
       if (mine !== planning)
         return;
-      show(null);
+      draw(null);
       say(textOf(e));
     });
   }
@@ -1261,11 +1284,11 @@ function createSelected(opts) {
     });
   }
   function remove(id) {
-    opts.changed(removeFromSelection(store, id));
+    const ids = removeFromSelection(store, id);
     rows.delete(id);
+    opts.changed(ids);
     drawRows();
-    if (planned !== null)
-      show({ ...planned, steps: planned.steps.filter((st) => st.id !== id) });
+    draw(null);
     plan();
   }
   picker.addEventListener("change", () => {
@@ -1286,11 +1309,13 @@ function createSelected(opts) {
       sendFolder();
   });
   run.disabled = true;
-  return {
+  const zones = {
     panel,
     side,
     async show() {
       const mine = ++showing;
+      planning++;
+      run.disabled = true;
       folder.value = bagFolder(store);
       const ids = selectedIDs(store);
       for (const id of rows.keys())
@@ -1308,13 +1333,19 @@ function createSelected(opts) {
       rows.clear();
       for (const item of items) {
         if (still.has(item.id))
-          rows.set(item.id, trayRow(item, { remove: () => remove(item.id), follow: opts.inspecting.follow }));
+          rows.set(item.id, trayRow(item, { remove: () => remove(item.id), select: () => select(item.id), follow: opts.inspecting.follow }));
       }
       drawRows();
       drawGames();
       plan();
+    },
+    showBag() {
+      const ids = selectedIDs(store);
+      if (ids.length !== rows.size || ids.some((id) => !rows.has(id)))
+        zones.show();
     }
   };
+  return zones;
 }
 
 // view/ui/src/search.ts
@@ -1353,6 +1384,7 @@ function createBagView(opts) {
   const selected = createSelected(opts);
   const review = createReview(opts);
   let shown = "selected";
+  let here = false;
   let toReview = 0;
   let counting = 0;
   function drawTabs() {
@@ -1366,6 +1398,7 @@ function createBagView(opts) {
     tabs,
     show(tab) {
       shown = tab;
+      here = true;
       drawTabs();
       const mine = ++counting;
       const lists = fetchShortlists();
@@ -1386,9 +1419,14 @@ function createBagView(opts) {
     },
     showBag() {
       drawTabs();
+      if (here && shown === "selected")
+        selected.showBag();
       review.showBag();
     },
-    leave: () => review.leave()
+    leave() {
+      here = false;
+      review.leave();
+    }
   };
 }
 

@@ -70,7 +70,7 @@
   text-decoration: none;
 }
 
-.tray-name:hover {
+:is(.tray-name:hover, .tray-item.selected .tray-name) {
   color: var(--accent);
 }
 

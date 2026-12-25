@@ -1,7 +1,8 @@
 // bag_selected.ts: the bag's selected tab (decisions/0033 §8): a row per
 // asset in the bag (tray_row.ts), beside the game, the folder, the plan's
 // counts and its one line, export and empty bag. every change asks a dry
-// run of POST /api/export; export runs only while the plan has no conflict.
+// run of POST /api/export; export runs only on that dry run's answer, while
+// it has no conflict. the row clicked last is selected, else the first.
 import { asset, exportPlan, games, type ExportPlan, type Games } from "./api";
 import { numberText } from "./bar";
 import { button, selectField } from "./components";
@@ -24,6 +25,7 @@ export interface Selected {
   readonly panel: HTMLElement;
   readonly side: HTMLElement;
   show(): Promise<void>;
+  showBag(): void; // the bag changed: its rows and plan are read again, unless they are of it
 }
 
 const textOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -45,8 +47,8 @@ export function createSelected(opts: SelectedOptions): Selected {
   const run = button("export-run primary", "export", exportNow);
   const empty = button("empty-bag", "empty bag", () => {
     emptySelection(store);
-    opts.changed([]);
     rows.clear();
+    opts.changed([]);
     drawRows();
     plan();
   });
@@ -64,8 +66,8 @@ export function createSelected(opts: SelectedOptions): Selected {
   // held is /api/games's answer, or why it failed; null until it is read.
   let held: Games | Error | null = null;
   let game = "";
-  // planned is the plan shown, null with none.
-  let planned: ExportPlan | null = null;
+  // selected is the id of the row selected, "" with no rows.
+  let selected = "";
   let showing = 0;
   // planning counts the plans asked for: an answer for an older one is dropped.
   let planning = 0;
@@ -84,6 +86,12 @@ export function createSelected(opts: SelectedOptions): Selected {
     count.replaceChildren(`${numberText(n)} selected`);
     empty.disabled = n === 0;
     list.replaceChildren(...(n === 0 ? [h("p", { class: "nothing" }, "the bag is empty")] : [...rows.values()].map((r) => r.el)));
+    select(rows.has(selected) ? selected : (rows.keys().next().value ?? ""));
+  }
+
+  function select(id: string): void {
+    selected = id;
+    for (const [each, row] of rows) row.select(each === id);
   }
 
   function drawGames(): void {
@@ -100,9 +108,8 @@ export function createSelected(opts: SelectedOptions): Selected {
     gamePath.title = at;
   }
 
-  // show draws p on the rows and the counts, or no plan at all.
-  function show(p: ExportPlan | null): void {
-    planned = p;
+  // draw draws p on the rows and the counts, or no plan at all.
+  function draw(p: ExportPlan | null): void {
     const steps = new Map((p?.steps ?? []).map((st) => [st.id, st]));
     for (const [id, row] of rows) row.show(steps.get(id));
     const n = p === null ? null : planCounts(p);
@@ -117,9 +124,11 @@ export function createSelected(opts: SelectedOptions): Selected {
   function plan(note = "", cls = ""): void {
     if (exporting) return;
     const mine = ++planning;
+    // the plan shown is of the bag before: nothing runs on it.
+    run.disabled = true;
     const ids = selectedIDs(store);
     if (held === null || held instanceof Error || game === "" || ids.length === 0) {
-      show(null);
+      draw(null);
       if (note !== "") say(note, cls);
       else if (held instanceof Error) say(held.message);
       else say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
@@ -128,13 +137,13 @@ export function createSelected(opts: SelectedOptions): Selected {
     exportPlan(exportRequestOf(game, ids, bagFolder(store), true)).then(
       (p) => {
         if (mine !== planning) return;
-        show(p);
+        draw(p);
         if (planCounts(p).conflict > 0) say(CONFLICT_LINE);
         else say(note, cls);
       },
       (e: unknown) => {
         if (mine !== planning) return;
-        show(null);
+        draw(null);
         say(textOf(e));
       },
     );
@@ -158,11 +167,13 @@ export function createSelected(opts: SelectedOptions): Selected {
   }
 
   function remove(id: string): void {
-    opts.changed(removeFromSelection(store, id));
+    const ids = removeFromSelection(store, id);
     rows.delete(id);
+    opts.changed(ids);
     drawRows();
-    // the plan without its step stands until the dry run answers.
-    if (planned !== null) show({ ...planned, steps: planned.steps.filter((st) => st.id !== id) });
+    // a conflict may have been with the row removed: no mark stands until
+    // the dry run answers.
+    draw(null);
     plan();
   }
 
@@ -184,11 +195,14 @@ export function createSelected(opts: SelectedOptions): Selected {
   });
   run.disabled = true;
 
-  return {
+  const zones: Selected = {
     panel,
     side,
     async show(): Promise<void> {
       const mine = ++showing;
+      // a dry run still out is of the bag before, and so is the plan shown.
+      planning++;
+      run.disabled = true;
       folder.value = bagFolder(store);
       const ids = selectedIDs(store);
       for (const id of rows.keys()) if (!ids.includes(id)) rows.delete(id);
@@ -202,11 +216,16 @@ export function createSelected(opts: SelectedOptions): Selected {
       const still = new Set(selectedIDs(store));
       rows.clear();
       for (const item of items) {
-        if (still.has(item.id)) rows.set(item.id, trayRow(item, { remove: () => remove(item.id), follow: opts.inspecting.follow }));
+        if (still.has(item.id)) rows.set(item.id, trayRow(item, { remove: () => remove(item.id), select: () => select(item.id), follow: opts.inspecting.follow }));
       }
       drawRows();
       drawGames();
       plan();
     },
+    showBag(): void {
+      const ids = selectedIDs(store);
+      if (ids.length !== rows.size || ids.some((id) => !rows.has(id))) void zones.show();
+    },
   };
+  return zones;
 }

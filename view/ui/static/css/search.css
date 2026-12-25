@@ -34,8 +34,9 @@
   color: var(--ink);
 }
 
+/* small, so seven tabs of a whole collection's counts fit the inventory */
 .tab-count {
-  font: var(--ui-small);
+  font: var(--small);
   color: var(--muted);
 }
 

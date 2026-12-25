@@ -14,7 +14,8 @@ export function sidebar(): HTMLElement {
 // Side is the sidebar and what the grid tells it.
 export interface Side {
   readonly element: HTMLElement;
-  choose(a: Asset | null): void; // the selected slot's asset, or none
+  // the selected slot's asset, or none; decide is a shortlist item's pick and reject.
+  choose(a: Asset | null, decide?: InspectorOptions["decide"]): void;
   showBag(): void; // the bag changed
   packOf(key: string): Promise<PackInfo | null>; // the pack's, asked once until forgotten; null when it failed
   forgetPacks(): void; // the packs' names and licences are asked again
@@ -35,11 +36,11 @@ export function createSide(opts: InspectorOptions, packInfo: (key: string) => Pr
 
   const side: Side = {
     element,
-    choose(a: Asset | null): void {
+    choose(a: Asset | null, decide?: InspectorOptions["decide"]): void {
       const mine = ++choosing;
       if (a === null) return show(null);
       const draw = (full: Asset, p: PackInfo | null) => {
-        if (mine === choosing) show(createInspector(full, p, opts, false));
+        if (mine === choosing) show(createInspector(full, p, { ...opts, decide }, false));
       };
       // a hit carries no tags: the asset is read whole. one gone from the
       // index meanwhile is shown as the grid holds it.

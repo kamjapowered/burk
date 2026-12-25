@@ -17,7 +17,7 @@
 .pack-row.frame {
   flex: none;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto 56px 104px;
+  grid-template-columns: 40px minmax(0, 1fr) auto 56px 120px;
   align-items: center;
   gap: 14px;
   padding: var(--space-s) 14px var(--space-s) 12px;

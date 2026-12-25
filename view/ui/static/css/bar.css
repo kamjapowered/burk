@@ -152,6 +152,6 @@ header.bar nav {
   border: 2px solid var(--surface);
   background: var(--accent);
   color: var(--on-accent);
-  font: var(--ui-small);
+  font: var(--small);
   text-align: center;
 }
