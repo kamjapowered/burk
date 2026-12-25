@@ -2388,7 +2388,8 @@ function routeTitle(pathname, search, packs, held) {
 
 // view/ui/src/main.ts
 function boot() {
-  let savedTheme = "system";
+  const initialTheme = document.documentElement.dataset.theme;
+  let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
   const settingsView = createSettingsView((s) => {
     savedTheme = s.theme;
   });

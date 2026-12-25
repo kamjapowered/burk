@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"burk/domain/model"
@@ -39,13 +41,30 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v = normalizeSettings(v)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		writeError(w, 500, fmt.Errorf("find the home folder: %w", err))
+		return
+	}
+	paths := make([]string, 0, len(v.Roots))
 	for _, root := range v.Roots {
 		if strings.TrimSpace(root) == "" {
 			writeError(w, 400, fmt.Errorf("root must not be empty"))
 			return
 		}
+		if root == "~" {
+			root = home
+		} else if rest, ok := strings.CutPrefix(root, "~/"); ok {
+			root = filepath.Join(home, rest)
+		}
+		abs, err := filepath.Abs(root)
+		if err != nil {
+			writeError(w, 400, fmt.Errorf("resolve root %s: %w", root, err))
+			return
+		}
+		paths = append(paths, abs)
 	}
-	if _, err := model.NewRoots(v.Roots); err != nil {
+	if _, err := model.NewRoots(paths); err != nil {
 		writeError(w, 400, err)
 		return
 	}

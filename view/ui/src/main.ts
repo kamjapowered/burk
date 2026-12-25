@@ -31,7 +31,8 @@ import { assetTitle, routeTitle } from "./title";
 import { selectedIDs } from "./tray";
 
 function boot(): void {
-  let savedTheme = "system";
+  const initialTheme = document.documentElement.dataset.theme;
+  let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
   const settingsView = createSettingsView((s: Settings) => { savedTheme = s.theme; });
   void settings().then((s) => { savedTheme = s.theme; if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
   const message = h("p", { class: "message" });

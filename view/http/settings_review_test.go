@@ -1,8 +1,10 @@
 package http
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -23,6 +25,26 @@ func TestSettingsRejectInvalidRoots(t *testing.T) {
 		h.ServeHTTP(w, req)
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+}
+
+func TestSettingsRejectRootsWithTheSameResolvedName(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "assets")
+	t.Setenv("HOME", home)
+	store := &reviewSettings{}
+	h := NewSettingsHandler(nil, nil, fstest.MapFS{}, store, nil)
+	for _, roots := range [][]string{{"~", home}, {"some/../assets", home}} {
+		body, err := json.Marshal(Settings{Roots: roots})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPut, "http://localhost/api/settings", strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("roots %q: %d %s", roots, w.Code, w.Body)
 		}
 	}
 }
