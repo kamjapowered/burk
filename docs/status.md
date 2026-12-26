@@ -1,6 +1,6 @@
 # status
 
-active: `m24.1` (leading/trailing silence trimming in backend + cli, `issues/0010`, `decisions/0035`) — promises frozen in `docs/roadmap.md`, tester running.
+active: none — `m24.1` (leading/trailing silence trimming in backend + cli, `decisions/0035`) is closed (`milestones/m24.1.md`). next: `m24.2` (silence-strip toggle in `burk serve` preview and export, `issues/0010`).
 
 ## where things are
 
@@ -13,6 +13,7 @@ active: `m24.1` (leading/trailing silence trimming in backend + cli, `issues/001
 - `m23.1` is closed (`milestones/m23.1.md`, `decisions/0034`): unified derived + owner tags in SQLite (`asset_tags`, `pack_tags`, `assets_fts.tags`), repeatable `--tag` / `?tag=`, kind-tag sugar, `tag_counts`, and `derived_tags`; `just untouched 357b525` clean, `just check` green (107 e2e in 20.62 s), and `just real` green (211 packs, 132,535 assets: 9.21 s cold, 2 ms refresh) on 2026-12-26.
 - `m23.2` is closed (`milestones/m23.2.md`, `issues/0009`): repeatable `tag=` URL/tokens, tag-backed `assets` tabs with distinct `all` count, browsable `tag_counts` filter strip, and read-only `derived_tags` in sidebar; `just check` green (325 TS tests, 110 e2e in 21.99 s) and `just real` green on 2026-12-26.
 - `m23.3` is closed (`milestones/m23.3.md`, `issues/0018`): fixed-position non-shifting error toast stack in `burk serve` (`role="alert"`, manual `×` dismiss, 6 s auto-dismiss, dedupe, 3-toast cap), removing inline `.message` elements while keeping unreadable-pack row errors and inline status lines intact; `just check` green (328 TS tests, 111 e2e in 20.78 s) and `just real` green on 2026-12-26.
+- `m24.1` is closed (`milestones/m24.1.md`, `decisions/0035`): pure-Go PCM `.wav` + optional `ffmpeg` `.ogg`/`.mp3`/`.flac` leading/trailing silence trimming (`-50 dB`, `5 ms` pad), `burk export --trim`, `strip_audio_silence` in `config.json`/`/api/settings`, `GET /raw/{id}?trim=1`, and `POST /api/export` `trim`; `just untouched aafdfbb` clean, `just check` green (328 TS tests, 111 e2e in 20.45 s), and `just real` green on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
