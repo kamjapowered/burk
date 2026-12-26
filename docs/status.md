@@ -1,6 +1,6 @@
 # status
 
-active: `m25.2` (graceful 3d viewer loading with cached thumbnail + loading indicator, `issues/0012`) — promises frozen, builder running.
+active: none — `m25` (`m25.1`–`m25.2`) is closed (`milestones/m25.2.md`). next: `m26.1` (`burk diff` and `burk pack-rename`, `issues/0004`).
 
 ## where things are
 
@@ -17,9 +17,10 @@ active: `m25.2` (graceful 3d viewer loading with cached thumbnail + loading indi
 - `m24.2` is closed (`milestones/m24.2.md`, `issues/0010`): `[trim]` toggle in audio preview, `strip silence` toggle + mode-conflict message in `bag` export, and `strip audio silence` default in `settings`; `just check` green (336 TS tests, 114 e2e in 20.69 s), `just real` green, and reviewer `NO FINDINGS` on 2026-12-26.
 - `m24.3` is closed (`milestones/m24.3.md`, `issues/0015`): client-side bounded waveform decode queue + 512-entry LRU peak cache rendering `112 × 64` `barsPath` waveforms with duration on `128 px` audio tiles in `assets` and `bag` → `to review` (reused by `audio_viewer`); `just check` green (346 TS tests, 116 e2e in 22.86 s), `just real` green (211 packs, 132,535 assets: 9.08 s cold, 2 ms refresh), and reviewer `NO FINDINGS` on 2026-12-26.
 - `m25.1` is closed (`milestones/m25.1.md`, `issues/0011`): procedural articulated mannequin in `viewer3d.js` (`mannequin.ts`) attached directly to bones/animated nodes for mesh-less `.fbx` and `.glb` clips in both live viewports and cached 3d thumbnails; `just check` green (358 TS tests, 118 e2e in 26.13 s), `just real` green (211 packs, 132,535 assets: 9.12 s cold, 2 ms refresh), and reviewer `NO FINDINGS` on 2026-12-26.
+- `m25.2` is closed (`milestones/m25.2.md`, `issues/0012`): graceful 3d viewer loading showing cached `/thumb/{id}` poster (hidden on 404) and terse `loading` indicator until `openScene()` paints the first live frame with zero post-removal resize flash; `just check` green (365 TS tests, 119 e2e in 30.22 s), `just real` green (211 packs, 132,535 assets: 9.10 s cold, 2 ms refresh), and reviewer `NO FINDINGS` on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
 ## open issues
 
-`0004`, `0005`, `0012`, `0013`, `0014`, `0016`, `0017`, `0019` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0015` closed in `m24.3`, `0018` closed in `m23.3`.)
+`0004`, `0005`, `0013`, `0014`, `0016`, `0017`, `0019` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0012` closed in `m25.2`, `0015` closed in `m24.3`, `0018` closed in `m23.3`.)
