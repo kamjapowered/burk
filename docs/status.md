@@ -1,6 +1,6 @@
 # status
 
-active: none — `m25.1` (procedural mannequin for animation-only 3d clips, `issues/0011`) is closed (`milestones/m25.1.md`). next: `m25.2` (graceful 3d viewer loading with cached thumbnail + loading indicator, `issues/0012`).
+active: `m25.2` (graceful 3d viewer loading with cached thumbnail + loading indicator, `issues/0012`) — promises frozen, builder running.
 
 ## where things are
 
