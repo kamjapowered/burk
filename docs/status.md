@@ -1,6 +1,6 @@
 # status
 
-active: `m23.2` (unified tags ui in `burk serve`; `issues/0009`, `decisions/0034`).
+active: none — `m23.2` (unified tags ui in `burk serve`, `issues/0009`, `decisions/0034`) is closed (`milestones/m23.2.md`). next: `m23.3` (unified error toasts in `burk serve`, `issues/0018`).
 
 ## where things are
 
@@ -11,9 +11,10 @@ active: `m23.2` (unified tags ui in `burk serve`; `issues/0009`, `decisions/0034
 - `m20` (`m20.1`, `m20.2`) is closed: lazy `viewer3d.js` bundle (`decisions/0031`), browser-rendered cached 3d thumbnails (`decisions/0032`), `just e2e` 260 pass in 36.17 s on 2026-12-24 (budget 60 s).
 - `m21` (`m21.1`, `m21.2`) is closed (`milestones/m21.1.md`, `milestones/m21.2.md`): persistent `~/.config/burk/shortlists.json` + `burk shortlist` CLI + `/shortlists` and `/shortlists/<name>` audition screen in `burk serve`; `just check` green (264 e2e in 36.12 s), `just untouched f1a8f55` clean, and `just real` green on 2026-12-25.
 - `m23.1` is closed (`milestones/m23.1.md`, `decisions/0034`): unified derived + owner tags in SQLite (`asset_tags`, `pack_tags`, `assets_fts.tags`), repeatable `--tag` / `?tag=`, kind-tag sugar, `tag_counts`, and `derived_tags`; `just untouched 357b525` clean, `just check` green (107 e2e in 20.62 s), and `just real` green (211 packs, 132,535 assets: 9.21 s cold, 2 ms refresh) on 2026-12-26.
+- `m23.2` is closed (`milestones/m23.2.md`, `issues/0009`): repeatable `tag=` URL/tokens, tag-backed `assets` tabs with distinct `all` count, browsable `tag_counts` filter strip, and read-only `derived_tags` in sidebar; `just check` green (325 TS tests, 110 e2e in 21.99 s) and `just real` green on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
 ## open issues
 
-`0004`, `0005`, `0009`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017`, `0018` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
+`0004`, `0005`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017`, `0018` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`.)

@@ -40,14 +40,7 @@ done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `deci
 
 ### m23: unified tags & error toasts (`issues/0009`, `issues/0018`, `decisions/0034`)
 
-done: `milestones/m23.1.md` (unified tags in index, cli, and api).
-
-#### m23.2: unified tags ui in `burk serve` (`issues/0009`, `decisions/0034`)
-- [x] `SearchQuery`, URL parsing/building (`/?q=...&kind=...&pack=...&tag=a&tag=b`), and `/api/search` client support repeatable `tag=` filters (AND semantics), and the centered search bar renders one removable `[tag ×]` token per active tag
-- [x] `assets` view tabs (`all`, `image`, `audio`, `font`, `model`, `archive`, `other`) reflect unified tag counts and membership (an image manually tagged `audio` appears under the `audio` tab and updates its count)
-- [x] `assets` view renders a compact browsable tag-filter strip from `tag_counts` (sorted by count desc, then name; non-zero counts in the current view/tab; zero middots) that toggles tags into the search bar's removable `[tag ×]` tokens and composes with the active tab, pack, and search query
-- [x] asset sidebar renders `derived_tags` (deduplicated against owner `tags`) as clickable, read-only tag marks (`data-derived="true"`, no remove `×` button) alongside removable owner tags (`tags` / `pack_tags`), without writing derived tags to `tags.json`
-- [ ] `view/ui/static/app.js` rebuilt via `just js`; `docs/design.md` updated; `docs/issues/0009-asset-categories.md` marked `status: done in m23.2`; unit (`bun test`) and browser (`e2e/`) tests cover every promise; `just check` and `just real` green; reviewer has no findings left
+done: `milestones/m23.1.md` (unified tags in index, cli, and api), `milestones/m23.2.md` (unified tags ui in `burk serve`, closes `issues/0009`).
 
 slices remaining:
 - `m23.3`: audit all error displays in `burk serve` and unify error messages into non-shifting toast notifications (`issues/0018`)
