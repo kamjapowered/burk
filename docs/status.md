@@ -1,6 +1,6 @@
 # status
 
-active: none — `m27.3` (custom burk-styled dropdowns, `issues/0016`, `issues/0017`) is closed (`milestones/m27.3.md`), completing `m27` and horizon `h2`. next: owner pilot (`m15`), or open issue `0019` (binary `.fbx` footer workaround in `viewer3d.js`).
+active: none — `m27.3` (custom burk-styled dropdowns, `issues/0016`, `issues/0017`) is closed (`milestones/m27.3.md`), completing `m27`. next: `m28` post-h2 polish (`m28.1`–`m28.4`, `issues/0019`–`0029`) or owner pilot (`m15`).
 
 ## where things are
 

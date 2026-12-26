@@ -58,6 +58,28 @@ done: `milestones/m26.1.md` (`burk diff` and `burk pack-rename`, closes `issues/
 
 done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, closes `issues/0013`), `milestones/m27.2.md` (render font grid tiles' `"Aa"` preview in each asset's own typeface, closes `issues/0014`), `milestones/m27.3.md` (custom burk-styled dropdowns across `burk serve`, including animation clip triangle click, closes `issues/0016`, `issues/0017`).
 
+### m28: post-h2 polish (`issues/0019`–`0029`)
+
+#### m28.1: index & audio trim fixes (`issues/0021`, `issues/0022`)
+- [ ] `hide_dotfiles` excludes `__MACOSX` directories and `._*` AppleDouble entries across roots, folders, zips and nested zips, and enabling it in `settings` removes them from the grid and counts
+- [ ] audio silence trimming removes leading and trailing silence cleanly without altering mid-clip audio, and the `[trim]` waveform matches the trimmed audio returned by `/raw/{id}?trim=1`
+- [ ] verified against real samples (`door_open.wav`, `wood_small_hollow.wav`, and `__MACOSX` / `._*` entries) with `just check` and `just real` green
+
+#### m28.2: 3d viewer fixes & `.obj` preview (`issues/0019`, `issues/0024`, `issues/0029`)
+- [ ] binary `.fbx` files with longer binary footers load in `viewer3d.js` without `Unknown property type` errors
+- [ ] animated `.fbx` clips whose scene only carries a degenerate/placeholder mesh or skeleton render the full animated character or procedural mannequin instead of a single triangle
+- [ ] `.obj` models render in the 3D preview viewer and generate cached 3D thumbnails in the grid
+
+#### m28.3: asset tabs, kinds & video preview (`issues/0023`, `issues/0026`, `issues/0027`)
+- [ ] static 3D models and animated models / animation clips are browsable in separate `assets` tabs
+- [ ] the `archive` tab is clarified or retired so top-level tabs reflect what users expect to browse (confirm exact tab set before building)
+- [ ] `.mp4` videos preview in `burk serve`, and `.mp4` / project files (such as `.blend`) are categorized cleanly rather than dumped together in `other` (confirm kind/tab names in `docs/data.md` before building)
+
+#### m28.4: ui polish & keyboard controls (`issues/0020`, `issues/0025`, `issues/0028`)
+- [ ] `Space` plays/pauses the active audio or 3D animation viewer (without hijacking text inputs or buttons), and `Enter` opens the expanded viewer for the selected asset
+- [ ] selecting and copying the asset name in the sidebar copies only the file name, with no pack link or extra markup
+- [ ] opening `bag` without a configured games folder does not immediately fire an error toast; attempting to export without one points to `settings` rather than hand-editing `config.json`
+
 ## horizon h3 — parked
 
 - `0005`: optional offline semantic content search (external sidecar) — revisit after `m19`–`m27` are used in `m15`
