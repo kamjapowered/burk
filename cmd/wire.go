@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"burk/adapter/audio"
 	"burk/adapter/conf"
 	"burk/adapter/packfs"
 	"burk/adapter/probe"
@@ -40,7 +41,7 @@ func newIndexService(st *store.Store) *service.Index {
 
 // newIndexServiceOver is newIndexService, the packs opened through open.
 func newIndexServiceOver(open port.Opener, st *store.Store) *service.Index {
-	return service.NewIndex(open, st).WithProber(probe.Prober{})
+	return service.NewIndex(open, st).WithProber(probe.Prober{}).WithTrimmer(audio.Trimmer{FFmpeg: "ffmpeg"})
 }
 
 // newZipPool returns the opener burk serve reads packs through: every zip

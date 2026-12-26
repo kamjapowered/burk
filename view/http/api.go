@@ -137,6 +137,8 @@ type ExportRequest struct {
 	Game   string       `json:"game"`
 	Items  []ExportItem `json:"items"`
 	DryRun bool         `json:"dry_run,omitempty"`
+	// Trim is burk export --trim.
+	Trim bool `json:"-"`
 }
 
 // ExportItem is one asset of an ExportRequest: its id, and its folder.
@@ -225,6 +227,8 @@ type Settings struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`
 	Theme string   `json:"theme"`
+	// StripAudioSilence makes export trim audio unless told otherwise.
+	StripAudioSilence bool `json:"-"`
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer: what the index holds

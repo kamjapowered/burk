@@ -21,6 +21,7 @@ type ManifestFile struct {
 	CRC32   uint32   // of the file as exported
 	Size    int64    // bytes
 	Licence *Licence // the pack's confirmed licence; nil when not confirmed
+	Trimmed bool     // its silence was cut on export
 }
 
 // FileSum is what a file holds, as export compares it: its size and crc32.

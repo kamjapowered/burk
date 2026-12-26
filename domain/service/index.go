@@ -33,6 +33,8 @@ type Index struct {
 	shortlists port.Shortlists
 	// cache keeps the entries Raw read, decompressed; nil reads each time.
 	cache port.Cache
+	// trimmer cuts audio silence; set by WithTrimmer.
+	trimmer port.AudioTrimmer
 	// thumbs makes and keeps the thumbnails Thumb serves; set by WithThumbs.
 	thumbs port.Thumbs
 	// decodes holds a token per thumbnail being made, thumbDecodes at most.

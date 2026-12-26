@@ -23,6 +23,8 @@ type ExportRequest struct {
 	To      string
 	Folders map[string]string
 	DryRun  bool
+	// Trim cuts the silence off the audio assets it copies.
+	Trim bool
 }
 
 // ErrNoGames is what Games and Export answer when no games folder was

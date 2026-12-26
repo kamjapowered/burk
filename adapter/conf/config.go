@@ -16,6 +16,8 @@ type Config struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`
 	Theme string   `json:"theme,omitempty"` // "", system, dark or light
+	// StripAudioSilence makes export trim audio unless told otherwise.
+	StripAudioSilence bool `json:"-"`
 }
 
 // ReadConfig reads the config.json at path. a missing file wraps
