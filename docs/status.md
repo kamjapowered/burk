@@ -1,6 +1,6 @@
 # status
 
-active: `m23.1` (unified tags in index, cli, and api; `issues/0009`, `decisions/0034`).
+active: none — `m23.1` (unified tags in index, cli, and api; `decisions/0034`) is closed (`milestones/m23.1.md`). next: `m23.2` (tag-backed tabs, browsable content-tag filters, and read-only derived tags in `burk serve`, `issues/0009`).
 
 ## where things are
 
@@ -10,6 +10,7 @@ active: `m23.1` (unified tags in index, cli, and api; `issues/0009`, `decisions/
 - `m19` (`m19.1`, `m19.2`) is closed: 4,099 audio, 8,041 `.fbx`, and 6,916 `.glb` real assets carry extracted metadata.
 - `m20` (`m20.1`, `m20.2`) is closed: lazy `viewer3d.js` bundle (`decisions/0031`), browser-rendered cached 3d thumbnails (`decisions/0032`), `just e2e` 260 pass in 36.17 s on 2026-12-24 (budget 60 s).
 - `m21` (`m21.1`, `m21.2`) is closed (`milestones/m21.1.md`, `milestones/m21.2.md`): persistent `~/.config/burk/shortlists.json` + `burk shortlist` CLI + `/shortlists` and `/shortlists/<name>` audition screen in `burk serve`; `just check` green (264 e2e in 36.12 s), `just untouched f1a8f55` clean, and `just real` green on 2026-12-25.
+- `m23.1` is closed (`milestones/m23.1.md`, `decisions/0034`): unified derived + owner tags in SQLite (`asset_tags`, `pack_tags`, `assets_fts.tags`), repeatable `--tag` / `?tag=`, kind-tag sugar, `tag_counts`, and `derived_tags`; `just untouched 357b525` clean, `just check` green (107 e2e in 20.62 s), and `just real` green (211 packs, 132,535 assets: 9.21 s cold, 2 ms refresh) on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
