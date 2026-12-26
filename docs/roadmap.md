@@ -63,14 +63,17 @@ done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/
 done: `milestones/m28.1.md` (`hide_dotfiles` default `true` + `__MACOSX` exclusion + selectable audio trim threshold dropdown `-50/-40/-36/-30 dB`, closes `issues/0021`, `issues/0022`), `milestones/m28.2.md` (binary `.fbx` footer workaround, placeholder-mesh mannequin fallback, `.obj` 3D preview & cached thumbnails, joined trim control grouping, closes `issues/0019`, `issues/0024`, `issues/0029`).
 
 #### m28.3: asset tabs, kinds & video preview (`issues/0023`, `issues/0026`, `issues/0027`)
-- [ ] static 3D models and animated models / animation clips are browsable in separate `assets` tabs
-- [ ] the `archive` tab is clarified or retired so top-level tabs reflect what users expect to browse (confirm exact tab set before building)
-- [ ] `.mp4` videos preview in `burk serve`, and `.mp4` / project files (such as `.blend`) are categorized cleanly rather than dumped together in `other` (confirm kind/tab names in `docs/data.md` before building)
+- [ ] `assets` tabs are `all`, `image`, `audio`, `video`, `model`, `animation`, `font`, `other` (with `store.Version` bumped to `15` and `counts` returning those 7 tab tags)
+- [ ] static 3D models get derived tab tag `model` while animated 3D models/clips (with `clips` metadata or `duration_ms > 0`) get derived tab tag `animation` (not `model`)
+- [ ] `archive` is retired as a top-level tab: `.rar`, `.7z`, `.unitypackage` get derived tab tag `other` and derived content tag `archive` (so `--type archive` and `--tag archive` still work)
+- [ ] `.mp4`, `.webm`, `.mov` get `KindVideo` (`video` tab, default export dir `videos`) with an inline HTML5 `<video>` preview player (`[play]`, `[loop]`, time, `[expand]`) served over `/raw/{id}` with video MIME types
+- [ ] project/source files (`.blend`, `.psd`, `.ase`, `.aseprite`, `.xcf`, `.uasset`, `.umap`, `.tscn`, `.tres`, `.unitypackage`, `.flp`, `.als`, `.c4d`, `.max`, `.mb`, `.ma`, `.spp`, `.sbs`, `.sbsar`) receive the derived content tag `project` under `other`
 
-#### m28.4: ui polish & keyboard controls (`issues/0020`, `issues/0025`, `issues/0028`)
-- [ ] `Space` plays/pauses the active audio or 3D animation viewer (without hijacking text inputs or buttons), and `Enter` opens the expanded viewer for the selected asset
+#### m28.4: ui polish, keyboard controls & 3d scroll perf (`issues/0020`, `issues/0025`, `issues/0028`, `issues/0031`)
+- [ ] `Space` plays/pauses the active audio, video, or 3D animation viewer (without hijacking text inputs or buttons), and `Enter` opens the expanded viewer for the selected asset
 - [ ] selecting and copying the asset name in the sidebar copies only the file name, with no pack link or extra markup
 - [ ] opening `bag` without a configured games folder does not immediately fire an error toast; attempting to export without one points to `settings` rather than hand-editing `config.json`
+- [ ] scrolling through large 3D / animation grids stays smooth: `thumb_queue.ts` debounces/aborts off-screen fetches, re-checks `isConnected` before main-thread parsing/WebGL snapshot, prioritizes visible tiles, and caps file size
 
 ## horizon h3 — parked
 

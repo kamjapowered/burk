@@ -39,13 +39,13 @@ a root's name is its folder's name and must be unique.
 
 - a pack is identified by its key: the root's name and its path, with `!/` stepping into a zip. its name is the basename without `.zip`, used for display and `--pack`. a `--pack` that matches several names is an error listing their keys.
 - an asset is a file in a pack. its locator is the pack key, `!/`, the path inside. its id is a hash of the locator (`decisions/0003`); a collision fails the index loudly. manifests store locators, never ids.
-- kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. every kind but `archive` and `other` is previewed; an `.obj` is drawn in a neutral grey, its `.mtl` not read.
+- kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `video` (mp4 webm mov), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. every kind but `archive` and `other` is previewed; an `.obj` is drawn in a neutral grey, its `.mtl` not read.
 - every row keeps size, crc32 (from the zip's table; loose files get theirs on first read, again when mtime changes), dimensions or duration when known (audio length or longest 3d animation clip), and embedded metadata (`metadata`: canonical lowercase key-value text extracted from file headers/tags, e.g. audio `title`, `artist`, `description`, `category`, `subcategory`, `genre`, `comment`, `keywords`, `notes`, and 3d `clips`, `rig`, `meshes`, `bones`).
 
 ## indexing
 
 - every command first stats the roots and re-indexes only what changed, by size and mtime (`decisions/0004`). `burk index` does the same and prints what changed; `--full` reads every pack again and replaces the index in one transaction.
-- the index stores the `hide_dotfiles` value it was built with (`Version` 14). a changed value forces a full rebuild on the next command; saving it in `settings` rebuilds the running server's index before the response. the new rows and the filter commit together. refreshes read the current setting under the index lock.
+- the index stores the `hide_dotfiles` value it was built with (`Version` 15). a changed value forces a full rebuild on the next command; saving it in `settings` rebuilds the running server's index before the response. the new rows and the filter commit together. refreshes read the current setting under the index lock.
 - the index mirrors the roots of the run: a pack not under them is removed.
 - a changed pack is listed from the zip's table of contents, with no extraction; a nested zip is read whole into memory. rows are replaced per pack in one transaction.
 - a zip that cannot be read, nested or not, is a pack with no assets, its size, mtime and an `error` (`decisions/0029`). the run that reads it warns on stderr; it is read again when its size or mtime changes. any other error (permissions, the disk) still stops the run. writing an unreadable zip removes the packs nested in it in the same transaction.
@@ -55,7 +55,7 @@ a root's name is its folder's name and must be unique.
 ## search
 
 - one fts5 table over the file name, folders, pack name, unified tags (derived + owner) and embedded metadata, tokenizer `unicode61`. results sort by fts rank, then path.
-- an asset's unified tags are its derived tags (its file-type kind plus multi-label content tags inferred from metadata, duration, path and pack name: `animations`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`; `decisions/0034`) and its owner tags from `tags.json` (its own, its pack's and those of the zips its pack is nested in). `tags.json` stores only owner tags; derived tags live only in the cache (`asset_tags` and `pack_tags`). each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
+- an asset's unified tags are its derived tags (its tab tag — `image`, `audio`, `video`, `model` for static 3D models, `animation` for animated 3D models/clips, `font`, or `other` for `other`/`archive` — plus multi-label content tags inferred from extension, metadata, duration, path and pack name: `animations`, `archive`, `project`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`; `decisions/0034`) and its owner tags from `tags.json` (its own, its pack's and those of the zips its pack is nested in). `tags.json` stores only owner tags; derived tags live only in the cache (`asset_tags` and `pack_tags`). each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
 - `--tag` (and `?tag=`) is repeatable with AND semantics and matches both derived and owner tags; `--type K` (and `?kind=K`) is sugar for filtering by tag `K`.
 - a pack filter includes every zip nested in it: the key itself or the byte range `[<key>!/, <key>!0)`, never `LIKE`, so `_` and `%` match only themselves.
 - no word and no tag is every asset (`decisions/0019`). it never reads the fts index: it walks `assets_by_pack` or `assets_by_kind`, and counts come from `pack_tags`. with words, `+` on pack keeps the match leading.
@@ -65,7 +65,7 @@ a root's name is its folder's name and must be unique.
 ## export
 
 - `<game>` is a name looked up in the config's `games` folder, or a path (it holds a `/` or is `.`). the game folder must exist; burk never creates a game.
-- files go to `<game>/assets/<dir>/<basename>`; `<dir>` is `--to` or the kind's default (`images`, `audio`, `fonts`, `models`).
+- files go to `<game>/assets/<dir>/<basename>`; `<dir>` is `--to` or the kind's default (`images`, `audio`, `videos`, `fonts`, `models`).
 - the manifest `assets/burk.json` is the source of truth and `assets/burk.md` is generated from it (`decisions/0006`). burk never touches a hand-written `LICENSE.md`.
 - an asset already there with its crc32 and size is not copied. a different file at the target is refused, naming its owner.
 - `burk export <game>` with no ids copies again whatever is missing or changed.

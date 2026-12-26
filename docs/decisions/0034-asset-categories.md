@@ -13,9 +13,9 @@ make **tags** the single unified taxonomy for browsing, filtering, and tabs acro
 ### 1. unified tag sources (cache + `tags.json`)
 
 every indexed asset has a unified set of lowercase tags in the index cache, formed from the union of:
-- **derived file-type tag:** its `kind` name (`image`, `audio`, `font`, `model`, `archive`, `other`).
-- **derived content tags (multi-label):** computed deterministically at index time by a pure function in `domain/model` from `kind`, pack name, asset path segments, `duration_ms`, and probed embedded metadata (`clips`, `meshes`, `rig`/`bones`, audio `genre`/`category`/`subcategory`). an asset may receive zero, one, or multiple content tags (e.g. a rigged animated `.glb` receives `model`, `characters`, `animations`; a `.wav` horror footstep receives `audio`, `sfx`). vocabulary:
-  `animations`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`.
+- **derived tab tag:** `image`, `audio`, `video`, `model` (static 3D models), `animation` (animated 3D models/clips with clips or `duration_ms > 0`), `font`, or `other` (for `other` and `archive` kinds; `archive` stays a derived content tag).
+- **derived content tags (multi-label):** computed deterministically at index time by a pure function in `domain/model` from `kind`, extension, pack name, asset path segments, `duration_ms`, and probed embedded metadata (`clips`, `meshes`, `rig`/`bones`, audio `genre`/`category`/`subcategory`). an asset may receive zero, one, or multiple content tags (e.g. a rigged animated `.glb` receives `animation`, `characters`; a `.blend` receives `other`, `project`; a `.unitypackage` receives `other`, `archive`, `project`; a `.wav` horror footstep receives `audio`, `sfx`). vocabulary:
+  `animations`, `archive`, `project`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`.
 - **owner tags (`~/.config/burk/tags.json`):** the owner's manual tags on the asset, its pack, or ancestor zips (`decisions/0011`). `tags.json` continues to store *only* what the owner explicitly wrote (`decisions/0002`); derived tags live only in the sqlite cache.
 
 ### 2. technical `kind` vs user-facing `tags`
@@ -34,12 +34,12 @@ every indexed asset has a unified set of lowercase tags in the index cache, form
 - `burk search [terms] [--tag W]... [--type K] [--pack P] [--limit N] [--after C] [--json]`:
   - `--tag` is repeatable (`--tag audio --tag sfx`, AND semantics); `GET /api/search` accepts repeatable `tag=` params.
   - `--type K` (and `?kind=K`) stays supported as sugar/alias for filtering by tag `K` (validating against known kind names so existing scripts keep working).
-  - `Counts` (`counts` in `--json` and `/api/search`) counts the 6 kind-tab tags (`image`, `audio`, `font`, `model`, `archive`, `other`) from unified tags (ignoring the active kind/tab tag filter so sibling tabs keep their counts). `TagCounts` (`tag_counts` in `--json` and `/api/search`) reports counts for non-kind tags (derived content tags + owner tags) matching the current query.
+  - `Counts` (`counts` in `--json` and `/api/search`) counts the 7 tab tags (`image`, `audio`, `video`, `model`, `animation`, `font`, `other`) from unified tags (ignoring the active tab tag filter so sibling tabs keep their counts). `TagCounts` (`tag_counts` in `--json` and `/api/search`) reports counts for non-tab tags (derived content tags + owner tags) matching the current query.
 - `burk info <id>` and `GET /api/assets/{id}` keep `tags` as owner tags (own + pack) and `pack_tags` as pack-inherited owner tags, and add `derived_tags` for the asset's derived tags (printed as `derived_tags` in `burk info` plain text when non-empty).
 
 ### 5. tabs & browsing in `burk serve` (`m23.2`)
 
-- the `assets` view tabs (`all`, `image`, `audio`, `font`, `model`, `archive`, `other`) are UI sugar over `?tag=<tab>` — backed by the unified tag counts, not `assets.kind`.
+- the `assets` view tabs (`all`, `image`, `audio`, `video`, `model`, `animation`, `font`, `other`) are UI sugar over `?tag=<tab>` — backed by the unified tag counts, not `assets.kind`.
 - `assets` shows browsable content-tag filters (scoped to tags present in the current view/tab) that add removable `[tag ×]` tokens to the search bar and compose with any active tab or owner tag.
 - in the sidebar, owner tags remain removable (`×`); derived tags are shown read-only (not written to `tags.json`).
 
