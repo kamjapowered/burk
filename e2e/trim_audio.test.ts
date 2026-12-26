@@ -29,11 +29,25 @@ function toneWAV(): Uint8Array {
   return b;
 }
 
+// 1 s of loud sound, then 1 s each of -33, -38 and -45 dB room tone.
+function roomWAV(): Uint8Array {
+  const b = Buffer.from(toneWAV()).subarray(0, 44 + 4 * RATE * 2);
+  b.writeUInt32LE(b.length - 8, 4);
+  b.writeUInt32LE(4 * RATE * 2, 40);
+  const amplitudes = [16000, 734, 413, 184];
+  for (let i = 0; i < 4 * RATE; i++) {
+    const v = amplitudes[Math.floor(i / RATE)]!;
+    b.writeInt16LE(Math.floor(i / 10) % 2 === 0 ? v : -v, 44 + 2 * i);
+  }
+  return b;
+}
+
 beforeAll(async () => {
   served = await serve();
   const pack = join(dirname(served.games), "assets", "tone");
   mkdirSync(pack, { recursive: true });
   writeFileSync(join(pack, "tone.wav"), toneWAV());
+  writeFileSync(join(pack, "room.wav"), roomWAV());
   served.cli(["index"]);
 }, 120_000);
 
@@ -46,7 +60,7 @@ function scenario(name: string): void {
   expect(drive<{ errors: string[]; failure: string; done: boolean }>(served, "trim_audio_drive.ts", name, name).done).toBe(true);
 }
 
-test("trim toggles aria-pressed, plays raw?trim=1 and back, and redraws the waveform and duration, in the sidebar and expanded", () => {
+test("trim toggles aria-pressed, plays the selected threshold and back, and redraws the waveform and duration, in the sidebar and expanded", () => {
   scenario("preview");
 }, 60_000);
 
@@ -59,4 +73,8 @@ test("strip silence plans and exports with trim, the game gets the trimmed sound
 
 test("the saved strip audio silence persists over a reload and is what previews and the bag start from", () => {
   scenario("settings");
+}, 60_000);
+
+test("the saved threshold and the live preview dropdown control the waveform and duration", () => {
+  scenario("threshold");
 }, 60_000);

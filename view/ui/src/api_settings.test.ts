@@ -29,7 +29,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-const saved: Settings = { roots: ["~/assets"], games: "~/games", theme: "light", hide_dotfiles: false };
+const saved: Settings = { roots: ["~/assets"], games: "~/games", theme: "light", hide_dotfiles: true, audio_trim_db: -40 };
 
 beforeEach(() => {
   calls = [];
@@ -55,12 +55,13 @@ describe("the settings fetches", () => {
   });
 
   test("putSettings() puts strip_audio_silence, and settings() answers it", async () => {
-    const stripping = { ...saved, strip_audio_silence: true };
+    const stripping = { ...saved, strip_audio_silence: true, audio_trim_db: -36 };
     answer = json(stripping);
     expect(await putSettings(stripping)).toEqual(stripping);
     expect(JSON.parse(calls[0].body).strip_audio_silence).toBe(true);
     answer = json(stripping);
     expect((await settings()).strip_audio_silence).toBe(true);
+    expect(JSON.parse(calls[0].body).audio_trim_db).toBe(-36);
   });
 
   test("rebuildIndex() posts json to /api/cache/rebuild and answers the counts", async () => {

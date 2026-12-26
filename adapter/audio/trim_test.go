@@ -44,7 +44,7 @@ func wavParts(t *testing.T, b []byte) (format, data []byte) {
 
 func trim(t *testing.T, name string, data []byte) []byte {
 	t.Helper()
-	out, err := audio.Trimmer{FFmpeg: "ffmpeg"}.Trim(name, bytes.Clone(data))
+	out, err := audio.Trimmer{FFmpeg: "ffmpeg"}.Trim(name, bytes.Clone(data), -50)
 	if err != nil {
 		t.Fatalf("Trim %s: %v", name, err)
 	}
@@ -133,7 +133,7 @@ func TestTrimWAV(t *testing.T) {
 func TestTrimNotAudio(t *testing.T) {
 	t.Run("a_file_that_is_not_audio_is_returned_unchanged", func(t *testing.T) {
 		in := testkit.PNG(t, 8, 8)
-		out, err := audio.Trimmer{}.Trim("Sprites/door.png", bytes.Clone(in))
+		out, err := audio.Trimmer{}.Trim("Sprites/door.png", bytes.Clone(in), 0)
 		if err != nil || !bytes.Equal(out, in) {
 			t.Errorf("%d bytes, %v, want the input and no error", len(out), err)
 		}
@@ -144,7 +144,7 @@ func TestTrimWithoutFFmpeg(t *testing.T) {
 	for _, ext := range []string{".ogg", ".mp3", ".flac"} {
 		for _, bin := range []string{"", filepath.Join(t.TempDir(), "no-ffmpeg")} {
 			t.Run("without_ffmpeg_"+ext+"_is_an_error_naming_both_"+filepath.Base(bin), func(t *testing.T) {
-				_, err := audio.Trimmer{FFmpeg: bin}.Trim("hit"+ext, []byte("audio"))
+				_, err := audio.Trimmer{FFmpeg: bin}.Trim("hit"+ext, []byte("audio"), 0)
 				if err == nil || !strings.Contains(err.Error(), "install ffmpeg") || !strings.Contains(err.Error(), ext) {
 					t.Errorf("error %v, want one saying to install ffmpeg to trim %s", err, ext)
 				}
@@ -152,7 +152,7 @@ func TestTrimWithoutFFmpeg(t *testing.T) {
 		}
 	}
 	t.Run("a_wav_needs_no_ffmpeg", func(t *testing.T) {
-		out, err := audio.Trimmer{}.Trim("hit.wav", testkit.ToneWAV(400, 80, 400))
+		out, err := audio.Trimmer{}.Trim("hit.wav", testkit.ToneWAV(400, 80, 400), 0)
 		if err != nil {
 			t.Fatalf("Trim: %v", err)
 		}

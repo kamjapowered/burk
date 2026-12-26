@@ -47,3 +47,19 @@ func PCMWAV(format, rate, channels, bits int, data []byte) []byte {
 	}
 	return b.Bytes()
 }
+
+// RoomToneWAV is one second each of a loud square wave followed by room
+// tone at approximately -33, -38 and -45 dB, in that order.
+func RoomToneWAV() []byte {
+	var data []byte
+	for _, amplitude := range []int16{16000, 734, 413, 184} {
+		for i := range ToneRate {
+			v := amplitude
+			if i/10%2 == 1 {
+				v = -v
+			}
+			data = binary.LittleEndian.AppendUint16(data, uint16(v))
+		}
+	}
+	return PCMWAV(1, ToneRate, 1, 16, data)
+}

@@ -20,6 +20,7 @@ type Config struct {
 	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
 	// HideDotfiles leaves dotfiles and dot-directories out of the index.
 	HideDotfiles bool `json:"hide_dotfiles,omitempty"`
+	AudioTrimDB  int  `json:"audio_trim_db,omitempty"`
 }
 
 // ReadConfig reads the config.json at path. a missing file wraps

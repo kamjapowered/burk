@@ -24,7 +24,7 @@ type dotRoot struct {
 }
 
 // dotAll is how many assets the root holds with dotfiles shown.
-const dotAll = 24
+const dotAll = 29
 
 func writeDotRoot(t *testing.T) dotRoot {
 	t.Helper()
@@ -37,16 +37,17 @@ func writeDotRoot(t *testing.T) dotRoot {
 	loose := png("loose.txt")
 	testkit.WriteFiles(t, dir, loose, png("._loose.png"), png(".DS_Store"),
 		png(".git/objects/blob.png"), png(".cache/nested/deep.png"),
-		png("onlyhidden/.DS_Store"),
+		png("onlyhidden/.DS_Store"), png("__MACOSX/root.png"),
 		testkit.File{Path: "._kit.zip", Data: []byte("appledouble, no zip")})
 	keep := png("keep.png")
-	testkit.WriteFiles(t, filepath.Join(dir, "folder"), keep, png(".hidden/a.png"), png("._a.png"))
+	testkit.WriteFiles(t, filepath.Join(dir, "folder"), keep, png(".hidden/a.png"), png("._a.png"), png("sub/__MACOSX/folder.png"))
 	testkit.WriteZip(t, filepath.Join(dir, "folder", ".cache.zip"), png("c.png"))
 	testkit.WriteZip(t, filepath.Join(dir, ".hidden.zip"), png("x.png"))
 	all := testkit.WriteZip(t, filepath.Join(dir, "allhidden.zip"), png(".DS_Store"))
-	inner := zipped("inner.zip", png("in.png"), png(".DS_Store"), png(".meta/x.png"))
+	inner := zipped("inner.zip", png("in.png"), png(".DS_Store"), png(".meta/x.png"), png("sub/__MACOSX/nested.png"))
 	kit := testkit.WriteZip(t, filepath.Join(dir, "kit.zip"),
-		png("keep.png"), png("sub/file.name.png"), png(".DS_Store"), png("__MACOSX/._keep.png"),
+		png("keep.png"), png("sub/file.name.png"), png(".DS_Store"), png("__MACOSX/._keep.png"), png("__MACOSX/zip.png"),
+		zipped("__MACOSX/metadata.zip", png("meta.png")),
 		png(".meta/x.png"), png("deep/.hidden/y.png"),
 		zipped(".hidden.zip", png("z.png")), zipped(".meta/inner.zip", png("w.png")),
 		inner, zipped("sub/.again.zip", png("q.png")))
@@ -154,7 +155,7 @@ func TestDotfilesSettingRebuildsOnTheNextCommand(t *testing.T) {
 	r.config(t, false)
 	shown, _ := dotSearchCLI(t)
 	if shown.Total != dotAll {
-		t.Fatalf("shown by default: %d assets %q, want %d", shown.Total, shown.assets(), dotAll)
+		t.Fatalf("shown with false: %d assets %q, want %d", shown.Total, shown.assets(), dotAll)
 	}
 
 	r.config(t, true)
@@ -209,8 +210,8 @@ func TestDotfilesSettingIsKeptInConfigJSON(t *testing.T) {
 }
 
 func TestDotfilesIndexVersionIsBumped(t *testing.T) {
-	if store.Version < 13 {
-		t.Errorf("store.Version = %d, want 13: the index records hide_dotfiles", store.Version)
+	if store.Version != 14 {
+		t.Errorf("store.Version = %d, want 14: the index records hide_dotfiles", store.Version)
 	}
 }
 
@@ -250,4 +251,13 @@ func TestDotfilesServeRebuildsWhenTheSettingIsSaved(t *testing.T) {
 	if got := search(); got.Total != dotAll {
 		t.Errorf("after PUT false: %d assets, want %d", got.Total, dotAll)
 	}
+}
+
+func TestDotfilesAreHiddenByDefault(t *testing.T) {
+	r := writeDotRoot(t)
+	s, _ := dotSearchCLI(t, "--root", r.dir)
+	r.wantHidden(t, "no config.json", s)
+	writeConfig(t, r.home, fmt.Sprintf(`{"roots":[%q]}`, r.dir))
+	s, _ = dotSearchCLI(t)
+	r.wantHidden(t, "omitted hide_dotfiles", s)
 }

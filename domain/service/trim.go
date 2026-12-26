@@ -48,7 +48,7 @@ func (x *Index) trim(a model.Asset, data []byte) ([]byte, error) {
 	if x.trimmer == nil {
 		return nil, errors.New("no audio trimmer")
 	}
-	return x.trimmer.Trim(a.Path, data)
+	return x.trimmer.Trim(a.Path, data, 0)
 }
 
 // trimmedAssets returns the locators of the assets of selection that req

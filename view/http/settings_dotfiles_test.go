@@ -28,8 +28,8 @@ func (s *dotSettings) Write(v httpview.Settings) error  { s.value = v; return ni
 func TestSettingsDotfilesRebuildTheLiveIndex(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "assets")
 	file := func(p string) testkit.File { return testkit.File{Path: p, Data: []byte(p)} }
-	testkit.WriteFiles(t, dir, file(".DS_Store"), file("loose.png"), file(".hidden_pack/secret.png"), file("pack/keep.png"), file("pack/._keep.png"))
-	testkit.WriteZip(t, filepath.Join(dir, "kit.zip"), file("a.png"), file(".meta/b.png"))
+	testkit.WriteFiles(t, dir, file(".DS_Store"), file("loose.png"), file(".hidden_pack/secret.png"), file("pack/keep.png"), file("pack/._keep.png"), file("__MACOSX/root.png"), file("pack/__MACOSX/folder.png"))
+	testkit.WriteZip(t, filepath.Join(dir, "kit.zip"), file("a.png"), file(".meta/b.png"), file("__MACOSX/zip.png"))
 	roots, err := model.NewRoots([]string{dir})
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestSettingsDotfilesRebuildTheLiveIndex(t *testing.T) {
 	if _, err := x.Run(roots, false); err != nil {
 		t.Fatal(err)
 	}
-	saved := &dotSettings{value: httpview.Settings{Roots: []string{dir}, Theme: "system"}}
+	saved := &dotSettings{value: httpview.Settings{Roots: []string{dir}, Theme: "system", HideDotfiles: false}}
 	h := httpview.NewSettingsHandler(x, roots, fstest.MapFS{}, saved, nil)
 
 	answer := func(method, target, body string, into any) string {
@@ -102,10 +102,10 @@ func TestSettingsDotfilesRebuildTheLiveIndex(t *testing.T) {
 		}
 	}
 
-	shown := map[string]int{"assets": 2, "assets/.hidden_pack": 1, "assets/pack": 2, "assets/kit.zip": 2}
-	check("before", 7, 6, shown)
+	shown := map[string]int{"assets": 2, "assets/.hidden_pack": 1, "assets/pack": 3, "assets/kit.zip": 3, "assets/__MACOSX": 1}
+	check("before", 10, 9, shown)
 	put(true)
 	check("after PUT true", 3, 3, map[string]int{"assets": 1, "assets/pack": 1, "assets/kit.zip": 1})
 	put(false)
-	check("after PUT false", 7, 6, shown)
+	check("after PUT false", 10, 9, shown)
 }

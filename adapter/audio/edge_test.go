@@ -86,7 +86,7 @@ func TestTrimWAVChunks(t *testing.T) {
 		format, _ := wavParts(t, testkit.PCMWAV(3, 8000, 1, 32, nil))
 		in := riff(riffChunk{"fmt ", format}, riffChunk{"fact", append(u32(880), "more"...)}, riffChunk{"data", floatFrames(400, 80, 400)})
 		before := bytes.Clone(in)
-		out, err := audio.Trimmer{}.Trim("hit.wav", in)
+		out, err := audio.Trimmer{}.Trim("hit.wav", in, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestTrimMalformedWAV(t *testing.T) {
 		{"no_data_chunk", riff(riffChunk{"fmt ", format}), "no data chunk"},
 	} {
 		t.Run(c.name+"_is_refused", func(t *testing.T) {
-			out, err := audio.Trimmer{}.Trim("hit.wav", c.in)
+			out, err := audio.Trimmer{}.Trim("hit.wav", c.in, 0)
 			if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "hit.wav") {
 				t.Errorf("%d bytes, error %v, want one naming hit.wav and %s", len(out), err, c.want)
 			}
@@ -165,7 +165,7 @@ func TestTrimFFmpegInput(t *testing.T) {
 			if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := (audio.Trimmer{FFmpeg: bin}).Trim("hit"+ext, []byte("audio")); err == nil {
+			if _, err := (audio.Trimmer{FFmpeg: bin}).Trim("hit"+ext, []byte("audio"), 0); err == nil {
 				t.Fatal("no error from an ffmpeg that fails")
 			}
 			said, err := os.ReadFile(log)
@@ -206,7 +206,7 @@ func TestTrimDisguised(t *testing.T) {
 	} {
 		for _, ext := range []string{".flac", ".mp3", ".ogg"} {
 			t.Run(name+"_named_"+ext[1:]+"_is_refused", func(t *testing.T) {
-				if out, err := (audio.Trimmer{FFmpeg: "ffmpeg"}).Trim("hit"+ext, data); err == nil {
+				if out, err := (audio.Trimmer{FFmpeg: "ffmpeg"}).Trim("hit"+ext, data, 0); err == nil {
 					t.Errorf("%d bytes and no error", len(out))
 				}
 			})

@@ -27,7 +27,7 @@ import (
 // every other file, and records what it was given.
 type halver struct{ saw *[]string }
 
-func (h halver) Trim(name string, data []byte) ([]byte, error) {
+func (h halver) Trim(name string, data []byte, thresholdDB int) ([]byte, error) {
 	*h.saw = append(*h.saw, path.Base(name))
 	if path.Ext(name) != ".wav" {
 		return data, nil

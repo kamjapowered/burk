@@ -53,10 +53,11 @@ beforeAll(async () => {
   served = await serve();
   const root = join(dirname(served.games), "assets");
   mkdirSync(join(root, ".hidden_pack"), { recursive: true });
-  for (const name of [".DS_Store", ".dotprobe-junk.png", "dotprobe-loose.png", ".hidden_pack/secret.png", ".hidden_pack/dotprobe-secret.png"]) {
+  mkdirSync(join(root, "__MACOSX"), { recursive: true });
+  for (const name of [".DS_Store", ".dotprobe-junk.png", "dotprobe-loose.png", ".hidden_pack/secret.png", ".hidden_pack/dotprobe-secret.png", "__MACOSX/dotprobe-meta.png"]) {
     writeFileSync(join(root, name), PNG);
   }
-  writeFileSync(join(root, "bundle.zip"), storedZip(["dotprobe-plain.png", ".DS_Store", ".meta/dotprobe-hidden.png"], PNG));
+  writeFileSync(join(root, "bundle.zip"), storedZip(["dotprobe-plain.png", ".DS_Store", ".meta/dotprobe-hidden.png", "__MACOSX/dotprobe-zip.png"], PNG));
   served.cli(["index"]);
 }, 120_000);
 
@@ -72,9 +73,9 @@ function scenario(name: string): void {
 const config = () =>
   JSON.parse(readFileSync(join(dirname(served?.games ?? ""), "home", ".config", "burk", "config.json"), "utf8")) as { hide_dotfiles?: boolean };
 
-test("hide dotfiles, saved, takes them off assets and packs with no restart, and off again brings them back", () => {
+test("dotfiles and __MACOSX start hidden, and the saved toggle shows and hides them without a restart", () => {
+  scenario("show");
+  expect(config().hide_dotfiles).toBe(false);
   scenario("hide");
   expect(config().hide_dotfiles).toBe(true);
-  scenario("show");
-  expect(config().hide_dotfiles ?? false).toBe(false);
 }, 60_000);

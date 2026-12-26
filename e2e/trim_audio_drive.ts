@@ -23,7 +23,7 @@ const bars = (page: Page) => page.locator(".wave").evaluate((e) => (e as HTMLEle
 // previews waits for the preview to be in the mode on: the button, the
 // source, the duration and bars drawn.
 async function previews(page: Page, id: string, on: boolean): Promise<string> {
-  const src = on ? `/raw/${id}?trim=1` : `/raw/${id}`;
+  const src = on ? `/raw/${id}?trim=1&db=-40` : `/raw/${id}`;
   await page.locator(`audio[src="${src}"]`).waitFor({ state: "attached" });
   await page.locator(".viewer-controls .time").filter({ hasText: on ? /\/ 0:01$/ : /\/ 0:05$/ }).waitFor();
   await page.waitForFunction(() => (document.querySelector(".wave") as HTMLElement | null)?.style.clipPath.startsWith("path("));
@@ -119,4 +119,53 @@ async function settings(page: Page, url: string): Promise<void> {
   eq(await strip(page).getAttribute("aria-pressed"), "true", "strip silence from the default");
 }
 
-await run({ preview, bag, settings });
+async function chooseThreshold(page: Page, trigger: ReturnType<Page["locator"]>, db: number): Promise<void> {
+  await trigger.click();
+  const menu = page.getByRole("listbox");
+  const options = menu.getByRole("option");
+  eq(await options.allTextContents(), ["-50 dB", "-40 dB", "-36 dB", "-30 dB"], "threshold choices");
+  await menu.getByRole("option", { name: `${db} dB`, exact: true }).click();
+}
+
+async function threshold(page: Page, url: string): Promise<void> {
+  await page.goto(url + "/settings");
+  await page.locator(".settings-save:enabled").waitFor();
+  const settingDB = page.getByRole("group", { name: "defaults" }).locator('button[aria-haspopup="listbox"]');
+  await settingDB.waitFor();
+  check((await settingDB.textContent())?.includes("-40 dB") === true, "default threshold is -40 dB");
+  await chooseThreshold(page, settingDB, -36);
+  if (await setting(page).getAttribute("aria-pressed") !== "true") await setting(page).click();
+  await save(page);
+  const saved = await (await fetch(url + "/api/settings")).json() as { audio_trim_db: number };
+  eq(saved.audio_trim_db, -36, "saved threshold");
+  await page.reload();
+  await page.locator(".settings-save:enabled").waitFor();
+  check((await settingDB.textContent())?.includes("-36 dB") === true, "saved threshold after reload");
+  const id = await hitID(url, "room", "room.wav");
+  await pick(page, url, "room", id);
+  const previewDB = page.locator('.viewer-controls button[aria-haspopup="listbox"]');
+  async function wave(db: number, seconds: number): Promise<string> {
+    await page.locator(`audio[src="/raw/${id}?trim=1&db=${db}"]`).waitFor({ state: "attached" });
+    await page.locator(".viewer-controls .time").filter({ hasText: new RegExp(`/ 0:0${seconds}$`) }).waitFor();
+    await page.waitForFunction(() => (document.querySelector(".wave") as HTMLElement | null)?.style.clipPath.startsWith("path("));
+    return bars(page);
+  }
+  const initial = await wave(-36, 2);
+  check((await previewDB.textContent())?.includes("-36 dB") === true, "preview starts with saved threshold");
+  await chooseThreshold(page, previewDB, -50);
+  const whole = await wave(-50, 4);
+  check(initial !== whole, "waveform was not redrawn at -50 dB");
+  await chooseThreshold(page, previewDB, -30);
+  const cut = await wave(-30, 1);
+  check(cut !== whole && cut !== initial, "waveform was not redrawn at -30 dB");
+  await chooseThreshold(page, previewDB, -36);
+  eq(await wave(-36, 2), initial, "returning to the previous threshold restores its waveform");
+  await shoot(page, "preview-threshold");
+  await page.locator(sidebar).getByRole("button", { name: "expand", exact: true }).click();
+  await page.waitForSelector("section.asset");
+  await wave(-36, 2);
+  await chooseThreshold(page, previewDB, -40);
+  await wave(-40, 3);
+}
+
+await run({ preview, bag, settings, threshold });

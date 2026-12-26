@@ -12,6 +12,9 @@ import (
 // files, folders and zips that are not hidden.
 func dotfilesTree() fstest.MapFS {
 	return fstest.MapFS{
+		"__MACOSX/inner.zip":        bytesOf(19),
+		"__MACOSX/a.png":            bytesOf(20),
+		"pack/sub/__MACOSX/a.png":   bytesOf(21),
 		".DS_Store":                 bytesOf(1),
 		"._loose.png":               bytesOf(2),
 		"loose.txt":                 bytesOf(3),
@@ -60,8 +63,8 @@ func TestDotfilesAreLeftOutOfAScanOnlyWhenHidden(t *testing.T) {
 	fsys := dotfilesTree()
 	// shown: as Scan, and the tree holds what hiding leaves out.
 	got := scannedWith(t, fsys, Options{})
-	if len(got) != 12 {
-		t.Errorf("ScanWith showing dotfiles found %d packs, want 12: %+v", len(got), got)
+	if len(got) != 14 {
+		t.Errorf("ScanWith showing dotfiles found %d packs, want 14: %+v", len(got), got)
 	}
 	before, err := Scan(model.Root{Name: "assets", Path: "/x/.stash/assets"}, fsys)
 	if err != nil {

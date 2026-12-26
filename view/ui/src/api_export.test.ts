@@ -70,7 +70,7 @@ describe("games", () => {
 });
 
 describe("exportPlan", () => {
-  const req: ExportRequest = { game: "demo", items: [{ id: "a1b2c3d4e5" }, { id: "f6g7h8j9k0", to: "sfx" }], dry_run: true };
+  const req: ExportRequest = { game: "demo", items: [{ id: "a1b2c3d4e5" }, { id: "f6g7h8j9k0", to: "sfx" }], dry_run: true, trim: true, trim_db: -36 };
 
   test("sends the request as POST /api/export, as json", async () => {
     answer = json(plan);

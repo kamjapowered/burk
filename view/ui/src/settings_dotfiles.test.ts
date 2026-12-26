@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Settings } from "./api";
 import { createSettingsView } from "./settings_view";
+import { dropdownDocument, thresholdOptions, thresholdTrigger } from "../testdata/dropdown_document";
 import { elements, fake, fakeDocument, FakeElement, fire } from "../testdata/fake_document";
 
 const realFetch = globalThis.fetch;
@@ -52,7 +53,7 @@ async function save(panel: FakeElement): Promise<void> {
 
 describe("the hide dotfiles toggle", () => {
   test("is under defaults, beside strip audio silence", async () => {
-    const { panel } = await shown(false);
+    const { panel } = await shown(true);
     const defaults = elements(panel).find((e) => e.getAttribute("aria-label") === "defaults")!;
     const names = elements(defaults).filter((e) => e.tagName === "button").map((e) => e.textContent);
     expect(names.includes("strip audio silence")).toBe(true);
@@ -73,5 +74,35 @@ describe("the hide dotfiles toggle", () => {
       await save(panel);
       expect(puts.map((p) => p.hide_dotfiles)).toEqual([!hide, hide]);
     });
+  }
+});
+
+test("the settings threshold dropdown shows the saved value and persists a new threshold", async () => {
+  const doc = dropdownDocument();
+  try {
+    stored = { roots: ["~/assets"], games: "~/games", theme: "system", hide_dotfiles: true, audio_trim_db: -40 };
+    const view = createSettingsView(() => undefined, (text) => { throw new Error(text); });
+    const panel = fake(view.panel);
+    doc.body.appendChild(panel);
+    view.load();
+    await settle();
+    await settle();
+    const defaults = elements(panel).find((e) => e.getAttribute("aria-label") === "defaults")!;
+    const trigger = thresholdTrigger(defaults);
+    expect(trigger.textContent.includes("-40 dB")).toBe(true);
+    fire(trigger, "click");
+    const options = thresholdOptions(doc.body);
+    expect(options.map((e) => e.textContent)).toEqual(["-50 dB", "-40 dB", "-36 dB", "-30 dB"]);
+    fire(options[2]!, "click");
+    expect(trigger.textContent.includes("-36 dB")).toBe(true);
+    expect(puts).toEqual([]);
+    await save(panel);
+    expect(puts.map((p) => p.audio_trim_db)).toEqual([-36]);
+    view.load();
+    await settle();
+    await settle();
+    expect(thresholdTrigger(defaults).textContent.includes("-36 dB")).toBe(true);
+  } finally {
+    doc.restore();
   }
 });

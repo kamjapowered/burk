@@ -18,7 +18,7 @@ type Trimmer struct {
 
 // Trim is port.AudioTrimmer's. a clip that is all silent, or has no silence
 // to cut, is returned unchanged.
-func (t Trimmer) Trim(name string, data []byte) ([]byte, error) {
+func (t Trimmer) Trim(name string, data []byte, thresholdDB int) ([]byte, error) {
 	var out []byte
 	var err error
 	switch ext := strings.ToLower(path.Ext(name)); ext {

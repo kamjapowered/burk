@@ -132,6 +132,7 @@ export interface ExportRequest {
   items: ExportItem[];
   dry_run?: boolean;
   trim?: boolean; // burk export --trim
+  trim_db?: number;
 }
 
 // ExportItem is one asset of an ExportRequest: its id, and its folder inside
@@ -321,6 +322,7 @@ export interface Settings {
   theme: string; // system, dark or light
   strip_audio_silence?: boolean;
   hide_dotfiles: boolean;
+  audio_trim_db?: number;
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer.

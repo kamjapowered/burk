@@ -27,7 +27,7 @@ import (
 func newTrimServed(t *testing.T) (h http.Handler, assets string) {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), "assets")
-	testkit.WriteFiles(t, filepath.Join(root, "sfx"), testkit.File{Path: "hit.wav", Data: testkit.ToneWAV(4000, 800, 4000)})
+	testkit.WriteFiles(t, filepath.Join(root, "sfx"), testkit.File{Path: "hit.wav", Data: testkit.ToneWAV(4000, 800, 4000)}, testkit.File{Path: "room.wav", Data: testkit.RoomToneWAV()})
 	st, err := store.Open(filepath.Join(t.TempDir(), "index.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -128,4 +128,25 @@ func TestSettingsStripAudioSilence(t *testing.T) {
 		}
 		check(get(t, h, "/api/settings"), true)
 	})
+}
+
+func TestRawTrimThresholdAndRanges(t *testing.T) {
+	h, _ := newTrimServed(t)
+	raw := "/raw/" + idOf("assets/sfx", "room.wav") + "?trim=1"
+	for _, c := range []struct {
+		query  string
+		frames int
+	}{
+		{"", 24040}, {"&db=-50", 32000}, {"&db=-36", 16040}, {"&db=-30", 8040}, {"&db=-40", 24040}, {"&db=-50", 32000},
+	} {
+		w := get(t, h, raw+c.query)
+		if w.Code != 200 || w.Body.Len() != 44+2*c.frames {
+			t.Errorf("%q: status %d, %d bytes, want 200 and %d", c.query, w.Code, w.Body.Len(), 44+2*c.frames)
+			continue
+		}
+		part := get(t, h, raw+c.query, "Range", "bytes=40-49")
+		if part.Code != 206 || !bytes.Equal(part.Body.Bytes(), w.Body.Bytes()[40:50]) {
+			t.Errorf("%q: range status %d, bytes %x, want 206 and %x", c.query, part.Code, part.Body.Bytes(), w.Body.Bytes()[40:50])
+		}
+	}
 }

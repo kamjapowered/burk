@@ -298,3 +298,11 @@ func TestDuplicateID(t *testing.T) {
 		})
 	}
 }
+
+func TestFreshIndexHidesDotfiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "index.db")
+	open(t, path)
+	if got := scalar[int](t, raw(t, path), `SELECT hide_dotfiles FROM index_settings`); got != 1 {
+		t.Errorf("fresh index_settings.hide_dotfiles = %d, want 1", got)
+	}
+}

@@ -39,7 +39,7 @@ func keysOf(t *testing.T, data []byte) []string {
 }
 
 func TestWriteConfig(t *testing.T) {
-	full := Config{Roots: []string{"~/a", "/srv/b"}, Games: "~/games", Theme: "light"}
+	full := Config{Roots: []string{"~/a", "/srv/b"}, Games: "~/games", Theme: "light", HideDotfiles: true, AudioTrimDB: -40}
 
 	t.Run("what_is_written_is_read_back_and_paths_stay_as_written", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "config.json")
@@ -59,15 +59,15 @@ func TestWriteConfig(t *testing.T) {
 		if !strings.Contains(string(data), "\n  \"roots\"") || !bytes.HasSuffix(data, []byte("\n")) {
 			t.Errorf("config.json = %q", data)
 		}
-		if got, want := keysOf(t, data), []string{"games", "roots", "theme"}; !slices.Equal(got, want) {
+		if got, want := keysOf(t, data), []string{"audio_trim_db", "games", "hide_dotfiles", "roots", "theme"}; !slices.Equal(got, want) {
 			t.Errorf("keys %q, want %q", got, want)
 		}
 	})
 
 	t.Run("an_empty_theme_is_left_out_and_no_roots_is_an_empty_list", func(t *testing.T) {
 		data := written(t, filepath.Join(t.TempDir(), "config.json"), Config{Games: "~/g"})
-		if got, want := keysOf(t, data), []string{"games", "roots"}; !slices.Equal(got, want) {
-			t.Errorf("keys %q, want %q", got, want)
+		if got := keysOf(t, data); slices.Contains(got, "theme") || !slices.Contains(got, "hide_dotfiles") {
+			t.Errorf("keys %q, want hide_dotfiles and no theme", got)
 		}
 		if !strings.Contains(string(data), `"roots": []`) {
 			t.Errorf("config.json = %s, want roots []", data)

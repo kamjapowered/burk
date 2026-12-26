@@ -14,9 +14,11 @@ import (
 )
 
 type settingsDoc struct {
-	Roots []string `json:"roots"`
-	Games string   `json:"games"`
-	Theme string   `json:"theme"`
+	Roots        []string `json:"roots"`
+	Games        string   `json:"games"`
+	Theme        string   `json:"theme"`
+	HideDotfiles bool     `json:"hide_dotfiles"`
+	AudioTrimDB  int      `json:"audio_trim_db"`
 }
 
 // settingsOf fails unless the answer is a 200 settings document.
@@ -78,7 +80,7 @@ func TestServeSettings(t *testing.T) {
 
 	t.Run("get_answers_config_json_as_written_with_theme_system_by_default", func(t *testing.T) {
 		_, base := settingsServe(t, bin, config)
-		want := settingsDoc{Roots: []string{"~/assets", "/srv/sorted"}, Games: "~/games", Theme: "system"}
+		want := settingsDoc{Roots: []string{"~/assets", "/srv/sorted"}, Games: "~/games", Theme: "system", HideDotfiles: true, AudioTrimDB: -40}
 		if got := getSettings(t, base); !reflect.DeepEqual(got, want) {
 			t.Errorf("GET /api/settings = %+v, want %+v", got, want)
 		}
@@ -86,12 +88,12 @@ func TestServeSettings(t *testing.T) {
 
 	t.Run("with_no_config_json_the_settings_are_empty_and_a_save_creates_it", func(t *testing.T) {
 		home, base := settingsServe(t, bin, "")
-		want := settingsDoc{Roots: []string{}, Games: "", Theme: "system"}
+		want := settingsDoc{Roots: []string{}, Games: "", Theme: "system", HideDotfiles: true, AudioTrimDB: -40}
 		if got := getSettings(t, base); !reflect.DeepEqual(got, want) {
 			t.Errorf("GET /api/settings = %+v, want %+v", got, want)
 		}
-		putSettings(t, base, `{"roots": ["~/assets"], "games": "~/games", "theme": "dark"}`)
-		saved := settingsDoc{Roots: []string{"~/assets"}, Games: "~/games", Theme: "dark"}
+		putSettings(t, base, `{"roots": ["~/assets"], "games": "~/games", "theme": "dark", "hide_dotfiles": true, "audio_trim_db": -40}`)
+		saved := settingsDoc{Roots: []string{"~/assets"}, Games: "~/games", Theme: "dark", HideDotfiles: true, AudioTrimDB: -40}
 		if got := fileSettings(t, configPath(home)); !reflect.DeepEqual(got, saved) {
 			t.Errorf("config.json = %+v, want %+v", got, saved)
 		}
@@ -99,8 +101,8 @@ func TestServeSettings(t *testing.T) {
 
 	t.Run("put_writes_config_json_and_answers_what_it_saved", func(t *testing.T) {
 		home, base := settingsServe(t, bin, config)
-		want := settingsDoc{Roots: []string{"~/assets", "~/more"}, Games: "~/elsewhere", Theme: "light"}
-		got := putSettings(t, base, `{"roots": ["~/assets", "~/more"], "games": "~/elsewhere", "theme": "light"}`)
+		want := settingsDoc{Roots: []string{"~/assets", "~/more"}, Games: "~/elsewhere", Theme: "light", HideDotfiles: true, AudioTrimDB: -40}
+		got := putSettings(t, base, `{"roots": ["~/assets", "~/more"], "games": "~/elsewhere", "theme": "light", "hide_dotfiles": true, "audio_trim_db": -40}`)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("PUT answered %+v, want %+v", got, want)
 		}
