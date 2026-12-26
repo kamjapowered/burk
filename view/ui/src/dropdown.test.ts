@@ -64,8 +64,8 @@ afterEach(() => {
 });
 
 const options = [{ value: "idle", label: "Idle" }, { value: "walk", label: "Walk" }, { value: "run", label: "Run" }];
-function setup(onChange?: (value: string) => void) {
-  const control = dropdown({ label: "clip", options, value: "idle", onChange });
+function setup(onChange?: (value: string) => void, value = "idle") {
+  const control = dropdown({ label: "clip", options, value, onChange });
   body.appendChild(fake(control.element));
   return control;
 }
@@ -144,11 +144,13 @@ test("keyboard navigates, selects, and escapes", () => {
 });
 
 test("opening focuses the selected option and arrows move from it", () => {
-  const control = setup();
+  const control = setup(undefined, "walk");
   const trigger = fake(control.element);
   click(trigger);
-  expect(active).toBe(option("idle"));
+  expect(active).toBe(option("walk"));
   key(active!, "ArrowDown");
+  expect(active).toBe(option("run"));
+  key(active!, "ArrowUp");
   expect(active).toBe(option("walk"));
   key(active!, "ArrowUp");
   expect(active).toBe(option("idle"));
@@ -167,15 +169,57 @@ test("home, end and space navigate and select", () => {
   expect(menu()).toBe(undefined);
 });
 
-test("focus leaving on tab closes, while focus inside stays open", () => {
+test("tab from a non-last option closes and restores trigger focus without preventing default", () => {
   const trigger = fake(setup().element);
   click(trigger);
   doc.dispatch("focusout", option("idle"), "", option("walk"));
   expect(menu() !== undefined).toBe(true);
-  key(option("walk"), "Tab");
-  doc.dispatch("focusout", option("walk"), "", body);
+  (option("walk") as Element).focus();
+  const event = Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: "Tab" });
+  for (let at: FakeElement | null = option("walk"); at; at = at.parentNode) {
+    for (const listener of at.listeners.get("keydown") ?? []) listener(event as unknown as Parameters<typeof listener>[0]);
+  }
   expect(menu()).toBe(undefined);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(active).toBe(trigger);
+  expect(event.defaultPrevented).toBe(false);
+});
+
+test("mousedown prevents WebKit blur racing option selection and trigger closing", () => {
+  const changed: string[] = [];
+  const control = setup((value) => changed.push(value));
+  const trigger = fake(control.element);
+  expect(fire(trigger, "mousedown").defaultPrevented).toBe(false);
+  click(trigger);
+  const walk = option("walk");
+  doc.dispatch("pointerdown", walk);
+  expect(fire(walk, "mousedown").defaultPrevented).toBe(true);
+  doc.dispatch("focusout", active!, "", null);
+  expect(menu() !== undefined).toBe(true);
+  doc.dispatch("pointerup", walk);
+  click(walk);
+  expect(control.value).toBe("walk");
+  expect(changed).toEqual(["walk"]);
+  expect(menu()).toBe(undefined);
+
+  click(trigger);
+  doc.dispatch("pointerdown", trigger);
+  expect(fire(trigger, "mousedown").defaultPrevented).toBe(true);
+  doc.dispatch("focusout", active!, "", null);
+  expect(menu() !== undefined).toBe(true);
+  doc.dispatch("pointerup", trigger);
+  click(trigger);
+  expect(menu()).toBe(undefined);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("null focusout outside a pointer interaction still closes", () => {
+  const trigger = fake(setup().element);
+  click(trigger);
+  doc.dispatch("pointerdown", option("idle"));
+  doc.dispatch("pointercancel", option("idle"));
+  doc.dispatch("focusout", active!, "", null);
+  expect(menu()).toBe(undefined);
 });
 
 test("resize and external scroll close the menu", () => {

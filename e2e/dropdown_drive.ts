@@ -20,10 +20,21 @@ async function scenario(page: Page, url: string): Promise<void> {
   let clip = page.locator('[data-zone="sidebar"] button[aria-label="clip"]');
   await clip.waitFor();
   eq(await page.locator("select").count(), 0, "assets has no native select");
+  for (const key of ["Enter", "Space"]) {
+    await clip.focus();
+    await page.keyboard.press(key);
+    eq(await clip.getAttribute("aria-expanded"), "true", `${key} opens menu`);
+    await page.getByRole("option", { name: "Idle", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    eq(await clip.getAttribute("aria-expanded"), "false", "escape closes keyboard-opened menu");
+  }
   await visibleMenu(page, clip);
   await page.screenshot({ path: "/tmp/burk-m27.3/dark.png" });
   await page.getByRole("option", { name: "Walk", exact: true }).click();
   eq((await clip.locator(".dropdown-value").textContent())?.trim(), "Walk", "sidebar clip changed");
+  await clip.click();
+  await clip.click();
+  eq(await clip.getAttribute("aria-expanded"), "false", "open trigger closes without reopening");
   await clip.click();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowDown");

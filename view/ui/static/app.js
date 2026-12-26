@@ -373,6 +373,7 @@ function dropdown(config) {
   let menu = null;
   let observer = null;
   let active = 0;
+  let pointerInside = false;
   function update() {
     trigger.value = value;
     text.replaceChildren(options.find((item) => item.value === value)?.label ?? "");
@@ -386,6 +387,9 @@ function dropdown(config) {
     observer?.disconnect();
     observer = null;
     document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("pointerup", pointerEnd, true);
+    document.removeEventListener("pointercancel", pointerEnd, true);
+    pointerInside = false;
     document.removeEventListener("scroll", scroll, true);
     document.removeEventListener("keydown", escape);
     window.removeEventListener("resize", resized);
@@ -399,8 +403,16 @@ function dropdown(config) {
     close();
   }
   function outside(e) {
-    if (!trigger.contains(e.target) && !menu?.contains(e.target))
+    pointerInside = trigger.contains(e.target) || !!menu?.contains(e.target);
+    if (!pointerInside)
       close();
+  }
+  function pointerEnd() {
+    pointerInside = false;
+  }
+  function mousedown(e) {
+    if (menu)
+      e.preventDefault();
   }
   function scroll(e) {
     if (!menu?.contains(e.target))
@@ -411,6 +423,8 @@ function dropdown(config) {
   }
   function focusout(e) {
     const next = e.relatedTarget;
+    if (!next && pointerInside)
+      return;
     if (!next || !trigger.contains(next) && !menu?.contains(next))
       close();
   }
@@ -438,6 +452,10 @@ function dropdown(config) {
     menu.children[active]?.focus();
   }
   function keys(e) {
+    if (e.key === "Tab") {
+      close(true);
+      return;
+    }
     if (e.key === "Escape") {
       if (menu) {
         e.preventDefault();
@@ -480,6 +498,7 @@ function dropdown(config) {
       menu.append(option);
     });
     menu.addEventListener("keydown", keys);
+    menu.addEventListener("mousedown", mousedown);
     document.body.append(menu);
     const rect = trigger.getBoundingClientRect();
     const margin = 8;
@@ -499,6 +518,8 @@ function dropdown(config) {
     trigger.setAttribute("aria-expanded", "true");
     closeCurrent = closeOther;
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("pointerup", pointerEnd, true);
+    document.addEventListener("pointercancel", pointerEnd, true);
     document.addEventListener("scroll", scroll, true);
     document.addEventListener("keydown", escape);
     document.addEventListener("focusout", focusout, true);
@@ -517,6 +538,7 @@ function dropdown(config) {
       open();
   });
   trigger.addEventListener("keydown", keys);
+  trigger.addEventListener("mousedown", mousedown);
   update();
   return {
     element: trigger,

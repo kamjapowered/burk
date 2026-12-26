@@ -20,6 +20,7 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
   let menu: HTMLDivElement | null = null;
   let observer: MutationObserver | null = null;
   let active = 0;
+  let pointerInside = false;
 
   function update(): void {
     trigger.value = value;
@@ -33,6 +34,9 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     observer?.disconnect();
     observer = null;
     document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("pointerup", pointerEnd, true);
+    document.removeEventListener("pointercancel", pointerEnd, true);
+    pointerInside = false;
     document.removeEventListener("scroll", scroll, true);
     document.removeEventListener("keydown", escape);
     window.removeEventListener("resize", resized);
@@ -42,14 +46,19 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
   }
   function closeOther(): void { close(); }
   function outside(e: Event): void {
-    if (!trigger.contains(e.target as Node) && !menu?.contains(e.target as Node)) close();
+    pointerInside = trigger.contains(e.target as Node) || !!menu?.contains(e.target as Node);
+    if (!pointerInside) close();
   }
+  function pointerEnd(): void { pointerInside = false; }
+  function mousedown(e: MouseEvent): void { if (menu) e.preventDefault(); }
   function scroll(e: Event): void {
     if (!menu?.contains(e.target as Node)) close();
   }
   function resized(): void { close(); }
   function focusout(e: FocusEvent): void {
     const next = e.relatedTarget as Node | null;
+    // Safari can blur a button without a related target during an inside click.
+    if (!next && pointerInside) return;
     if (!next || (!trigger.contains(next) && !menu?.contains(next))) close();
   }
   function escape(e: KeyboardEvent): void {
@@ -70,6 +79,7 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     (menu.children[active] as HTMLButtonElement | undefined)?.focus();
   }
   function keys(e: KeyboardEvent): void {
+    if (e.key === "Tab") { close(true); return; }
     if (e.key === "Escape") {
       if (menu) { e.preventDefault(); close(true); }
       return;
@@ -100,6 +110,7 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
       menu!.append(option);
     });
     menu.addEventListener("keydown", keys);
+    menu.addEventListener("mousedown", mousedown);
     document.body.append(menu);
     const rect = trigger.getBoundingClientRect();
     const margin = 8;
@@ -117,6 +128,8 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     trigger.setAttribute("aria-expanded", "true");
     closeCurrent = closeOther;
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("pointerup", pointerEnd, true);
+    document.addEventListener("pointercancel", pointerEnd, true);
     document.addEventListener("scroll", scroll, true);
     document.addEventListener("keydown", escape);
     document.addEventListener("focusout", focusout, true);
@@ -127,6 +140,7 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
   }
   trigger.addEventListener("click", () => { if (menu) close(); else open(); });
   trigger.addEventListener("keydown", keys);
+  trigger.addEventListener("mousedown", mousedown);
   update();
   return {
     element: trigger,
