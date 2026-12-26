@@ -60,13 +60,7 @@ done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/
 
 ### m28: post-h2 polish (`issues/0019`–`0029`)
 
-done: `milestones/m28.1.md` (`hide_dotfiles` default `true` + `__MACOSX` exclusion + selectable audio trim threshold dropdown `-50/-40/-36/-30 dB`, closes `issues/0021`, `issues/0022`).
-
-#### m28.2: 3d viewer fixes, `.obj` preview & trim control grouping (`issues/0019`, `issues/0024`, `issues/0029`)
-- [x] binary `.fbx` files with longer binary footers load in `viewer3d.js` without `Unknown property type` errors
-- [x] animated `.fbx` clips whose scene only carries a degenerate/placeholder mesh or skeleton render the full animated character or procedural mannequin instead of a single triangle
-- [x] `.obj` models render in the 3D preview viewer and generate cached 3D thumbnails in the grid
-- [x] `[trim]` and its dB threshold dropdown are visually grouped as a joined compound control (shared seam, no gap) in both the audio preview toolbar and `settings` → `defaults`
+done: `milestones/m28.1.md` (`hide_dotfiles` default `true` + `__MACOSX` exclusion + selectable audio trim threshold dropdown `-50/-40/-36/-30 dB`, closes `issues/0021`, `issues/0022`), `milestones/m28.2.md` (binary `.fbx` footer workaround, placeholder-mesh mannequin fallback, `.obj` 3D preview & cached thumbnails, joined trim control grouping, closes `issues/0019`, `issues/0024`, `issues/0029`).
 
 #### m28.3: asset tabs, kinds & video preview (`issues/0023`, `issues/0026`, `issues/0027`)
 - [ ] static 3D models and animated models / animation clips are browsable in separate `assets` tabs
