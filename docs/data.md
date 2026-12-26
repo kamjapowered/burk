@@ -72,6 +72,12 @@ a root's name is its folder's name and must be unique.
 
 a shortlist is a named, ordered list of candidate assets for the owner to audition, stored in `shortlists.json` keyed by shortlist name (`[a-z0-9][a-z0-9_-]*`). each shortlist holds an optional `note`, a UTC `created_at` timestamp, a `closed` flag, and ordered `items` of `{ "locator": "<pack>!/<path>", "status": "pending" | "picked" | "rejected" }`. items store locators, never ids; ids are computed from locators on read. `burk shortlist close` marks `closed: true` (keeping the shortlist readable while blocking further decisions).
 
+## pack diff and pack-rename
+
+- `burk diff` compares two packs by path, size and crc32, nested zips' files as `<inner.zip>!/<path>`; a nested zip that cannot be read is compared as one file. it writes nothing to the packs.
+- an argument is a zip or folder on disk, which needs no config or index, or else a pack's key or name. an indexed folder or loose pack is only the files the index gives it, without its zips.
+- `burk pack-rename` moves `<old-key>` and `<old-key>!/...` in `licences.json` and `tags.json`, and `<old-key>!/...` items in `shortlists.json`, to the new key. a new key already in the first two refuses it all.
+
 ## browser state
 
 the selection, each asset's export folder and the game live in `sessionStorage` (`burk.selection`, `burk.folders`, `burk.game`).

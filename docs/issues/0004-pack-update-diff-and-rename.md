@@ -1,7 +1,7 @@
 # 0004 pack update diff and pack key rename
 
 filed: 2026-12-24
-status: open
+status: done in m26.1
 
 ## problem
 

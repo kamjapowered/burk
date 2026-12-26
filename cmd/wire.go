@@ -101,3 +101,21 @@ func shortlistService() (*service.Index, error) {
 	}
 	return service.NewIndex(nil, nil).WithShortlists(shortlists), nil
 }
+
+// renameService returns the index use case over the owner's three files, for
+// what reads no index and no pack.
+func renameService() (*service.Index, error) {
+	licences, err := newLicences()
+	if err != nil {
+		return nil, err
+	}
+	tags, err := newTags()
+	if err != nil {
+		return nil, err
+	}
+	shortlists, err := newShortlists()
+	if err != nil {
+		return nil, err
+	}
+	return service.NewIndex(nil, nil).WithLicences(licences).WithTags(tags).WithShortlists(shortlists), nil
+}
