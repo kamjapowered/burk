@@ -5,6 +5,7 @@ one go binary, local only.
 
 ## install
 
+    brew install --cask kamjapowered/tap/burk
     just install        # go install . into ~/go/bin
 
 burk builds with the system go (1.26) and `GOWORK=off`; the justfile exports it.
@@ -218,5 +219,6 @@ on demand.
 | `just docs-check` | the docs: layout, line limits of `AGENTS.md` and `docs/status.md`, dead links, stale paths |
 | `just check` | docs-check, lint, ts, js-check, js-test, test, then e2e: the gate |
 | `just install` | `go install .` |
+| `just snapshot` | local GoReleaser dry run (`dist/` archives, checksums and Homebrew cask, nothing published) |
 | `just real [root]` | `burk index` on the real collection (`~/piwa/kamjapowered/assets`) into a temp cache, read only, then again on the unchanged collection; fails over 10 s, under 171 packs or under 126,181 assets, or when the second run prints more than its counts or takes over 50 ms; then `footstep*`, `door*` and `tree` through the search service, failing under 167, 1,281 or 1,855 hits or over 5 ms (best of five, the search alone); then the first 100 `texture` images of the kenney 3.7.0 pack through `/thumb`, 6 at a time, on a cold thumb cache in the temp folder, failing over 1 s |
 | `just untouched <sha>` | fails if a `_test.go`, `*.test.ts`, `testdata/` or `e2e/` file that commit `<sha>` added or changed differs now, committed or not |

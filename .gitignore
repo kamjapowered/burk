@@ -3,6 +3,7 @@
 
 # build output
 /burk
+/dist/
 
 # the browser checks' screenshots of the figma frames, for the reviewer
 /e2e/shots/

@@ -125,6 +125,11 @@ check: docs-check lint ts js-check js-test test e2e
 install:
     go install .
 
+# release dry run: all platforms + the cask into dist/, nothing published.
+# real releases: push a v* tag (see .goreleaser.yaml)
+snapshot:
+    HOMEBREW_TAP_TOKEN=unused goreleaser release --snapshot --clean
+
 # fail if a test file the tester's commit <sha> added or changed differs now
 untouched sha:
     #!/usr/bin/env bash
