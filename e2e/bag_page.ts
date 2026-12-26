@@ -29,7 +29,8 @@
 //	                               change, as every item's "to"; "" leaves
 //	                               each to its kind's. kept over a reload
 //	  dl dt + dd                   new, in game, conflict; none with no plan
-//	  .tray-message                the choose, conflict, refusal or done line;
+//	  .tray-message                the choose, conflict or done line;
+//	[role="alert"]                a toast for a refusal;
 //	                               .done once exported
 //	  button "export", "empty bag" both always there, pinned at the bottom
 //

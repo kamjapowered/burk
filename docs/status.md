@@ -1,6 +1,6 @@
 # status
 
-active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, builder changes complete; targeted verification and review pending.
+active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, review fixes applied; targeted checks green (328 ui tests, 37 chromium e2e).
 
 ## where things are
 

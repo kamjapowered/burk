@@ -7,7 +7,7 @@
 //	buttons by name: expand, collapse, play/pause, loop, copy, put in bag,
 //	take out, add tags, remove <tag>
 //	toolbar: .scale, .time, input.sample-input[aria-label="sample text"],
-//	select[aria-label=clip]; a refused edit is said in the sidebar's .message
+//	select[aria-label=clip]; a refused edit is said in a [role="alert"] toast
 import type { Page } from "playwright-core";
 import { boxOf, button, check, eq, hitID, pick, run, zone } from "./inventory_page";
 

@@ -44,6 +44,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
     }
   } }, "add");
   const save = h("button", { type: "button", class: "frame settings-save", disabled: "", onclick: () => {
+    status.textContent = "";
     value.games = games.value;
     void putSettings(value).then((result) => {
       value = result;
@@ -57,11 +58,13 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
       h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group),
     h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
+    cacheStatus.textContent = "";
     void rebuildIndex().then((r) => {
       cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
     }).catch((e: unknown) => { failed(e instanceof Error ? e.message : String(e)); });
   } }, "rebuild index");
   const clear = h("button", { type: "button", class: "frame", onclick: () => {
+    cacheStatus.textContent = "";
     void clearThumbs().then((r) => {
       cacheStatus.textContent = `${r.removed} thumbnails cleared`;
     }).catch((e: unknown) => { failed(e instanceof Error ? e.message : String(e)); });

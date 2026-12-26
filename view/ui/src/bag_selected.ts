@@ -77,7 +77,6 @@ export function createSelected(opts: SelectedOptions): Selected {
   let exporting = false;
 
   function say(text: string, cls = ""): void {
-    if (text !== "" && cls === "") { opts.inspecting.failed(text); text = ""; }
     message.replaceChildren(text);
     message.setAttribute("class", `tray-message ${cls}`.trim());
   }
@@ -120,7 +119,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   }
 
   // plan asks for the dry run of the bag as it is; note is the line of an
-  // export just run (cls "done") or refused (cls ""), kept while the plan
+  // export just run (cls "done"), kept while the plan
   // after it shows, unless that plan has a conflict.
   function plan(note = "", cls = ""): void {
     if (exporting) return;
@@ -131,7 +130,7 @@ export function createSelected(opts: SelectedOptions): Selected {
     if (held === null || held instanceof Error || game === "" || ids.length === 0) {
       draw(null);
       if (note !== "") say(note, cls);
-      else if (held instanceof Error) say(held.message);
+      else if (held instanceof Error) { say(""); opts.inspecting.failed(held.message); }
       else say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
@@ -139,13 +138,14 @@ export function createSelected(opts: SelectedOptions): Selected {
       (p) => {
         if (mine !== planning) return;
         draw(p);
-        if (planCounts(p).conflict > 0) say(CONFLICT_LINE);
+        if (planCounts(p).conflict > 0) say(CONFLICT_LINE, "conflict");
         else say(note, cls);
       },
       (e: unknown) => {
         if (mine !== planning) return;
         draw(null);
-        say(textOf(e));
+        say("");
+        opts.inspecting.failed(textOf(e));
       },
     );
   }
@@ -162,7 +162,8 @@ export function createSelected(opts: SelectedOptions): Selected {
       },
       (e: unknown) => {
         exporting = false;
-        plan(textOf(e));
+        opts.inspecting.failed(textOf(e));
+        plan();
       },
     );
   }

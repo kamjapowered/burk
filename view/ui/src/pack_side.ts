@@ -18,7 +18,7 @@ export interface PackSideOptions {
 }
 
 // renderPackSide is p's section; info is what /api/packs/<key> answers,
-// null until it does or when it failed, which failure says.
+// null until it does or when it failed.
 export function renderPackSide(p: PackRow, info: PackInfo | null, opts: PackSideOptions): HTMLElement {
   const failed = opts.failed;
   const strip = h("div", { class: "pack-samples" });

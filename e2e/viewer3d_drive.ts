@@ -206,10 +206,10 @@ async function broken(page: Page): Promise<Broken[]> {
   const out: Broken[] = [];
   for (const name of ["broken.glb", "broken.fbx"]) {
     await open(page, name);
-    await page.waitForFunction(() => (document.querySelector('[role="alert"]')?.textContent ?? "").trim() !== "");
-    await page.waitForTimeout(200);
-    out.push({ name, message: ((await page.locator('[role="alert"]').first().allTextContents())[0] ?? "").trim() });
-    await page.locator('[role="alert"] button').first().click();
+    const alert = page.locator('[role="alert"]').filter({ hasText: name }).filter({ hasText: "did not load" });
+    await alert.waitFor();
+    out.push({ name, message: ((await alert.locator("span").textContent()) ?? "").trim() });
+    await alert.locator("button").click();
   }
   return out;
 }

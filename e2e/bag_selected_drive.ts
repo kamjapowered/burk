@@ -51,8 +51,8 @@ async function columnIs(page: Page, part: string, want: string[]): Promise<void>
 const facts = (page: Page) =>
   page.locator(`${sidebar} dl dt`).evaluateAll((els) => els.map((e) => [(e.textContent ?? "").trim(), (e.nextElementSibling?.textContent ?? "").trim()]));
 
-async function lineHas(page: Page, part: string): Promise<void> {
-  await page.waitForFunction(([sel, part]) => [...document.querySelectorAll(sel)].some((el) => (el.textContent ?? "").includes(part)), [`${sidebar} .tray-message, [role="alert"]`, part] as const);
+async function lineHas(page: Page, part: string, sel = `${sidebar} .tray-message`): Promise<void> {
+  await page.waitForFunction(([sel, part]) => [...document.querySelectorAll(sel)].some((el) => (el.textContent ?? "").includes(part)), [sel, part] as const);
 }
 
 async function bagIs(page: Page, n: number): Promise<void> {
@@ -180,7 +180,7 @@ async function refused(page: Page, url: string): Promise<void> {
   await columnIs(page, ".outcome", ["new", "new", "new"]);
   for (const bad of ["burk.json", "../up"]) {
     await setFolder(page, bad);
-    await lineHas(page, bad);
+    await lineHas(page, bad, '[role="alert"]');
     eq(await button(page, "export").isDisabled(), true, `export into ${bad}`);
   }
   await setFolder(page, "fine");

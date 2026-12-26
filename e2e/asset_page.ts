@@ -10,9 +10,7 @@
 //	  .panel.frame                     the main panel
 //	    .heading h2                    the file's name; an image's .heading
 //	                                   also holds .scale, "×k"
-//	    .message                       the error line, under the heading:
-//	                                   the one .message of the page, empty
-//	                                   while nothing went wrong, in --accent
+//	[role="alert"]                     a toast for an error
 //	    .viewer.frame.<kind>           the viewer: image, audio, font or none
 //	  aside.side                       the side column, 336 px: framed
 //	                                   sections, each an h2

@@ -189,6 +189,10 @@
   color: var(--accent);
 }
 
+.tray-message.conflict {
+  color: var(--accent);
+}
+
 .tray-message.done {
   color: var(--new);
 }

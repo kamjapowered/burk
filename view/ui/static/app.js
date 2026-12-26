@@ -1299,10 +1299,6 @@ function createSelected(opts) {
   let planning = 0;
   let exporting = false;
   function say(text, cls = "") {
-    if (text !== "" && cls === "") {
-      opts.inspecting.failed(text);
-      text = "";
-    }
     message.replaceChildren(text);
     message.setAttribute("class", `tray-message ${cls}`.trim());
   }
@@ -1349,9 +1345,10 @@ function createSelected(opts) {
       draw(null);
       if (note !== "")
         say(note, cls);
-      else if (held instanceof Error)
-        say(held.message);
-      else
+      else if (held instanceof Error) {
+        say("");
+        opts.inspecting.failed(held.message);
+      } else
         say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
@@ -1360,14 +1357,15 @@ function createSelected(opts) {
         return;
       draw(p);
       if (planCounts(p).conflict > 0)
-        say(CONFLICT_LINE);
+        say(CONFLICT_LINE, "conflict");
       else
         say(note, cls);
     }, (e) => {
       if (mine !== planning)
         return;
       draw(null);
-      say(textOf(e));
+      say("");
+      opts.inspecting.failed(textOf(e));
     });
   }
   function exportNow() {
@@ -1379,7 +1377,8 @@ function createSelected(opts) {
       plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");
     }, (e) => {
       exporting = false;
-      plan(textOf(e));
+      opts.inspecting.failed(textOf(e));
+      plan();
     });
   }
   function remove(id) {
@@ -2347,6 +2346,7 @@ function createSettingsView(saved, failed) {
     }
   } }, "add");
   const save = h("button", { type: "button", class: "frame settings-save", disabled: "", onclick: () => {
+    status.textContent = "";
     value.games = games.value;
     putSettings(value).then((result) => {
       value = result;
@@ -2358,6 +2358,7 @@ function createSettingsView(saved, failed) {
   } }, "save");
   const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group), h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
+    cacheStatus.textContent = "";
     rebuildIndex().then((r) => {
       cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
     }).catch((e) => {
@@ -2365,6 +2366,7 @@ function createSettingsView(saved, failed) {
     });
   } }, "rebuild index");
   const clear = h("button", { type: "button", class: "frame", onclick: () => {
+    cacheStatus.textContent = "";
     clearThumbs().then((r) => {
       cacheStatus.textContent = `${r.removed} thumbnails cleared`;
     }).catch((e) => {
