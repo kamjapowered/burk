@@ -167,7 +167,12 @@
 }
 
 .face-font {
-  font: 400 40px/44px "Karla", sans-serif;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  font: 400 28px/1.2 "Karla", sans-serif;
 }
 
 .bag-mark {

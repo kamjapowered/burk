@@ -29,6 +29,7 @@ import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
 import { createToaster } from "./toast";
 import { selectedIDs } from "./tray";
+import { createFontQueue } from "./font_queue";
 import { createWaveQueue } from "./wave_queue";
 import { createIndexedViews, createSavedSettings } from "./view_state";
 
@@ -46,10 +47,11 @@ function boot(): void {
   let assetPage: AssetPage | null = null;
   const thumbs = createThumbQueue();
   const waves = createWaveQueue();
+  const fonts = createFontQueue();
   const inBag = (id: string) => bag.has(id);
-  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, fonts, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
-  const grid = createGrid({ thumbs, waves, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
+  const grid = createGrid({ thumbs, waves, fonts, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
     bar.countBag(n);
     grid.markBag();

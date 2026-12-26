@@ -6,6 +6,7 @@ import { h } from "./dom";
 import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
 import type { ThumbQueue } from "./thumb_queue";
+import type { FontQueue } from "./font_queue";
 import type { WaveQueue } from "./wave_queue";
 import { barsPath } from "./waveform";
 
@@ -91,6 +92,15 @@ export function fillWave(tile: HTMLElement, a: Asset, waves?: WaveQueue): void {
   });
 }
 
+export function fillFont(tile: HTMLElement, a: Asset, fonts?: FontQueue): void {
+  if (a.kind !== "font" || fonts === undefined) return;
+  const face = tile.childNodes[0]?.childNodes[0] as HTMLElement | undefined;
+  if (face === undefined) return;
+  fonts.want(a, face, (error) => {
+    if (error === undefined) face.style.fontFamily = `"burk-${a.id}", sans-serif`;
+  });
+}
+
 // faceOf is what a slot's face holds: an image its thumbnail on the
 // checkerboard, a .glb or .fbx its thumbnail, an audio its glyph (until
 // fillWave) and length, a font "Aa", anything else the file glyph and its extension.
@@ -134,7 +144,7 @@ function bagMark(): HTMLElement {
 // click, carrying data-id, data-index and data-kind, its .face.frame, and a
 // .name under it holding the file's name, not its folders. it is out of the
 // tab order (tabindex -1): arrows move through the grid, tab past it.
-export function renderTile(a: Asset, index: number, inBag = false, thumbs?: ThumbQueue, waves?: WaveQueue): HTMLElement {
+export function renderTile(a: Asset, index: number, inBag = false, thumbs?: ThumbQueue, waves?: WaveQueue, fonts?: FontQueue): HTMLElement {
   const name = baseName(a.path);
   const el = h(
     "a",
@@ -144,6 +154,7 @@ export function renderTile(a: Asset, index: number, inBag = false, thumbs?: Thum
   );
   if (inBag) markTile(el, false, true);
   fillWave(el, a, waves);
+  fillFont(el, a, fonts);
   return el;
 }
 

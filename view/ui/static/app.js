@@ -606,6 +606,17 @@ function fillWave(tile, a, waves) {
     slot.replaceChildren(bars);
   });
 }
+function fillFont(tile, a, fonts) {
+  if (a.kind !== "font" || fonts === undefined)
+    return;
+  const face = tile.childNodes[0]?.childNodes[0];
+  if (face === undefined)
+    return;
+  fonts.want(a, face, (error) => {
+    if (error === undefined)
+      face.style.fontFamily = `"burk-${a.id}", sans-serif`;
+  });
+}
 function faceOf(a, name, thumbs) {
   switch (a.kind) {
     case "image":
@@ -638,12 +649,13 @@ function bagMark() {
   mark.setAttribute("class", "sprite sprite-bag bag-mark");
   return mark;
 }
-function renderTile(a, index, inBag = false, thumbs, waves) {
+function renderTile(a, index, inBag = false, thumbs, waves, fonts) {
   const name = baseName(a.path);
   const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name, thumbs)), h("div", { class: "name" }, name));
   if (inBag)
     markTile(el, false, true);
   fillWave(el, a, waves);
+  fillFont(el, a, fonts);
   return el;
 }
 function bagFace(a) {
@@ -796,6 +808,79 @@ function audioViewer(a, raw, hooks) {
   };
 }
 
+// view/ui/src/font_queue.ts
+var AT_ONCE = 2;
+var CAPACITY = 128;
+var FONT_MAX = 32 * 1024 * 1024;
+function createFontQueue(capacity = CAPACITY) {
+  const kept = new Map;
+  const failed = new Map;
+  const jobs = new Map;
+  const waiting = [];
+  let running = 0;
+  function want(asset, place, done) {
+    const face = kept.get(asset.id);
+    if (face !== undefined) {
+      kept.delete(asset.id);
+      kept.set(asset.id, face);
+      done();
+      return;
+    }
+    if (failed.has(asset.id))
+      return done(failed.get(asset.id));
+    if (asset.size > FONT_MAX) {
+      const error = new Error("font exceeds 32 MiB");
+      failed.set(asset.id, error);
+      done(error);
+      return;
+    }
+    let job = jobs.get(asset.id);
+    if (job === undefined) {
+      job = { asset, places: new Map };
+      jobs.set(asset.id, job);
+      waiting.push(job);
+    }
+    job.places.set(place, done);
+    queueMicrotask(next);
+  }
+  function next() {
+    while (running < AT_ONCE) {
+      const job = waiting.shift();
+      if (job === undefined)
+        return;
+      const id = job.asset.id;
+      if (![...job.places.keys()].some((place) => place.isConnected)) {
+        jobs.delete(id);
+        continue;
+      }
+      running++;
+      const face = new FontFace(`burk-${id}`, `url(/raw/${encodeURIComponent(id)})`);
+      face.load().then(() => {
+        document.fonts.add(face);
+        kept.set(id, face);
+        if (kept.size > capacity) {
+          const oldest = kept.keys().next().value;
+          document.fonts.delete(kept.get(oldest));
+          kept.delete(oldest);
+        }
+        for (const [place, done] of job.places)
+          if (place.isConnected)
+            done();
+      }, (error) => {
+        failed.set(id, error);
+        for (const [place, done] of job.places)
+          if (place.isConnected)
+            done(error);
+      }).finally(() => {
+        jobs.delete(id);
+        running--;
+        next();
+      });
+    }
+  }
+  return { want };
+}
+
 // view/ui/src/viewer.ts
 var SAMPLE = "Aa Bb Cc";
 var FONT_LINES = ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"];
@@ -807,7 +892,7 @@ function viewerOf(a, hooks) {
     case "audio":
       return audioViewer(a, raw, hooks);
     case "font":
-      return fontViewer(a, raw, hooks);
+      return fontViewer(a, hooks);
   }
   const format = a.kind === "model" ? modelFormat(a.path) : null;
   return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
@@ -850,11 +935,11 @@ function imageViewer(a, raw, hooks) {
     observer?.disconnect();
   } };
 }
-function fontViewer(a, raw, hooks) {
+function fontViewer(a, hooks) {
   const family = `burk-${a.id}`;
   const line = (text) => {
     const el = h("p", { class: "font-sample" }, text);
-    el.style.fontFamily = `"${family}"`;
+    el.style.fontFamily = `"${family}", sans-serif`;
     return el;
   };
   const sample = line(SAMPLE);
@@ -866,19 +951,21 @@ function fontViewer(a, raw, hooks) {
     oninput: () => sample.replaceChildren(input.value)
   });
   const element = h("div", { class: "viewer frame font" });
-  const face = new FontFace(family, `url(${raw})`);
-  document.fonts.add(face);
   let left = false;
-  face.load().then(() => element.replaceChildren(sample, ...FONT_LINES.map(line))).catch((e) => {
-    if (!left)
-      hooks.failed?.(`the font did not load: ${e instanceof Error ? e.message : String(e)}`);
+  (hooks.fonts ?? createFontQueue()).want(a, element, (error) => {
+    if (left)
+      return;
+    if (error !== undefined) {
+      hooks.failed?.(`the font did not load: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    element.replaceChildren(sample, ...FONT_LINES.map(line));
   });
   return {
     element,
     controls: h("div", { class: "viewer-controls" }, h("span", { class: "field frame" }, input)),
     leave: () => {
       left = true;
-      document.fonts.delete(face);
     }
   };
 }
@@ -1098,6 +1185,7 @@ function createInspector(a, p, opts, expanded) {
     thumbs: opts.thumbs,
     trim: opts.trim,
     waves: opts.waves,
+    fonts: opts.fonts,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`)
   };
@@ -1276,7 +1364,7 @@ function createReview(opts) {
       return gone;
     }
     const { asset } = item;
-    const tile = renderTile(asset, index, false, opts.inspecting.thumbs, opts.inspecting.waves);
+    const tile = renderTile(asset, index, false, opts.inspecting.thumbs, opts.inspecting.waves, opts.inspecting.fonts);
     tile.removeAttribute("tabindex");
     const slot = { list, item, asset, tile };
     slots.push(slot);
@@ -1932,9 +2020,10 @@ function createGrid(opts) {
       const kept = drawn.get(i);
       if (kept !== undefined) {
         fillWave(kept, hits[i], opts.waves);
+        fillFont(kept, hits[i], opts.fonts);
         continue;
       }
-      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves);
+      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves, opts.fonts);
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
@@ -2539,7 +2628,7 @@ function createSettingsView(saved, failed) {
 }
 
 // view/ui/src/thumb_queue.ts
-var AT_ONCE = 2;
+var AT_ONCE2 = 2;
 function createThumbQueue() {
   const jobs = new Map;
   const waiting = [];
@@ -2563,7 +2652,7 @@ function createThumbQueue() {
     return job.done;
   }
   function next() {
-    while (running < AT_ONCE) {
+    while (running < AT_ONCE2) {
       const job = waiting.shift();
       if (job === undefined)
         return;
@@ -2671,9 +2760,9 @@ function createToaster(timeout = 6000) {
 }
 
 // view/ui/src/wave_queue.ts
-var AT_ONCE2 = 2;
-var CAPACITY = 512;
-function createWaveQueue(load = loadPeaks, capacity = CAPACITY) {
+var AT_ONCE3 = 2;
+var CAPACITY2 = 512;
+function createWaveQueue(load = loadPeaks, capacity = CAPACITY2) {
   const kept = new Map;
   const jobs = new Map;
   const waiting = [];
@@ -2707,7 +2796,7 @@ function createWaveQueue(load = loadPeaks, capacity = CAPACITY) {
     queueMicrotask(next);
   }
   function next() {
-    while (running < AT_ONCE2) {
+    while (running < AT_ONCE3) {
       const job = waiting.shift();
       if (job === undefined)
         return;
@@ -2837,10 +2926,11 @@ function boot() {
   let assetPage = null;
   const thumbs = createThumbQueue();
   const waves = createWaveQueue();
+  const fonts = createFontQueue();
   const inBag = (id) => bag.has(id);
-  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, fonts, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
-  const grid = createGrid({ thumbs, waves, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
+  const grid = createGrid({ thumbs, waves, fonts, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
     bar.countBag(n);
     grid.markBag();

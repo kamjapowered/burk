@@ -11,6 +11,7 @@ import { h } from "./dom";
 import { renderTags, type TagWord } from "./tags";
 import type { ThumbQueue } from "./thumb_queue";
 import type { TrimDefault } from "./trim_default";
+import type { FontQueue } from "./font_queue";
 import type { WaveQueue } from "./wave_queue";
 import { baseName } from "./tile";
 import { bagFolder, bagVerb, GAME_KEY } from "./tray";
@@ -24,6 +25,7 @@ export interface InspectorOptions {
   store: Pick<Storage, "getItem">; // sessionStorage: the game chosen and the folder, for copy
   thumbs: ThumbQueue; // keeps a model's thumbnail
   trim?: TrimDefault; // the saved strip_audio_silence
+  fonts?: FontQueue;
   waves?: WaveQueue; // the peaks shared with the grid's tiles
   expand: (a: Asset) => void;
   decide?: (id: string, which: "pick" | "reject") => void; // a shortlist's item: its actions are pick and reject
@@ -71,6 +73,7 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     thumbs: opts.thumbs,
     trim: opts.trim,
     waves: opts.waves,
+    fonts: opts.fonts,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`),
   };

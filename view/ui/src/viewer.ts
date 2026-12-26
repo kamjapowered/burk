@@ -12,6 +12,7 @@ import { modelFormat, modelViewer } from "./model_viewer";
 import { imageScale, scaleText } from "./scale";
 import type { ThumbQueue } from "./thumb_queue";
 import type { TrimDefault } from "./trim_default";
+import { createFontQueue, type FontQueue } from "./font_queue";
 import type { WaveQueue } from "./wave_queue";
 import { baseName, extensionText } from "./tile";
 
@@ -19,6 +20,7 @@ import { baseName, extensionText } from "./tile";
 export interface ViewerHooks {
   thumbs?: ThumbQueue; // where a model's thumbnail goes when none is kept
   trim?: TrimDefault; // whether a sound starts trimmed
+  fonts?: FontQueue;
   waves?: WaveQueue; // the peaks already decoded, and where new ones go
   failed?: (message: string) => void; // a preview failure
   clipped?: (clips: number) => void; // a model's clips, once it is read
@@ -48,7 +50,7 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
     case "audio":
       return audioViewer(a, raw, hooks);
     case "font":
-      return fontViewer(a, raw, hooks);
+      return fontViewer(a, hooks);
   }
   const format = a.kind === "model" ? modelFormat(a.path) : null;
   return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
@@ -104,11 +106,11 @@ function imageViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
 
 // fontViewer is, once the font loads from raw, the sample typed in its
 // control over FONT_LINES; a font that does not load says so to failed.
-function fontViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
+function fontViewer(a: Asset, hooks: ViewerHooks): Viewer {
   const family = `burk-${a.id}`;
   const line = (text: string) => {
     const el = h("p", { class: "font-sample" }, text);
-    el.style.fontFamily = `"${family}"`;
+    el.style.fontFamily = `"${family}", sans-serif`;
     return el;
   };
   const sample = line(SAMPLE);
@@ -120,21 +122,18 @@ function fontViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
     oninput: () => sample.replaceChildren(input.value),
   });
   const element = h("div", { class: "viewer frame font" });
-  const face = new FontFace(family, `url(${raw})`);
-  document.fonts.add(face);
   let left = false;
-  face
-    .load()
-    .then(() => element.replaceChildren(sample, ...FONT_LINES.map(line)))
-    .catch((e: unknown) => {
-      if (!left) hooks.failed?.(`the font did not load: ${e instanceof Error ? e.message : String(e)}`);
-    });
+  (hooks.fonts ?? createFontQueue()).want(a, element, (error) => {
+    if (left) return;
+    if (error !== undefined) {
+      hooks.failed?.(`the font did not load: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    element.replaceChildren(sample, ...FONT_LINES.map(line));
+  });
   return {
     element,
     controls: h("div", { class: "viewer-controls" }, h("span", { class: "field frame" }, input)),
-    leave: () => {
-      left = true;
-      document.fonts.delete(face);
-    },
+    leave: () => { left = true; },
   };
 }
