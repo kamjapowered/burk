@@ -93,7 +93,7 @@ export function createReview(opts: ReviewOptions): Review {
       return gone;
     }
     const { asset } = item;
-    const tile = renderTile(asset, index, false, opts.inspecting.thumbs);
+    const tile = renderTile(asset, index, false, opts.inspecting.thumbs, opts.inspecting.waves);
     tile.removeAttribute("tabindex");
     const slot: Slot = { list, item, asset, tile };
     slots.push(slot);

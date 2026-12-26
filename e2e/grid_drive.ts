@@ -56,7 +56,7 @@ export interface Thumbed {
   stone: Face[];
   door: Face[];
   cell: Face[];
-  raw: string[]; // every /raw/ url the page fetched
+  raw: string[]; // every /raw/ url the page loaded as an image
   failed: string[]; // every /thumb/ url answered other than 200
 }
 
@@ -200,7 +200,8 @@ async function thumbs(page: Page): Promise<Thumbed> {
   const raw: string[] = [];
   const failed: string[] = [];
   page.on("request", (r) => {
-    if (new URL(r.url()).pathname.startsWith("/raw/")) raw.push(r.url());
+    // a sound tile reads /raw for its waveform; an image tile never does.
+    if (r.resourceType() === "image" && new URL(r.url()).pathname.startsWith("/raw/")) raw.push(r.url());
   });
   page.on("response", (r) => {
     if (new URL(r.url()).pathname.startsWith("/thumb/") && r.status() !== 200) failed.push(`${r.status()} ${r.url()}`);

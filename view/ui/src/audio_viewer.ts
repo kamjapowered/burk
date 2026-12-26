@@ -98,12 +98,20 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   let observer: ResizeObserver | null = null;
   const shape = () => {
     const { signal } = loading;
-    loadPeaks(source(), a.size, signal).then((peaks) => {
-      if (peaks === null || signal.aborted) return;
+    // only the whole file's peaks are shared: the grid draws no trimmed sound.
+    const whole = !trimmed;
+    const cut = (peaks: number[]) => {
       observer = new ResizeObserver(() => {
         wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
+    };
+    const known = whole ? hooks.waves?.peaks(a.id) : undefined;
+    if (known !== undefined) return cut(known);
+    loadPeaks(source(), a.size, signal).then((peaks) => {
+      if (peaks === null || signal.aborted) return;
+      if (whole) hooks.waves?.keep(a.id, peaks);
+      cut(peaks);
     }).catch(refused(signal));
   };
   const drop = () => {

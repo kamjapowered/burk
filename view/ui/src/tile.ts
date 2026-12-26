@@ -6,6 +6,8 @@ import { h } from "./dom";
 import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
 import type { ThumbQueue } from "./thumb_queue";
+import type { WaveQueue } from "./wave_queue";
+import { barsPath } from "./waveform";
 
 // durationText is an audio tile's length: seconds with one decimal under a
 // minute ("0.5 s", "12.0 s"), m:ss from a minute on ("1:05").
@@ -72,15 +74,32 @@ function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx", thumbs?: Th
   return img;
 }
 
+// the box a tile's waveform is cut in, in px; .wave-bars is as large.
+const WAVE_WIDTH = 112;
+const WAVE_HEIGHT = 64;
+
+// fillWave puts the waveform of a, an audio, in place of its tile's glyph,
+// at once or when waves has decoded it; a tile that has it is left as it is.
+export function fillWave(tile: HTMLElement, a: Asset, waves?: WaveQueue): void {
+  if (a.kind !== "audio" || waves === undefined) return;
+  const slot = tile.childNodes[0]?.childNodes[0] as HTMLElement | undefined;
+  if (slot === undefined || (slot.childNodes[0] as HTMLElement).getAttribute("class") === "wave-bars") return;
+  waves.want(a, slot, (peaks) => {
+    const bars = h("div", { class: "wave-bars" });
+    bars.style.clipPath = barsPath(peaks, WAVE_WIDTH, WAVE_HEIGHT);
+    slot.replaceChildren(bars);
+  });
+}
+
 // faceOf is what a slot's face holds: an image its thumbnail on the
-// checkerboard, a .glb or .fbx its thumbnail, an audio its glyph and
-// length, a font "Aa", anything else the file glyph and its extension.
+// checkerboard, a .glb or .fbx its thumbnail, an audio its glyph (until
+// fillWave) and length, a font "Aa", anything else the file glyph and its extension.
 function faceOf(a: Asset, name: string, thumbs?: ThumbQueue): Node[] {
   switch (a.kind) {
     case "image":
       return [thumbOf(a, name, SPRITE_BOX)];
     case "audio":
-      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+      return [h("div", { class: "tile-wave" }, icon("audio")), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
     case "font":
       return [h("span", { class: "face-font" }, "Aa")];
   }
@@ -115,7 +134,7 @@ function bagMark(): HTMLElement {
 // click, carrying data-id, data-index and data-kind, its .face.frame, and a
 // .name under it holding the file's name, not its folders. it is out of the
 // tab order (tabindex -1): arrows move through the grid, tab past it.
-export function renderTile(a: Asset, index: number, inBag = false, thumbs?: ThumbQueue): HTMLElement {
+export function renderTile(a: Asset, index: number, inBag = false, thumbs?: ThumbQueue, waves?: WaveQueue): HTMLElement {
   const name = baseName(a.path);
   const el = h(
     "a",
@@ -124,6 +143,7 @@ export function renderTile(a: Asset, index: number, inBag = false, thumbs?: Thum
     h("div", { class: "name" }, name),
   );
   if (inBag) markTile(el, false, true);
+  fillWave(el, a, waves);
   return el;
 }
 

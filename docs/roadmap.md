@@ -48,11 +48,11 @@ done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli,
 
 #### m24.3: audio grid tile waveforms (`issues/0015`)
 
-- [ ] audio `128 px` tiles in the `assets` grid and `bag` → `to review` render their decoded waveform (`barsPath` `clip-path`) with duration text instead of the generic speaker icon; `40 × 40` compact rows (`bag` → `selected`, `packs`) keep `kindIcon("audio")`
-- [ ] waveform decoding runs through a bounded client-side queue (max 2 concurrent), dedupes by asset id, drops disconnected scrolled-away tiles, and caches decoded peaks in memory (reused by the sidebar/expanded `audio_viewer` for raw `/raw/{id}` audio)
-- [ ] audio tiles load raw `/raw/{id}` independent of the `[trim]` toggle, and unreadable or > 48 MiB files fall back cleanly to the speaker icon + duration without raising error toasts
-- [ ] waveform tiles use theme CSS custom properties and render cleanly in both dark and light themes (verified via Playwright screenshots)
-- [ ] unit tests (`bun test`) and browser checks (`just e2e`) cover tile waveform rendering, bounded queue/cache behavior, and fallback; `issues/0015` closed and `docs/design.md` updated
+- [x] audio `128 px` tiles in the `assets` grid and `bag` → `to review` render their decoded waveform (`barsPath` `clip-path`) with duration text instead of the generic speaker icon; `40 × 40` compact rows (`bag` → `selected`, `packs`) keep `kindIcon("audio")`
+- [x] waveform decoding runs through a bounded client-side queue (max 2 concurrent), dedupes by asset id, drops disconnected scrolled-away tiles, and caches decoded peaks in memory (reused by the sidebar/expanded `audio_viewer` for raw `/raw/{id}` audio)
+- [x] audio tiles load raw `/raw/{id}` independent of the `[trim]` toggle, and unreadable or > 48 MiB files fall back cleanly to the speaker icon + duration without raising error toasts
+- [x] waveform tiles use theme CSS custom properties and render cleanly in both dark and light themes (verified via Playwright screenshots)
+- [x] unit tests (`bun test`) and browser checks (`just e2e`) cover tile waveform rendering, bounded queue/cache behavior, and fallback; `issues/0015` closed and `docs/design.md` updated
 - [ ] `just check` green, `just real` green, and independent reviewer has no findings left
 
 ### m25: 3d viewer loading & animation mannequin (`issues/0011`, `issues/0012`)

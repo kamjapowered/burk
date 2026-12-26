@@ -12,12 +12,14 @@ import { modelFormat, modelViewer } from "./model_viewer";
 import { imageScale, scaleText } from "./scale";
 import type { ThumbQueue } from "./thumb_queue";
 import type { TrimDefault } from "./trim_default";
+import type { WaveQueue } from "./wave_queue";
 import { baseName, extensionText } from "./tile";
 
 // ViewerHooks are what a viewer tells the page around it.
 export interface ViewerHooks {
   thumbs?: ThumbQueue; // where a model's thumbnail goes when none is kept
   trim?: TrimDefault; // whether a sound starts trimmed
+  waves?: WaveQueue; // the peaks already decoded, and where new ones go
   failed?: (message: string) => void; // a preview failure
   clipped?: (clips: number) => void; // a model's clips, once it is read
 }

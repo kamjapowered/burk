@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Asset } from "./api";
 import { audioViewer } from "./audio_viewer";
 import { createTrimDefault } from "./trim_default";
+import { createWaveQueue } from "./wave_queue";
 import { classes, elements, fake, fakeDocument, FakeElement, fire } from "../testdata/fake_document";
 
 let frames: Map<number, FrameRequestCallback>;
@@ -148,4 +149,28 @@ test("a sound too large to decode asks for the refusal when the <audio> fails", 
   expect(asked.map((f) => f.url)).toEqual(["/sound?trim=1"]);
   expect(failed).toEqual(["ffmpeg is missing"]);
   done();
+});
+
+test("the whole sound's kept peaks are not fetched again, the trimmed sound's are", () => {
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = ((url: string) => {
+    asked.push(url);
+    return new Promise<Response>(() => undefined);
+  }) as unknown as typeof fetch;
+  Reflect.set(globalThis, "ResizeObserver", class { observe(): void {} disconnect(): void {} });
+  const waves = createWaveQueue(() => new Promise<number[] | null>(() => undefined));
+  waves.keep("a", [1]);
+  const viewer = audioViewer({ id: "a", duration_ms: 800, size: 100 } as Asset, "/sound", { waves });
+  expect(asked).toEqual([]);
+  const button = elements(fake(viewer.controls!)).find((e) => classes(e).includes("trim"))!;
+  const audio = elements(fake(viewer.element)).find((e) => e.tagName === "audio")!;
+  const wave = elements(fake(viewer.element)).find((e) => classes(e).includes("wave"))!;
+  Object.assign(audio, { pause: () => undefined });
+  Object.defineProperty(wave.style, "setProperty", { value: () => undefined });
+  fire(button, "click");
+  expect(asked).toEqual(["/sound?trim=1"]);
+  viewer.leave();
+  globalThis.fetch = real;
+  Reflect.deleteProperty(globalThis, "ResizeObserver");
 });

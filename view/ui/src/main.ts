@@ -31,6 +31,7 @@ import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
 import { createToaster } from "./toast";
 import { selectedIDs } from "./tray";
+import { createWaveQueue } from "./wave_queue";
 
 function boot(): void {
   const toaster = createToaster();
@@ -48,10 +49,11 @@ function boot(): void {
   // assetPage is the asset expanded, null on any other view.
   let assetPage: AssetPage | null = null;
   const thumbs = createThumbQueue();
+  const waves = createWaveQueue();
   const inBag = (id: string) => bag.has(id);
-  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
-  const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
+  const grid = createGrid({ thumbs, waves, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
     bar.countBag(n);
     grid.markBag();

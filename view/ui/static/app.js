@@ -472,100 +472,6 @@ function scaleText(k) {
   return `×${Number(k.toFixed(2))}`;
 }
 
-// view/ui/src/tile.ts
-function durationText(ms) {
-  if (ms < 60000)
-    return `${(ms / 1000).toFixed(1)} s`;
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-function baseName(path) {
-  return path.slice(path.lastIndexOf("/") + 1);
-}
-function extensionText(name, kind) {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
-}
-var SPRITE_BOX = 100;
-function thumbOf(a, name, box) {
-  const img = h("img", {
-    src: `/thumb/${a.id}`,
-    alt: "",
-    draggable: "false",
-    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind)))
-  });
-  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
-    const scale = imageScale(a.width, a.height, box, box);
-    img.style.width = `${Math.round(a.width * scale)}px`;
-    img.style.height = `${Math.round(a.height * scale)}px`;
-  }
-  return img;
-}
-function modelThumbOf(a, name, format, thumbs) {
-  const extension = () => document.createTextNode(extensionText(name, a.kind));
-  const image = (onerror) => {
-    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
-    el.style.imageRendering = "auto";
-    return el;
-  };
-  const img = image(() => {
-    const text = extension();
-    img.replaceWith(text);
-    thumbs?.make(a, format, text).then((made) => {
-      if (!made)
-        return;
-      const drawn = image(() => drawn.replaceWith(extension()));
-      text.replaceWith(drawn);
-    });
-  });
-  return img;
-}
-function faceOf(a, name, thumbs) {
-  switch (a.kind) {
-    case "image":
-      return [thumbOf(a, name, SPRITE_BOX)];
-    case "audio":
-      return [icon("audio"), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
-    case "font":
-      return [h("span", { class: "face-font" }, "Aa")];
-  }
-  const format = a.kind === "model" ? modelFormat(a.path) : null;
-  if (format !== null)
-    return [modelThumbOf(a, name, format, thumbs)];
-  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
-}
-function markTile(el, selected, inBag) {
-  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
-  el.setAttribute("aria-selected", selected ? "true" : "false");
-  const f = el.childNodes[0];
-  if (f === undefined)
-    return;
-  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
-  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && (n.getAttribute("class") ?? "").includes("bag-mark"));
-  if (inBag && mark === undefined)
-    f.appendChild(bagMark());
-  if (!inBag && mark !== undefined)
-    mark.parentNode?.removeChild(mark);
-}
-function bagMark() {
-  const mark = sprite("bag");
-  mark.setAttribute("class", "sprite sprite-bag bag-mark");
-  return mark;
-}
-function renderTile(a, index, inBag = false, thumbs) {
-  const name = baseName(a.path);
-  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name, thumbs)), h("div", { class: "name" }, name));
-  if (inBag)
-    markTile(el, false, true);
-  return el;
-}
-function bagFace(a) {
-  if (a.kind === "image")
-    return thumbOf(a, baseName(a.path), 32);
-  if (a.kind === "font")
-    return h("span", { class: "bag-font" }, "Aa");
-  return kindIcon(a.kind);
-}
 // view/ui/src/waveform.ts
 var RATE = 8000;
 var DECODE_MAX = 48 * 1024 * 1024;
@@ -617,6 +523,115 @@ function barsPath(peaks, width, height) {
   return `path("${d}")`;
 }
 
+// view/ui/src/tile.ts
+function durationText(ms) {
+  if (ms < 60000)
+    return `${(ms / 1000).toFixed(1)} s`;
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function baseName(path) {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+function extensionText(name, kind) {
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? kind : name.slice(dot).toLowerCase();
+}
+var SPRITE_BOX = 100;
+function thumbOf(a, name, box) {
+  const img = h("img", {
+    src: `/thumb/${a.id}`,
+    alt: "",
+    draggable: "false",
+    onerror: () => img.replaceWith(document.createTextNode(extensionText(name, a.kind)))
+  });
+  if (a.width !== undefined && a.height !== undefined && a.width > 0 && a.height > 0) {
+    const scale = imageScale(a.width, a.height, box, box);
+    img.style.width = `${Math.round(a.width * scale)}px`;
+    img.style.height = `${Math.round(a.height * scale)}px`;
+  }
+  return img;
+}
+function modelThumbOf(a, name, format, thumbs) {
+  const extension = () => document.createTextNode(extensionText(name, a.kind));
+  const image = (onerror) => {
+    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
+    el.style.imageRendering = "auto";
+    return el;
+  };
+  const img = image(() => {
+    const text = extension();
+    img.replaceWith(text);
+    thumbs?.make(a, format, text).then((made) => {
+      if (!made)
+        return;
+      const drawn = image(() => drawn.replaceWith(extension()));
+      text.replaceWith(drawn);
+    });
+  });
+  return img;
+}
+var WAVE_WIDTH = 112;
+var WAVE_HEIGHT = 64;
+function fillWave(tile, a, waves) {
+  if (a.kind !== "audio" || waves === undefined)
+    return;
+  const slot = tile.childNodes[0]?.childNodes[0];
+  if (slot === undefined || slot.childNodes[0].getAttribute("class") === "wave-bars")
+    return;
+  waves.want(a, slot, (peaks) => {
+    const bars = h("div", { class: "wave-bars" });
+    bars.style.clipPath = barsPath(peaks, WAVE_WIDTH, WAVE_HEIGHT);
+    slot.replaceChildren(bars);
+  });
+}
+function faceOf(a, name, thumbs) {
+  switch (a.kind) {
+    case "image":
+      return [thumbOf(a, name, SPRITE_BOX)];
+    case "audio":
+      return [h("div", { class: "tile-wave" }, icon("audio")), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "font":
+      return [h("span", { class: "face-font" }, "Aa")];
+  }
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  if (format !== null)
+    return [modelThumbOf(a, name, format, thumbs)];
+  return [icon("other"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
+}
+function markTile(el, selected, inBag) {
+  el.setAttribute("class", `tile${selected ? " selected" : ""}${inBag ? " in-bag" : ""}`);
+  el.setAttribute("aria-selected", selected ? "true" : "false");
+  const f = el.childNodes[0];
+  if (f === undefined)
+    return;
+  f.setAttribute("class", `face frame${selected ? " selected" : ""}`);
+  const mark = [...f.childNodes].find((n) => n.nodeType === 1 && (n.getAttribute("class") ?? "").includes("bag-mark"));
+  if (inBag && mark === undefined)
+    f.appendChild(bagMark());
+  if (!inBag && mark !== undefined)
+    mark.parentNode?.removeChild(mark);
+}
+function bagMark() {
+  const mark = sprite("bag");
+  mark.setAttribute("class", "sprite sprite-bag bag-mark");
+  return mark;
+}
+function renderTile(a, index, inBag = false, thumbs, waves) {
+  const name = baseName(a.path);
+  const el = h("a", { class: "tile", href: `/a/${encodeURIComponent(a.id)}`, tabindex: "-1", "data-id": a.id, "data-index": String(index), "data-kind": a.kind, title: a.path }, h("div", { class: "face frame" }, ...faceOf(a, name, thumbs)), h("div", { class: "name" }, name));
+  if (inBag)
+    markTile(el, false, true);
+  fillWave(el, a, waves);
+  return el;
+}
+function bagFace(a) {
+  if (a.kind === "image")
+    return thumbOf(a, baseName(a.path), 32);
+  if (a.kind === "font")
+    return h("span", { class: "bag-font" }, "Aa");
+  return kindIcon(a.kind);
+}
 // view/ui/src/audio_viewer.ts
 function clockText(seconds) {
   const s = Math.floor(seconds);
@@ -706,13 +721,22 @@ function audioViewer(a, raw, hooks) {
   let observer = null;
   const shape = () => {
     const { signal } = loading;
-    loadPeaks(source(), a.size, signal).then((peaks) => {
-      if (peaks === null || signal.aborted)
-        return;
+    const whole = !trimmed;
+    const cut = (peaks) => {
       observer = new ResizeObserver(() => {
         wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
+    };
+    const known = whole ? hooks.waves?.peaks(a.id) : undefined;
+    if (known !== undefined)
+      return cut(known);
+    loadPeaks(source(), a.size, signal).then((peaks) => {
+      if (peaks === null || signal.aborted)
+        return;
+      if (whole)
+        hooks.waves?.keep(a.id, peaks);
+      cut(peaks);
     }).catch(refused(signal));
   };
   const drop = () => {
@@ -1052,6 +1076,7 @@ function createInspector(a, p, opts, expanded) {
   const hooks = {
     thumbs: opts.thumbs,
     trim: opts.trim,
+    waves: opts.waves,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`)
   };
@@ -1230,7 +1255,7 @@ function createReview(opts) {
       return gone;
     }
     const { asset } = item;
-    const tile = renderTile(asset, index, false, opts.inspecting.thumbs);
+    const tile = renderTile(asset, index, false, opts.inspecting.thumbs, opts.inspecting.waves);
     tile.removeAttribute("tabindex");
     const slot = { list, item, asset, tile };
     slots.push(slot);
@@ -1883,9 +1908,12 @@ function createGrid(opts) {
       }
     }
     for (let i = first;i < end; i++) {
-      if (drawn.has(i))
+      const kept = drawn.get(i);
+      if (kept !== undefined) {
+        fillWave(kept, hits[i], opts.waves);
         continue;
-      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs);
+      }
+      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves);
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
@@ -2629,6 +2657,69 @@ function createToaster(timeout = 6000) {
   } };
 }
 
+// view/ui/src/wave_queue.ts
+var AT_ONCE2 = 2;
+var CAPACITY = 512;
+function createWaveQueue(load = loadPeaks, capacity = CAPACITY) {
+  const kept = new Map;
+  const jobs = new Map;
+  const waiting = [];
+  const failed = new Set;
+  let running = 0;
+  function keep(id, peaks) {
+    kept.delete(id);
+    kept.set(id, peaks);
+    if (kept.size > capacity)
+      kept.delete(kept.keys().next().value);
+  }
+  function peaks(id) {
+    const found = kept.get(id);
+    if (found !== undefined)
+      keep(id, found);
+    return found;
+  }
+  function want(a, place, draw) {
+    const known = peaks(a.id);
+    if (known !== undefined)
+      return draw(known);
+    if (failed.has(a.id) || tooLarge(a.size))
+      return;
+    let job = jobs.get(a.id);
+    if (job === undefined) {
+      job = { asset: a, places: new Map };
+      jobs.set(a.id, job);
+      waiting.push(job);
+    }
+    job.places.set(place, draw);
+    queueMicrotask(next);
+  }
+  function next() {
+    while (running < AT_ONCE2) {
+      const job = waiting.shift();
+      if (job === undefined)
+        return;
+      const { id, size } = job.asset;
+      if (![...job.places.keys()].some((p) => p.isConnected)) {
+        jobs.delete(id);
+        continue;
+      }
+      running++;
+      load(`/raw/${encodeURIComponent(id)}`, size, new AbortController().signal).then((got) => {
+        if (got === null)
+          return void failed.add(id);
+        keep(id, got);
+        for (const draw of job.places.values())
+          draw(got);
+      }, () => void failed.add(id)).finally(() => {
+        jobs.delete(id);
+        running--;
+        next();
+      });
+    }
+  }
+  return { peaks, keep, want };
+}
+
 // view/ui/src/main.ts
 function boot() {
   const toaster = createToaster();
@@ -2651,10 +2742,11 @@ function boot() {
   const page = h("div", { class: "page" });
   let assetPage = null;
   const thumbs = createThumbQueue();
+  const waves = createWaveQueue();
   const inBag = (id) => bag.has(id);
-  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, waves, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
-  const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
+  const grid = createGrid({ thumbs, waves, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
     bar.countBag(n);
     grid.markBag();

@@ -12,7 +12,8 @@ import { listenTile } from "./grid_mouse";
 import { createPicking } from "./grid_pick";
 import { seekIn, type Reach, type Reaching } from "./grid_reach";
 import type { ThumbQueue } from "./thumb_queue";
-import { markTile, renderTile } from "./tile";
+import { fillWave, markTile, renderTile } from "./tile";
+import type { WaveQueue } from "./wave_queue";
 
 export { durationText, renderTile } from "./tile";
 export {
@@ -27,6 +28,7 @@ export interface GridOptions {
   chosen?: (a: Asset | null) => void; // the selected tile's asset, each time the selection changes
   inBag?: (id: string) => boolean; // whether a tile carries the bag's mark; none when left out
   thumbs?: ThumbQueue; // draws the models' missing thumbnails; none are when left out
+  waves?: WaveQueue; // draws the audio tiles' waveforms; none are when left out
   tiles?: Tiles; // TILES when left out
   overscan?: number; // OVERSCAN when left out
   ahead?: number; // AHEAD when left out
@@ -137,8 +139,13 @@ export function createGrid(opts: GridOptions): Grid {
       }
     }
     for (let i = first; i < end; i++) {
-      if (drawn.has(i)) continue;
-      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs);
+      const kept = drawn.get(i);
+      if (kept !== undefined) {
+        // a decode dropped while the grid was out of the page is asked again.
+        fillWave(kept, hits[i], opts.waves);
+        continue;
+      }
+      const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves);
       const at = tileAt(i, cols, tiles);
       el.style.left = `${at.x}px`;
       el.style.top = `${at.y}px`;
