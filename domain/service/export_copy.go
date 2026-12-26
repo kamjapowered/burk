@@ -30,7 +30,7 @@ func (x *Index) copyNew(roots []model.Root, game port.Game, steps []Step) (map[s
 		if s.Outcome != OutcomeNew {
 			continue
 		}
-		sum, err := copyAsset(src, game, s)
+		sum, err := x.copyStep(src, game, s)
 		if err != nil {
 			return written, fmt.Errorf("export %s to %s: %w", s.Asset.Locator, s.File, err)
 		}
@@ -193,7 +193,7 @@ func (x *Index) writeManifest(game port.Game, m model.Manifest, steps []Step, wr
 		default:
 			sum = sumOfAsset(s.Asset)
 		}
-		byFile[s.File] = model.ManifestFile{File: s.File, Pack: s.Asset.Pack, Path: s.Asset.Path, CRC32: sum.CRC32, Size: sum.Size}
+		byFile[s.File] = model.ManifestFile{File: s.File, Pack: s.Asset.Pack, Path: s.Asset.Path, CRC32: sum.CRC32, Size: sum.Size, Trimmed: s.Trimmed}
 	}
 	out := model.Manifest{Files: make([]model.ManifestFile, 0, len(byFile))}
 	for _, f := range byFile {

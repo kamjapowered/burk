@@ -46,9 +46,10 @@ checks drive:
 | `burk shortlist decide <name> [--pick <id>,…] [--reject <id>,…] [--reset <id>,…]` | sets those items `picked`, `rejected` or `pending` again; prints `decided  <name>`. refused whole when an id is not an item or has two statuses, or the shortlist is closed. needs no config or index |
 | `burk shortlist close <name>` | closes it: still shown, no more decisions; prints `closed  <name>`. needs no config or index |
 | `burk search`, `burk info`, `burk licence`, `burk tag`, `burk shortlist create`, `burk shortlist show` `--root <path>` | as for `burk packs` |
-| `burk export <game> <id>...` | refreshes, then copies each asset into `<game>/assets/<folder>/<basename>`. `<game>` is a plain name, a folder in the config's `games`, or a path (it holds a `/` or is `.`; `~` expanded, else relative to the working folder) to the game folder itself, which needs no `games` in the config: `images`, `audio`, `fonts` or `models` by kind; `other` and `archive` need `--to`. the game folder must exist; burk never creates one. one line per asset: `new`, `already there` or `conflict`, the file, id, locator; a conflict ends `owned by <locator>` or `not exported by burk`. an asset in the manifest stays at its file and is copied again only when that file is missing or differs from the manifest's size and crc32; an identical file already at the target is `already there` and recorded. any conflict refuses the whole export and writes nothing. each file is streamed to a temp file beside it, checked against the index's size and crc32 (when it has one), then renamed. a file that would leave `assets/` (a zip entry named `..`, a hand-edited `burk.json`, a symlinked folder) or take the place of `burk.json`, `burk.md` or `LICENSE.md` in any case, as a file or a folder, refuses the whole export. exports into one game take turns: a flock on the game folder. the packs are only read |
+| `burk export <game> <id>...` | refreshes, then copies each asset into `<game>/assets/<folder>/<basename>`. `<game>` is a plain name, a folder in the config's `games`, or a path (it holds a `/` or is `.`; `~` expanded, else relative to the working folder) to the game folder itself, which needs no `games` in the config: `images`, `audio`, `fonts` or `models` by kind; `other` and `archive` need `--to`. the game folder must exist; burk never creates one. one line per asset: `new`, `already there` or `conflict`, the file, id, locator; a conflict ends `owned by <locator>`, `not exported by burk`, or `already exported trimmed` or `untrimmed`. an asset in the manifest stays at its file and is copied again only when that file is missing or differs from the manifest's size and crc32; an identical file already at the target is `already there` and recorded. any conflict refuses the whole export and writes nothing. each file is streamed to a temp file beside it, checked against the index's size and crc32 (when it has one), then renamed. a file that would leave `assets/` (a zip entry named `..`, a hand-edited `burk.json`, a symlinked folder) or take the place of `burk.json`, `burk.md` or `LICENSE.md` in any case, as a file or a folder, refuses the whole export. exports into one game take turns: a flock on the game folder. the packs are only read |
 | `burk export … --to <folder>` | puts every new asset in that folder inside `assets/`; a folder outside it, `assets/` itself, or one starting with `burk.json`, `burk.md` or `LICENSE.md` is refused before the refresh |
 | `burk export <game>` | restores the manifest: copies again whatever is missing or changed. no `burk.json` yet prints nothing (`--json`: no steps) and exits 0. an entry whose pack or file is gone from the index is an error naming its locator, after the rest is restored; the entry stays |
+| `burk export <game> <id>... --trim` | cuts the leading and trailing silence off the audio assets, keeping their names and 5 ms around the sound; other assets are copied as they are, an all-silent clip too. silence is -50 dB and below. `.wav` needs nothing else; `.ogg`, `.mp3` and `.flac` need `ffmpeg` on `PATH` and are encoded again. an ogg vorbis that is not stereo becomes opus when ffmpeg has no `libvorbis`. without the flag, `strip_audio_silence` in `config.json` decides; `--trim=false` overrides it. an asset already in the game in the other mode is a `conflict`: delete its file to switch. a restore ignores the flag and trims what the manifest says was trimmed |
 | `burk export … --dry-run` | prints the plan, writes nothing; a conflict still exits 1 |
 | `burk export … --json` | `{"game", "dry_run", "steps": [{"outcome", "file", "id", "pack", "path", "owner"}]}`, `owner` only for a conflict that has one. `game` is the name, or for a path the absolute game folder |
 | `burk serve` | refreshes, then serves the browser app at `127.0.0.1:8095` and prints `http://127.0.0.1:<port>` as its first line; ctrl-c stops it. what each view shows is below, under [the app](#the-app). it refreshes again before each api request but `/raw`, `/thumb` and `PUT /api/thumbs`. it answers only a `Host` of `localhost` or `127.0.0.1`, any other with 403, and a request other than GET only as `application/json` (`decisions/0007`) |
@@ -67,13 +68,14 @@ configured roots and the configured games folder.
 
 `~/.config/burk/config.json` (or under `$XDG_CONFIG_HOME`), edited by hand or in settings:
 
-    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games", "theme": "system"}
+    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games", "theme": "system", "strip_audio_silence": false}
 
 `~` is expanded and relative paths resolve against the working folder. two roots
 with the same folder name are refused. under a root, every zip at any depth is a
 pack, every top-level folder is a pack of its other files, and the loose files at
 the top form a pack named after the root.
 `theme` is `system` (the default), `dark` or `light`; root and games changes need a serve restart.
+`strip_audio_silence` (default `false`) makes `burk export` trim audio unless `--trim=false` is given.
 
 ## licences
 
@@ -117,8 +119,9 @@ error naming the file: fix or delete it.
 
 every export writes `assets/burk.json` and regenerates `assets/burk.md`, the
 per-file table, from it; burk never writes `LICENSE.md` (`decisions/0006`).
-`burk.json` is `{"files": [{"file", "pack", "path", "crc32", "size", "licence"}]}`,
-sorted by file: pack key and path, never an id; `crc32` 8 hex digits; `licence`
+`burk.json` is `{"files": [{"file", "pack", "path", "crc32", "size", "trimmed", "licence"}]}`,
+sorted by file: pack key and path, never an id; `crc32` 8 hex digits; `trimmed`
+only when true, `crc32` and `size` then the trimmed file's; `licence`
 as in `licences.json` or null when not confirmed, refreshed from it on every run.
 an unknown field, or a `file` outside `assets/` or naming one of those three, is an
 error naming the entry.
@@ -154,7 +157,7 @@ click-driven, at 1440 × 900 first (`decisions/0033`). every view has the same t
 
 ## serve
 
-`GET /api/settings` reads roots, games and theme; `PUT /api/settings` writes them.
+`GET /api/settings` reads roots, games, theme and `strip_audio_silence`; `PUT /api/settings` writes them.
 `POST /api/cache/rebuild` forces a full index scan and answers pack and asset counts;
 `POST /api/cache/thumbs/clear` removes cached png thumbnails and answers the number removed.
 
@@ -166,12 +169,12 @@ the routes: `GET /api/search?q=&kind=&pack=&tag=&limit=&after=` (as `burk search
 `PUT /api/packs/{key}/licence` (`{"file"}` or `{"none": true}`, with `"label"` or not: `burk licence <key>`, in the same `licences.json`; a file the pack does not hold is a 400 naming it; answers the pack),
 `PUT /api/packs/{key}/tags` (`{"words", "remove"}`: `burk tag <key> <word>...`, in the same `tags.json`; answers the pack),
 `PUT /api/tags` (`{"id", "words", "remove"}`: `burk tag <id> <word>...`, `--remove` when `remove`, on an asset's id only, in the same `tags.json`;
-answers the asset as `/api/assets/{id}`: `tags` its own and its packs', `pack_tags` (`[{"tag", "pack"}]`) those a pack around it holds, which the page shows without a ×; a bad or missing word, or a word to remove it lacks, is a 400 naming it; an unknown id or a pack's key a 404), `GET /api/games` (`{"folder", "games"}`: the config's games folder and its folders by name, no dot folder; no `games` in `config.json` is a 404 saying to add one, and serve still runs), `POST /api/export` (`{"game", "items": [{"id", "to"}], "dry_run"}`: `burk export <game> <id>...` through the same service, flock and manifest, each item's `to` its own `--to`; answers `burk export --json`'s document; `game` a name only, a path a 400 pointing to `burk export <path>`; no items, an unknown field or a refused folder a 400, an unknown game or id a 404, a conflict a 409 that writes nothing, a dry run with a conflict a 200 with the plan), `PUT /api/thumbs/{id}` (`{"png": "<base64>"}`: keeps a whole png of at most 2 MiB as the thumbnail of a `.glb` or `.fbx`, answering 204; another asset or what is no whole png is a 400, a larger one a 413, an unknown id a 404), `GET /raw/{id}` (the
+answers the asset as `/api/assets/{id}`: `tags` its own and its packs', `pack_tags` (`[{"tag", "pack"}]`) those a pack around it holds, which the page shows without a ×; a bad or missing word, or a word to remove it lacks, is a 400 naming it; an unknown id or a pack's key a 404), `GET /api/games` (`{"folder", "games"}`: the config's games folder and its folders by name, no dot folder; no `games` in `config.json` is a 404 saying to add one, and serve still runs), `POST /api/export` (`{"game", "items": [{"id", "to"}], "dry_run", "trim"}`, `trim` false when left out, whatever the config says: `burk export <game> <id>...` through the same service, flock and manifest, each item's `to` its own `--to`; answers `burk export --json`'s document; `game` a name only, a path a 400 pointing to `burk export <path>`; no items, an unknown field or a refused folder a 400, an unknown game or id a 404, a conflict a 409 that writes nothing, a dry run with a conflict a 200 with the plan), `PUT /api/thumbs/{id}` (`{"png": "<base64>"}`: keeps a whole png of at most 2 MiB as the thumbnail of a `.glb` or `.fbx`, answering 204; another asset or what is no whole png is a 400, a larger one a 413, an unknown id a 404), `GET /raw/{id}` (the
 file's bytes with range requests, so audio seeks: a file within the 256 MB lru is
 read whole once and kept, requests for it at once sharing one read; a larger loose
 file or stored zip entry is read in place, only the bytes asked for; a larger
 deflated entry is streamed whole with `Accept-Ranges: none`; html and unknown types as `application/octet-stream`,
-every one under a `sandbox` content security policy), `GET /thumb/{id}` (what a
+every one under a `sandbox` content security policy; `?trim=1` serves an audio asset with its silence cut, as `burk export --trim` writes it), `GET /thumb/{id}` (what a
 tile shows: an image with both sides within 256 px, or any svg, as `/raw` serves
 it; a larger png, jpg or gif scaled nearest-neighbour so its longer side is 256,
 as a png kept in `~/.cache/burk/thumbs/<crc32>-<size>.png` (or under

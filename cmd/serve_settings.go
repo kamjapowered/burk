@@ -16,11 +16,11 @@ func (p settingsFile) Read() (httpview.Settings, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return httpview.Settings{}, nil
 	}
-	return httpview.Settings{Roots: c.Roots, Games: c.Games, Theme: c.Theme}, err
+	return httpview.Settings{Roots: c.Roots, Games: c.Games, Theme: c.Theme, StripAudioSilence: c.StripAudioSilence}, err
 }
 func (p settingsFile) Write(s httpview.Settings) error {
 	if _, err := conf.ReadConfig(string(p)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return conf.WriteConfig(string(p), conf.Config{Roots: s.Roots, Games: s.Games, Theme: s.Theme})
+	return conf.WriteConfig(string(p), conf.Config{Roots: s.Roots, Games: s.Games, Theme: s.Theme, StripAudioSilence: s.StripAudioSilence})
 }

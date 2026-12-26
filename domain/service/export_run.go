@@ -23,7 +23,8 @@ type ExportRequest struct {
 	To      string
 	Folders map[string]string
 	DryRun  bool
-	// Trim cuts the silence off the audio assets it copies.
+	// Trim cuts the silence off the audio assets of IDs. a restore does not
+	// read it: each file is trimmed when its manifest entry says so.
 	Trim bool
 }
 
@@ -122,7 +123,7 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 	if err != nil {
 		return nil, err
 	}
-	steps = PlanFolders(selection, to, folders, m, disk)
+	steps = PlanTrimmed(selection, to, folders, trimmedAssets(selection, req, m), m, disk)
 	if err := checkFiles(steps); err != nil {
 		return nil, as(ErrRefused, err)
 	}
@@ -259,24 +260,6 @@ func checkFiles(steps []Step) error {
 		}
 	}
 	return nil
-}
-
-// refuseConflicts returns an error naming every conflict; nil when there is
-// none.
-func refuseConflicts(steps []Step) error {
-	var lines []string
-	for _, s := range steps {
-		switch {
-		case s.Outcome == OutcomeConflict && s.Owner != "":
-			lines = append(lines, fmt.Sprintf("  %s: already holds %s, not %s", s.File, s.Owner, s.Asset.Locator))
-		case s.Outcome == OutcomeConflict:
-			lines = append(lines, fmt.Sprintf("  %s: %s would replace a file burk did not export", s.File, s.Asset.Locator))
-		}
-	}
-	if len(lines) == 0 {
-		return nil
-	}
-	return fmt.Errorf("export refused, nothing written:\n%s\ngive --to <folder> to put the assets elsewhere", strings.Join(lines, "\n"))
 }
 
 // goneError names the manifest's assets the index no longer holds; nil

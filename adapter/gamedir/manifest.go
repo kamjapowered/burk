@@ -27,6 +27,7 @@ type fileJSON struct {
 	Path    string       `json:"path"`
 	CRC32   string       `json:"crc32"`
 	Size    int64        `json:"size"`
+	Trimmed bool         `json:"trimmed,omitempty"`
 	Licence *licenceJSON `json:"licence"`
 }
 
@@ -63,7 +64,7 @@ func (g Game) Manifest() (model.Manifest, bool, error) {
 		if err != nil {
 			return model.Manifest{}, false, fmt.Errorf("read manifest %s: %s: crc32 %q: want 8 hex digits: fix it", p, f.File, f.CRC32)
 		}
-		mf := model.ManifestFile{File: f.File, Pack: f.Pack, Path: f.Path, CRC32: uint32(crc), Size: f.Size}
+		mf := model.ManifestFile{File: f.File, Pack: f.Pack, Path: f.Path, CRC32: uint32(crc), Size: f.Size, Trimmed: f.Trimmed}
 		if f.Licence != nil {
 			mf.Licence = &model.Licence{File: f.Licence.File, Label: f.Licence.Label}
 		}
@@ -77,7 +78,7 @@ func (g Game) Manifest() (model.Manifest, bool, error) {
 func (g Game) WriteManifest(m model.Manifest) error {
 	doc := manifestJSON{Files: make([]fileJSON, 0, len(m.Files))}
 	for _, f := range m.Files {
-		j := fileJSON{File: f.File, Pack: f.Pack, Path: f.Path, CRC32: fmt.Sprintf("%08x", f.CRC32), Size: f.Size}
+		j := fileJSON{File: f.File, Pack: f.Pack, Path: f.Path, CRC32: fmt.Sprintf("%08x", f.CRC32), Size: f.Size, Trimmed: f.Trimmed}
 		if f.Licence != nil {
 			j.Licence = &licenceJSON{File: f.Licence.File, None: f.Licence.File == "", Label: f.Licence.Label}
 		}

@@ -131,6 +131,7 @@ export interface ExportRequest {
   game: string;
   items: ExportItem[];
   dry_run?: boolean;
+  trim?: boolean; // burk export --trim
 }
 
 // ExportItem is one asset of an ExportRequest: its id, and its folder inside
@@ -312,11 +313,13 @@ async function putPack(url: string, body: Licence | PackTagEdit): Promise<PackIn
 }
 
 // Settings is config.json as written: GET /api/settings's answer, and PUT
-// /api/settings's request and answer.
+// /api/settings's request and answer. strip_audio_silence is in every answer;
+// a request that leaves it out saves false.
 export interface Settings {
   roots: string[];
   games: string;
   theme: string; // system, dark or light
+  strip_audio_silence?: boolean;
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer.

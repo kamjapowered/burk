@@ -47,7 +47,7 @@ func (s *server) export(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, errors.New(`POST /api/export needs items: {"game":"<game>","items":[{"id":"<id>"}]}; burk export <game> restores a manifest`))
 		return
 	}
-	sreq := service.ExportRequest{Game: req.Game, DryRun: req.DryRun, Folders: map[string]string{}}
+	sreq := service.ExportRequest{Game: req.Game, DryRun: req.DryRun, Trim: req.Trim, Folders: map[string]string{}}
 	for _, it := range req.Items {
 		sreq.IDs = append(sreq.IDs, it.ID)
 		if it.To != "" {

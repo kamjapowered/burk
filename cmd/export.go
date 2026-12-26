@@ -28,7 +28,7 @@ func newExport() *cobra.Command {
 	to := c.Flags().String("to", "", "the folder inside the game's assets to copy into, instead of each kind's")
 	dryRun := c.Flags().Bool("dry-run", false, "print the plan and write nothing")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
-	trim := c.Flags().Bool("trim", false, "cut leading and trailing silence off audio assets")
+	trim := c.Flags().Bool("trim", false, "cut leading and trailing silence off audio assets; unset, strip_audio_silence in config.json says")
 	c.RunE = func(c *cobra.Command, args []string) error {
 		game, games, err := gameFolder(args[0])
 		if err != nil {
@@ -37,6 +37,13 @@ func newExport() *cobra.Command {
 		req := service.ExportRequest{Game: game, IDs: args[1:], To: *to, DryRun: *dryRun, Trim: *trim}
 		if _, err := service.CheckExportArgs(req); err != nil {
 			return err
+		}
+		cfg, err := readConfig()
+		if err != nil {
+			return err
+		}
+		if !c.Flags().Changed("trim") {
+			req.Trim = cfg.StripAudioSilence
 		}
 		paths, err := rootPaths("")
 		if err != nil {

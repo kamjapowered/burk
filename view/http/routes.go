@@ -170,7 +170,8 @@ func (s *server) answerAsset(w http.ResponseWriter, id string) {
 	writeJSON(w, http.StatusOK, a)
 }
 
-// raw is GET /raw/{id}: the asset's bytes, with range requests.
+// raw is GET /raw/{id}?trim=: the asset's bytes, with range requests; an
+// audio asset's with its silence cut when trim is 1.
 func (s *server) raw(w http.ResponseWriter, r *http.Request) {
 	s.refreshing.RLock()
 	id := r.PathValue("id")
@@ -184,7 +185,11 @@ func (s *server) raw(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
 		return
 	}
-	raw, err := s.x.RawAsset(s.roots, a)
+	read := s.x.RawAsset
+	if r.URL.Query().Get("trim") == "1" {
+		read = s.x.TrimmedRaw
+	}
+	raw, err := read(s.roots, a)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

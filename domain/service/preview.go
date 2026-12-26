@@ -66,8 +66,7 @@ func (x *Index) RawAsset(roots []model.Root, a model.Asset) (Raw, error) {
 // rawOf is Raw of the asset a.
 func (x *Index) rawOf(roots []model.Root, a model.Asset) (Raw, error) {
 	if x.cache != nil && x.cache.Fits(a.Size) {
-		key := fmt.Sprintf("%s\x00%d\x00%08x", a.Locator, a.Size, a.CRC32)
-		data, err := x.cache.Get(key, func() ([]byte, error) { return x.readAsset(roots, a) })
+		data, err := x.cache.Get(cacheKey(a), func() ([]byte, error) { return x.readAsset(roots, a) })
 		if err != nil {
 			return Raw{}, fmt.Errorf("read %s: %w", a.Locator, err)
 		}
@@ -78,6 +77,12 @@ func (x *Index) rawOf(roots []model.Root, a model.Asset) (Raw, error) {
 		return Raw{}, fmt.Errorf("read %s: %w", a.Locator, err)
 	}
 	return r, nil
+}
+
+// cacheKey is what the cache keeps a's bytes under: a changed file has
+// another.
+func cacheKey(a model.Asset) string {
+	return fmt.Sprintf("%s\x00%d\x00%08x", a.Locator, a.Size, a.CRC32)
 }
 
 // openAsset opens a in its pack without reading it, refusing a file whose
@@ -111,8 +116,7 @@ func (x *Index) openAsset(roots []model.Root, a model.Asset) (Raw, error) {
 	return r, nil
 }
 
-// readAsset reads a whole out of its pack into a buffer of the index's size,
-// refusing what does not match that size and crc32.
+// readAsset reads a whole out of its pack, as readWhole does.
 func (x *Index) readAsset(roots []model.Root, a model.Asset) ([]byte, error) {
 	r, err := x.openAsset(roots, a)
 	if err != nil {
@@ -122,8 +126,18 @@ func (x *Index) readAsset(roots []model.Root, a model.Asset) ([]byte, error) {
 	if r.Content != nil {
 		src = r.Content
 	}
+	data, err := readWhole(src, a)
+	if err != nil {
+		return nil, errors.Join(err, r.Close())
+	}
+	return data, r.Close()
+}
+
+// readWhole reads a's bytes from src into a buffer of the index's size,
+// refusing what does not match that size and crc32.
+func readWhole(src io.Reader, a model.Asset) ([]byte, error) {
 	data := make([]byte, a.Size)
-	_, err = io.ReadFull(src, data)
+	_, err := io.ReadFull(src, data)
 	if err == nil {
 		if n, _ := src.Read(make([]byte, 1)); n > 0 {
 			err = errors.New("more bytes than the index says")
@@ -133,9 +147,9 @@ func (x *Index) readAsset(roots []model.Root, a model.Asset) ([]byte, error) {
 		err = fmt.Errorf("crc32 %08x, the index says %08x", crc32.ChecksumIEEE(data), a.CRC32)
 	}
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("%w: the pack changed, run burk index", err), r.Close())
+		return nil, fmt.Errorf("%w: the pack changed, run burk index", err)
 	}
-	return data, r.Close()
+	return data, nil
 }
 
 // AssetInfo returns the asset with id, its derived tags, and the owner's tags

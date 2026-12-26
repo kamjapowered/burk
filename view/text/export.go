@@ -8,11 +8,16 @@ import (
 )
 
 // Export writes an export's plan, one line per step: outcome, file, id,
-// locator, and for a conflict whom the file belongs to.
+// locator, and for a conflict whom the file belongs to, or that it holds the
+// same asset in the other trim mode.
 func Export(w io.Writer, steps []service.Step) error {
 	for _, s := range steps {
 		line := fmt.Sprintf("%s  %s  %s  %s", s.Outcome, s.File, s.Asset.ID, s.Asset.Locator)
 		switch {
+		case s.Outcome == service.OutcomeConflict && s.Owner == s.Asset.Locator && s.Trimmed:
+			line += "  already exported untrimmed"
+		case s.Outcome == service.OutcomeConflict && s.Owner == s.Asset.Locator:
+			line += "  already exported trimmed"
 		case s.Outcome == service.OutcomeConflict && s.Owner != "":
 			line += "  owned by " + s.Owner
 		case s.Outcome == service.OutcomeConflict:

@@ -11,6 +11,16 @@ import (
 	"burk/domain/model"
 )
 
+// MarshalJSON writes strip_audio_silence when false too: only a request may
+// leave it out.
+func (v Settings) MarshalJSON() ([]byte, error) {
+	type fields Settings // without this method
+	return json.Marshal(struct {
+		fields
+		StripAudioSilence bool `json:"strip_audio_silence"`
+	}{fields(v), v.StripAudioSilence})
+}
+
 func normalizeSettings(v Settings) Settings {
 	if v.Roots == nil {
 		v.Roots = []string{}

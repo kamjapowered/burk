@@ -138,7 +138,7 @@ type ExportRequest struct {
 	Items  []ExportItem `json:"items"`
 	DryRun bool         `json:"dry_run,omitempty"`
 	// Trim is burk export --trim.
-	Trim bool `json:"-"`
+	Trim bool `json:"trim,omitempty"`
 }
 
 // ExportItem is one asset of an ExportRequest: its id, and its folder.
@@ -222,13 +222,14 @@ type ShortlistDecision struct {
 
 // Settings is config.json as written: GET /api/settings's answer, and PUT
 // /api/settings's request and answer. theme is system, dark or light in an
-// answer; a request may leave it out for system.
+// answer; a request may leave it out for system, and strip_audio_silence for
+// false, which an answer always holds (MarshalJSON).
 type Settings struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`
 	Theme string   `json:"theme"`
 	// StripAudioSilence makes export trim audio unless told otherwise.
-	StripAudioSilence bool `json:"-"`
+	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer: what the index holds
