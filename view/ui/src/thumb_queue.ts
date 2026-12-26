@@ -1,3 +1,6 @@
+// thumb_queue.ts: makes missing model thumbnails for the grid (decisions/0032).
+// One render at a time settles after scrolling; detached fetches are aborted,
+// and files over 32 MiB are left to the full viewer.
 import { putThumb, type Asset } from "./api";
 import type { ModelFormat } from "./model_load";
 import { BUNDLE } from "./model_viewer";
@@ -30,6 +33,17 @@ export function createThumbQueue(options: Options = {}): ThumbQueue {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const connected = (job: Job) => job.places.some((p) => p.isConnected);
   const alive = (job: Job) => connected(job) && !job.controller.signal.aborted;
+  // Places are often text nodes, so use their tile face to measure visibility.
+  const visible = (job: Job) => job.places.some((place) => {
+    if (!place.isConnected || typeof window === "undefined") return false;
+    const element = place.nodeType === 1 ? place as Element : place.parentElement;
+    if (element === null || typeof element?.getBoundingClientRect !== "function") return false;
+    const rect = element.getBoundingClientRect();
+    const grid = element.closest?.(".grid")?.getBoundingClientRect();
+    return rect.bottom > Math.max(0, grid?.top ?? 0) && rect.right > Math.max(0, grid?.left ?? 0)
+      && rect.top < Math.min(window.innerHeight, grid?.bottom ?? window.innerHeight)
+      && rect.left < Math.min(window.innerWidth, grid?.right ?? window.innerWidth);
+  });
   const prune = () => { if (active !== null && !connected(active)) active.controller.abort(); };
   function end(job: Job, made: boolean): void {
     if (jobs.get(job.asset.id) === job) jobs.delete(job.asset.id);
@@ -60,8 +74,13 @@ export function createThumbQueue(options: Options = {}): ThumbQueue {
   }
   function next(): void {
     if (active !== null) return;
-    let job: Job | undefined;
-    while ((job = waiting.pop()) !== undefined && !alive(job)) end(job, false);
+    for (let i = waiting.length - 1; i >= 0; i--) {
+      if (!alive(waiting[i]!)) end(waiting.splice(i, 1)[0]!, false);
+    }
+    let index = waiting.length - 1;
+    while (index >= 0 && !visible(waiting[index]!)) index--;
+    if (index < 0) index = waiting.length - 1;
+    const job = waiting.splice(index, 1)[0];
     if (job === undefined) return;
     active = job;
     const current = job;

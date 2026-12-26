@@ -135,4 +135,16 @@ async function decisions(page: Page, url: string): Promise<void> {
   eq(await page.locator(`${inventory} .tray-item[data-id]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-id"))), [gem, heart], "selected rows");
 }
 
-await run({ groups, inspector, decisions });
+async function keyboard(page: Page, url: string): Promise<void> {
+  const id = await hitID(url, "footstep_grass", "Audio/footstep_grass.wav");
+  await open(page, url);
+  await choose(page, "steps", id);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => !document.querySelector<HTMLAudioElement>(".chosen audio")?.paused);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => document.querySelector<HTMLAudioElement>(".chosen audio")?.paused);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`section.asset[data-id="${id}"]`);
+}
+
+await run({ groups, inspector, keyboard, decisions });

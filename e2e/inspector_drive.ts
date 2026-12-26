@@ -253,13 +253,12 @@ async function keyboardAndCopy(page: Page, url: string): Promise<void> {
   await page.keyboard.press("ControlOrMeta+C");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   eq(copied, "pickup_gem_blue.png", "copied name");
-  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.locator(`.tile[data-id="${id}"]`).click();
   await page.keyboard.press("Enter");
   await page.waitForSelector(`section.asset[data-id="${id}"]`);
 
   const sound = await hitID(url, "theme_long", "Audio/theme_long.wav");
   await pick(page, url, "theme_long", sound);
-  await page.locator("body").click({ position: { x: 1, y: 1 } });
   await page.keyboard.press("Space");
   await page.waitForFunction(() => !document.querySelector(".chosen audio")?.paused);
   await page.keyboard.press("Space");
@@ -270,11 +269,31 @@ async function keyboardAndCopy(page: Page, url: string): Promise<void> {
   await input.focus();
   await page.keyboard.press("Space");
   check(await page.locator(".chosen audio").evaluate((el) => (el as HTMLAudioElement).paused), "input space started playback");
-  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.locator(`.tile[data-id="${sound}"]`).click();
   await page.keyboard.press("Enter");
   await page.waitForSelector(`section.asset[data-id="${sound}"]`);
   await page.keyboard.press("Space");
   await page.waitForFunction(() => !document.querySelector(".asset audio")?.paused);
+
+  const video = await hitID(url, "categories", "preview.webm");
+  await pick(page, url, "preview", video);
+  await page.waitForSelector(".chosen video");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => !document.querySelector(".chosen video")?.paused);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => document.querySelector(".chosen video")?.paused);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`section.asset[data-id="${video}"]`);
+
+  const model = await hitID(url, "clips", "clips.glb");
+  await pick(page, url, "clips", model);
+  const play = page.locator('.chosen button.play');
+  await play.waitFor();
+  const before = await play.getAttribute("aria-label");
+  await page.keyboard.press("Space");
+  check(await play.getAttribute("aria-label") !== before, "space did not toggle animation");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`section.asset[data-id="${model}"]`);
 }
 
 await run({ keyboardAndCopy, zonesAcrossTypes, image, audio, stops, font, model, unpreviewed, bag, tags, packLink, expand, direct }, /400/);

@@ -58,22 +58,35 @@ export function thumbOf(a: Asset, name: string, box: number): HTMLElement {
 // in the extension's place; a model that gives none stays so.
 function modelThumbOf(a: Asset, name: string, format: ModelFormat, thumbs?: ThumbQueue): HTMLElement {
   const extension = () => document.createTextNode(extensionText(name, a.kind));
-  // a render shrunk into the slot is smoothed, unlike a pack's pixel art.
-  const image = (onerror: () => void) => {
-    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
-    el.style.imageRendering = "auto";
-    return el;
-  };
-  const img: HTMLImageElement = image(() => {
+  const img: HTMLImageElement = modelImage(a, () => {
     const text = extension();
     img.replaceWith(text);
-    void thumbs?.make(a, format, text).then((made) => {
-      if (!made) return;
-      const drawn: HTMLImageElement = image(() => drawn.replaceWith(extension()));
-      text.replaceWith(drawn);
-    });
+    makeModelThumb(a, format, text, thumbs);
   });
   return img;
+}
+
+// A render shrunk into the slot is smoothed, unlike a pack's pixel art.
+function modelImage(a: Asset, onerror: () => void): HTMLImageElement {
+  const img = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
+  img.style.imageRendering = "auto";
+  return img;
+}
+
+function makeModelThumb(a: Asset, format: ModelFormat, text: Node, thumbs?: ThumbQueue): void {
+  void thumbs?.make(a, format, text).then((made) => {
+    if (!made || !text.isConnected) return;
+    const drawn = modelImage(a, () => drawn.replaceWith(document.createTextNode(extensionText(baseName(a.path), a.kind))));
+    text.parentNode?.replaceChild(drawn, text);
+  });
+}
+
+// A retained tile can lose its queued render while its grid is detached.
+export function fillModelThumb(tile: HTMLElement, a: Asset, thumbs?: ThumbQueue): void {
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  const face = tile.childNodes[0];
+  const text = face?.childNodes[0];
+  if (format !== null && text?.nodeType === 3) makeModelThumb(a, format, text, thumbs);
 }
 
 // the box a tile's waveform is cut in, in px; .wave-bars is as large.

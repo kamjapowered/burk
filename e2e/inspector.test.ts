@@ -9,7 +9,7 @@ import { writeModels } from "./viewer3d_fixtures";
 let served: Served | null = null;
 
 beforeAll(async () => {
-  served = await serve();
+  served = await serve(true);
   writeModels(join(dirname(served.games), "assets"));
   const res = await fetch(`${served.url}/api/search?q=pickup_gem_blue`);
   const gem = ((await res.json()) as { hits: { id: string }[] }).hits[0].id;

@@ -12,7 +12,7 @@ import { listenTile } from "./grid_mouse";
 import { createPicking } from "./grid_pick";
 import { seekIn, type Reach, type Reaching } from "./grid_reach";
 import type { ThumbQueue } from "./thumb_queue";
-import { fillFont, fillWave, markTile, renderTile } from "./tile";
+import { fillFont, fillModelThumb, fillWave, markTile, renderTile } from "./tile";
 import type { FontQueue } from "./font_queue";
 import type { WaveQueue } from "./wave_queue";
 
@@ -146,6 +146,7 @@ export function createGrid(opts: GridOptions): Grid {
         // a decode dropped while the grid was out of the page is asked again.
         fillWave(kept, hits[i], opts.waves);
         fillFont(kept, hits[i], opts.fonts);
+        fillModelThumb(kept, hits[i], opts.thumbs);
         continue;
       }
       const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves, opts.fonts);

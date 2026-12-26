@@ -768,22 +768,32 @@ function thumbOf(a, name, box) {
 }
 function modelThumbOf(a, name, format, thumbs) {
   const extension = () => document.createTextNode(extensionText(name, a.kind));
-  const image = (onerror) => {
-    const el = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
-    el.style.imageRendering = "auto";
-    return el;
-  };
-  const img = image(() => {
+  const img = modelImage(a, () => {
     const text = extension();
     img.replaceWith(text);
-    thumbs?.make(a, format, text).then((made) => {
-      if (!made)
-        return;
-      const drawn = image(() => drawn.replaceWith(extension()));
-      text.replaceWith(drawn);
-    });
+    makeModelThumb(a, format, text, thumbs);
   });
   return img;
+}
+function modelImage(a, onerror) {
+  const img = h("img", { src: `/thumb/${a.id}`, alt: "", draggable: "false", onerror });
+  img.style.imageRendering = "auto";
+  return img;
+}
+function makeModelThumb(a, format, text, thumbs) {
+  thumbs?.make(a, format, text).then((made) => {
+    if (!made || !text.isConnected)
+      return;
+    const drawn = modelImage(a, () => drawn.replaceWith(document.createTextNode(extensionText(baseName(a.path), a.kind))));
+    text.parentNode?.replaceChild(drawn, text);
+  });
+}
+function fillModelThumb(tile, a, thumbs) {
+  const format = a.kind === "model" ? modelFormat(a.path) : null;
+  const face = tile.childNodes[0];
+  const text = face?.childNodes[0];
+  if (format !== null && text?.nodeType === 3)
+    makeModelThumb(a, format, text, thumbs);
 }
 var WAVE_WIDTH = 112;
 var WAVE_HEIGHT = 64;
@@ -2157,30 +2167,6 @@ function createFindTyping(opts, pause = PAUSE) {
   };
 }
 
-// view/ui/src/keyboard.ts
-function handleViewerKey(e, root = document) {
-  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat)
-    return;
-  const target = e.target;
-  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), button, a, [role="listbox"], [role="option"]'))
-    return;
-  if (root.querySelector('.dropdown-trigger[aria-expanded="true"]') !== null)
-    return;
-  if (e.key === " ") {
-    const play = root.querySelector('.asset .viewer-toolbar button.play, .chosen [data-part="toolbar"] button.play');
-    if (play !== null && !play.disabled) {
-      play.click();
-      e.preventDefault();
-    }
-  } else if (e.key === "Enter" && !root.querySelector(".asset")) {
-    const chosen = root.querySelector(".chosen");
-    if (chosen !== null) {
-      chosen.dispatchEvent(new Event("expand-asset"));
-      e.preventDefault();
-    }
-  }
-}
-
 // view/ui/src/grid_layout.ts
 var TILES = { width: 128, height: 152, gap: 16 };
 var OVERSCAN = 2;
@@ -2371,6 +2357,7 @@ function createGrid(opts) {
       if (kept !== undefined) {
         fillWave(kept, hits[i], opts.waves);
         fillFont(kept, hits[i], opts.fonts);
+        fillModelThumb(kept, hits[i], opts.thumbs);
         continue;
       }
       const el = renderTile(hits[i], i, inBag(hits[i].id), opts.thumbs, opts.waves, opts.fonts);
@@ -2514,6 +2501,30 @@ function createGrid(opts) {
       return true;
     }
   };
+}
+
+// view/ui/src/keyboard.ts
+function handleViewerKey(e, root = document) {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat)
+    return;
+  const target = e.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), button, a:not(.tile), [role="listbox"], [role="option"]'))
+    return;
+  if (root.querySelector('.dropdown-trigger[aria-expanded="true"]') !== null)
+    return;
+  if (e.key === " ") {
+    const play = root.querySelector('.asset .viewer-toolbar button.play, .chosen [data-part="toolbar"] button.play');
+    if (play !== null && !play.disabled) {
+      play.click();
+      e.preventDefault();
+    }
+  } else if (e.key === "Enter" && !root.querySelector(".asset")) {
+    const chosen = root.querySelector(".chosen");
+    if (chosen !== null) {
+      chosen.dispatchEvent(new Event("expand-asset"));
+      e.preventDefault();
+    }
+  }
 }
 
 // view/ui/src/grid_spot.ts
@@ -2990,6 +3001,16 @@ function createThumbQueue(options = {}) {
   let timer;
   const connected = (job) => job.places.some((p) => p.isConnected);
   const alive = (job) => connected(job) && !job.controller.signal.aborted;
+  const visible = (job) => job.places.some((place) => {
+    if (!place.isConnected || typeof window === "undefined")
+      return false;
+    const element = place.nodeType === 1 ? place : place.parentElement;
+    if (element === null || typeof element?.getBoundingClientRect !== "function")
+      return false;
+    const rect = element.getBoundingClientRect();
+    const grid = element.closest?.(".grid")?.getBoundingClientRect();
+    return rect.bottom > Math.max(0, grid?.top ?? 0) && rect.right > Math.max(0, grid?.left ?? 0) && rect.top < Math.min(window.innerHeight, grid?.bottom ?? window.innerHeight) && rect.left < Math.min(window.innerWidth, grid?.right ?? window.innerWidth);
+  });
   const prune = () => {
     if (active !== null && !connected(active))
       active.controller.abort();
@@ -3032,9 +3053,16 @@ function createThumbQueue(options = {}) {
   function next() {
     if (active !== null)
       return;
-    let job;
-    while ((job = waiting.pop()) !== undefined && !alive(job))
-      end(job, false);
+    for (let i = waiting.length - 1;i >= 0; i--) {
+      if (!alive(waiting[i]))
+        end(waiting.splice(i, 1)[0], false);
+    }
+    let index = waiting.length - 1;
+    while (index >= 0 && !visible(waiting[index]))
+      index--;
+    if (index < 0)
+      index = waiting.length - 1;
+    const job = waiting.splice(index, 1)[0];
     if (job === undefined)
       return;
     active = job;

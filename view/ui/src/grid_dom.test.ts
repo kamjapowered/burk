@@ -364,3 +364,21 @@ describe("renderTile", () => {
     expect(elements(el).some((e) => e.tagName === "img")).toBe(false);
   });
 });
+
+test("a retained model tile asks for its missing thumbnail after the grid returns", async () => {
+  const asked: string[] = [];
+  const g = createGrid({ open: () => undefined, tiles, thumbs: { make: async (a) => { asked.push(a.id); return false; }, keep: async () => undefined } });
+  const host = fakeDocument.createElement("main");
+  host.appendChild(fake(g.element));
+  const model: Asset = { id: "model", kind: "model", path: "model.glb", pack: "p", size: 1 };
+  g.show({ total: 1, counts: {}, hits: [model] }, none);
+  await g.update(view(0));
+  const kept = tile(g, 0);
+  const face = fake(kept.childNodes[0]);
+  face.replaceChildren(".glb");
+  g.element.remove();
+  host.appendChild(fake(g.element));
+  await g.update(view(0));
+  expect(tile(g, 0)).toBe(kept);
+  expect(asked).toEqual(["model"]);
+});

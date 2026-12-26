@@ -38,6 +38,7 @@ afterAll(async () => {
 for (const [name, sentence] of [
   ["groups", "open shortlists are headed groups of 128 px slots, a note under its name, rejected ones dimmed, with no dropdown or middot"],
   ["inspector", "a slot chosen shows the assets sidebar's four zones, with pick and reject in the fourth"],
+  ["keyboard", "a focused review tile plays and expands with the keyboard"],
   ["decisions", "pick records the decision on its list and adds to selected; reject records it and dims the slot"],
 ]) {
   test(sentence, () => {

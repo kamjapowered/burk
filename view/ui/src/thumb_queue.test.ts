@@ -58,3 +58,31 @@ test("detaching while reading bytes skips snapshot", async () => {
   expect(await result).toBe(false);
   expect(snapshots).toBe(0);
 });
+
+test("visible places precede newer overscan places", async () => {
+  const previous = Reflect.get(globalThis, "window");
+  Reflect.set(globalThis, "window", { innerWidth: 800, innerHeight: 600 });
+  const measured = (top: number) => ({ isConnected: true, nodeType: 1, getBoundingClientRect: () => ({ top, bottom: top + 50, left: 0, right: 50 }) }) as unknown as Node;
+  const seen: string[] = [];
+  try {
+    const queue = createThumbQueue({ delay: 0, load: async () => ({ snapshot: async () => new Blob() }), fetch: (async (url: string) => { seen.push(url); return new Response(); }) as typeof fetch, keep: async () => undefined });
+    const a = queue.make(asset("visible"), "glb", measured(100));
+    const b = queue.make(asset("overscan"), "glb", measured(700));
+    await Promise.all([a, b]);
+    expect(seen).toEqual(["/raw/visible", "/raw/overscan"]);
+  } finally {
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "window"); else Reflect.set(globalThis, "window", previous);
+  }
+});
+
+test("new requests defer fetch until the queue settles", async () => {
+  const seen: string[] = [];
+  const queue = createThumbQueue({ delay: 40, load: async () => ({ snapshot: async () => new Blob() }), fetch: (async (url: string) => { seen.push(url); return new Response(); }) as typeof fetch, keep: async () => undefined });
+  const first = queue.make(asset("a"), "glb", place());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const second = queue.make(asset("b"), "glb", place());
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  expect(seen).toEqual([]);
+  await Promise.all([first, second]);
+  expect(seen).toEqual(["/raw/b", "/raw/a"]);
+});
