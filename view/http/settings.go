@@ -32,14 +32,24 @@ func normalizeSettings(v Settings) Settings {
 	return v
 }
 
+func (s *server) readSettings() (Settings, error) {
+	s.settingsMu.RLock()
+	defer s.settingsMu.RUnlock()
+	return s.settings.Read()
+}
+
+func (s *server) writeSettings(v Settings) error {
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
+	return s.settings.Write(v)
+}
+
 func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
-	s.refreshing.RLock()
-	defer s.refreshing.RUnlock()
 	if s.settings == nil {
 		writeError(w, 500, fmt.Errorf("settings unavailable"))
 		return
 	}
-	v, err := s.settings.Read()
+	v, err := s.readSettings()
 	if err != nil {
 		writeError(w, 500, err)
 		return
@@ -91,7 +101,7 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
-	previous, err := s.settings.Read()
+	previous, err := s.readSettings()
 	if err != nil {
 		writeError(w, 500, err)
 		return
@@ -103,16 +113,14 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.settings.Write(v); err != nil {
+	if err := s.writeSettings(v); err != nil {
 		writeError(w, 500, err)
 		return
 	}
 	if changed {
-		s.x.WithHideDotfiles(v.HideDotfiles)
 		if err := s.refreshIndex(); err != nil {
-			s.x.WithHideDotfiles(previous.HideDotfiles)
 			// A failed rebuild still holds the old index, so keep its setting.
-			writeError(w, 500, errors.Join(err, s.settings.Write(previous)))
+			writeError(w, 500, errors.Join(err, s.writeSettings(previous)))
 			return
 		}
 	}
@@ -128,30 +136,12 @@ func (s *server) rebuild(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := s.applyIndexSettings(); err != nil {
-		writeError(w, 500, err)
-		return
-	}
 	done, err := s.x.Run(s.roots, true)
 	if err != nil {
 		writeError(w, 500, err)
 		return
 	}
 	writeJSON(w, 200, CacheRebuild{Packs: done.Packs, Assets: done.Assets})
-}
-
-// applyIndexSettings follows hand edits to the config when a refresh runs.
-// The caller holds refreshing so the filter cannot change during a scan.
-func (s *server) applyIndexSettings() error {
-	if s.settings == nil {
-		return nil
-	}
-	v, err := s.settings.Read()
-	if err != nil {
-		return err
-	}
-	s.x.WithHideDotfiles(v.HideDotfiles)
-	return nil
 }
 
 func (s *server) clearThumbnails(w http.ResponseWriter, r *http.Request) {

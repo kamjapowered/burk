@@ -60,9 +60,6 @@ var rawTypes = map[string]string{
 func (s *server) refresh() error {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
-	if err := s.applyIndexSettings(); err != nil {
-		return err
-	}
 	return s.refreshIndex()
 }
 

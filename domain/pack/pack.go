@@ -59,7 +59,7 @@ func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
 		if err != nil {
 			return err
 		}
-		if o.HideDotfiles && p != "." && IsDotPath(p) {
+		if o.HideDotfiles && IsDotPath(p) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -116,12 +116,18 @@ func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
 
 // Options are what a scan leaves out.
 type Options struct {
-	HideDotfiles bool // every path with a segment starting with "."
+	HideDotfiles bool // every path with a dot-prefixed name
 }
 
-// IsDotPath reports whether any slash-separated segment starts with a dot.
+// IsDotPath reports whether a path has a dot-prefixed name. Zip paths may
+// contain navigation segments, which are not names of hidden files.
 func IsDotPath(p string) bool {
-	return strings.HasPrefix(p, ".") || strings.Contains(p, "/.")
+	for segment := range strings.SplitSeq(p, "/") {
+		if len(segment) > 1 && segment[0] == '.' && segment != ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // IsZip says whether the file at p is a zip, whatever the case of .zip.

@@ -23,34 +23,23 @@ import { createPacksView } from "./packs_view";
 import { scopedPath, type Scope } from "./scope";
 import { createSearchPanel, tabsSlot } from "./search";
 import { createSide, sidebar } from "./side";
-import { settings, type Settings } from "./api";
-import { applyTheme, createSettingsView } from "./settings_view";
+import { createSettingsView } from "./settings_view";
 import { createThumbQueue } from "./thumb_queue";
-import { createTrimDefault } from "./trim_default";
 import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
 import { createToaster } from "./toast";
 import { selectedIDs } from "./tray";
 import { createWaveQueue } from "./wave_queue";
+import { createIndexedViews, createSavedSettings } from "./view_state";
 
 function boot(): void {
   const toaster = createToaster();
-  const initialTheme = document.documentElement.dataset.theme;
-  let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
-  const trim = createTrimDefault();
-  let savedHideDotfiles: boolean | undefined;
-  const remember = (s: Settings) => {
-    savedTheme = s.theme;
-    trim.set(s.strip_audio_silence ?? false);
-    const hide = s.hide_dotfiles ?? false;
-    if (savedHideDotfiles !== undefined && savedHideDotfiles !== hide) {
-      forgetIndexedViews();
-      if (location.pathname !== "/settings") route(true);
-    }
-    savedHideDotfiles = hide;
-  };
-  const settingsView = createSettingsView(remember, toaster.error);
-  void settings().then((s) => { remember(s); if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
+  const saved = createSavedSettings(() => {
+    indexed.forget();
+    if (location.pathname !== "/settings") route(true);
+  });
+  const { trim } = saved;
+  const settingsView = createSettingsView(saved.remember, toaster.error);
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   // assetPage is the asset expanded, null on any other view.
@@ -81,36 +70,10 @@ function boot(): void {
     path: (pathname, query, words) => scopedPath(bar.scope, pathname, query, words),
   });
   const bar = createBar({ find: (words) => typing.entered(words), typed: (words) => typing.typed(words), scoped, follow });
-  // listing is /api/packs as last asked, listed its answer, [] until then.
-  let listing = packs();
-  let listed: PackRow[] = [];
+  const indexed = createIndexedViews(grid, results, packsView, side, say);
   // shown counts the views shown: an answer for an older one is dropped.
   let shown = 0;
-  // gridPage is the page (pathname and search) the grid holds the hits of,
-  // "" when it holds none, gridCounts, gridTagCounts and gridTotal its counts.
-  // allTotals caches the distinct all-tab total per base query (without kind)
-  // so switching to a kind tab never double-counts multi-kind assets.
-  let gridPage = "";
-  let gridCounts: Record<string, number> = {};
-  let gridTagCounts: Record<string, number> = {};
-  let gridTotal = 0;
   const baseKey = (q: SearchQuery) => urlOfQuery({ ...q, kind: undefined });
-  const allTotals = new Map<string, number>();
-
-  // A filter rebuild invalidates cached counts, hits and packs, including
-  // the grid a back navigation could otherwise restore.
-  function forgetIndexedViews(): void {
-    gridPage = "";
-    allTotals.clear();
-    const empty = { total: 0, counts: {}, hits: [] };
-    grid.show(empty, async () => empty);
-    results.showResults({ q: "" }, {}, {}, 0);
-    listed = [];
-    packsView.show([], queryOfPacks(""));
-    listing = packs();
-    void listing.catch(say);
-    side.forgetPacks();
-  }
 
   // follow shows the app's page at path, a new history entry; its state
   // says it was reached in the app, so collapse may go back to where it was.
@@ -122,7 +85,7 @@ function boot(): void {
   const here = () => location.pathname + location.search;
 
   function openAsset(a: Asset): void {
-    const state: StepState = { grid: gridPage };
+    const state: StepState = { grid: indexed.gridPage };
     history.pushState(state, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
@@ -135,10 +98,10 @@ function boot(): void {
   // confirmed is the packs once key's licence is, for every view: what was
   // asked before it is out of date.
   function confirmed(key: string, licence: Licence): PackRow[] {
-    listed = listed.map((p) => (p.key === key ? { ...p, licence } : p));
-    listing = Promise.resolve(listed);
+    indexed.listed = indexed.listed.map((p) => (p.key === key ? { ...p, licence } : p));
+    indexed.listing = Promise.resolve(indexed.listed);
     side.forgetPacks();
-    return listed;
+    return indexed.listed;
   }
 
   // scoped looks again for the words shown when all drops what narrows them.
@@ -168,7 +131,7 @@ function boot(): void {
     const tokens: HTMLElement[] = [];
     if (q.pack !== undefined) {
       const key = q.pack;
-      const name = listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
+      const name = indexed.listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
       tokens.push(renderPackToken(name, () => drop({ pack: undefined })));
     }
     for (const tag of activeTags) {
@@ -179,21 +142,21 @@ function boot(): void {
   }
 
   function refreshCounts(): void {
-    allTotals.clear();
+    indexed.allTotals.clear();
     if (location.pathname !== "/") {
-      gridPage = "";
+      indexed.gridPage = "";
       return;
     }
     const mine = shown;
     const q = queryOfURL(location.search);
     void search({ ...q, limit: 1 }).then((r) => {
       if (mine !== shown || location.pathname !== "/") return;
-      gridCounts = r.counts;
-      gridTagCounts = r.tag_counts ?? {};
-      gridTotal = r.total;
-      if (q.kind === undefined) allTotals.set(baseKey(q), r.total);
-      const allCount = q.kind === undefined ? r.total : allTotals.get(baseKey(q));
-      results.showCounts(q, gridCounts, gridTagCounts, gridTotal, allCount);
+      indexed.gridCounts = r.counts;
+      indexed.gridTagCounts = r.tag_counts ?? {};
+      indexed.gridTotal = r.total;
+      if (q.kind === undefined) indexed.allTotals.set(baseKey(q), r.total);
+      const allCount = q.kind === undefined ? r.total : indexed.allTotals.get(baseKey(q));
+      results.showCounts(q, indexed.gridCounts, indexed.gridTagCounts, indexed.gridTotal, allCount);
     }).catch(() => undefined);
   }
 
@@ -201,15 +164,15 @@ function boot(): void {
     const first = await search({ ...q, limit: PAGE });
     if (mine !== shown) return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
-    const from = gridPage;
-    gridPage = here();
-    gridCounts = first.counts;
-    gridTagCounts = first.tag_counts ?? {};
-    gridTotal = first.total;
-    if (q.kind === undefined) allTotals.set(baseKey(q), first.total);
-    const allCount = q.kind === undefined ? first.total : allTotals.get(baseKey(q));
+    const from = indexed.gridPage;
+    indexed.gridPage = here();
+    indexed.gridCounts = first.counts;
+    indexed.gridTagCounts = first.tag_counts ?? {};
+    indexed.gridTotal = first.total;
+    if (q.kind === undefined) indexed.allTotals.set(baseKey(q), first.total);
+    const allCount = q.kind === undefined ? first.total : indexed.allTotals.get(baseKey(q));
     results.showResults(q, first.counts, first.tag_counts, first.total, allCount);
-    await spots.place(from, gridPage, q.kind, () => mine === shown);
+    await spots.place(from, indexed.gridPage, q.kind, () => mine === shown);
   }
 
   function showSearch(fresh: boolean, mine: number): void {
@@ -217,11 +180,11 @@ function boot(): void {
     const q = queryOfURL(location.search);
     if (bar.words.value !== q.q) bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
-    if (!fresh && gridPage !== "" && gridPage === here()) {
-      const allCount = q.kind === undefined ? gridTotal : allTotals.get(baseKey(q));
-      results.showResults(q, gridCounts, gridTagCounts, gridTotal, allCount);
+    if (!fresh && indexed.gridPage !== "" && indexed.gridPage === here()) {
+      const allCount = q.kind === undefined ? indexed.gridTotal : indexed.allTotals.get(baseKey(q));
+      results.showResults(q, indexed.gridCounts, indexed.gridTagCounts, indexed.gridTotal, allCount);
       side.choose(grid.selectedAsset);
-      spots.back(gridPage).catch(say);
+      spots.back(indexed.gridPage).catch(say);
       return;
     }
     fillGrid(q, mine).catch((e: unknown) => {
@@ -234,15 +197,15 @@ function boot(): void {
     if (bar.words.value !== q.q) bar.words.value = q.q;
     const entered = !packsView.panel.isConnected;
     // what is known shows at once; entered again, the packs are asked again.
-    if (listed.length > 0) packsView.show(listed, q);
+    if (indexed.listed.length > 0) packsView.show(indexed.listed, q);
     lay(packsView.tabs, packsView.panel, packsView.side);
     if (!entered) return;
-    if (listed.length > 0) listing = packs();
-    const asked = listing;
+    if (indexed.listed.length > 0) indexed.listing = packs();
+    const asked = indexed.listing;
     asked.then((now) => {
-      if (asked !== listing) return;
-      const same = JSON.stringify(now) === JSON.stringify(listed) && packsView.tabs.firstChild !== null;
-      listed = now;
+      if (asked !== indexed.listing) return;
+      const same = JSON.stringify(now) === JSON.stringify(indexed.listed) && packsView.tabs.firstChild !== null;
+      indexed.listed = now;
       if (mine === shown && !same) packsView.show(now, q);
     }).catch((e: unknown) => {
       if (mine === shown) say(e);
@@ -256,11 +219,11 @@ function boot(): void {
     const q = queryOfURL(from.slice(from.indexOf("?") + 1));
     const slot = tabsSlot();
     const draw = (counts: Record<string, number>, total?: number) => {
-      if (q.kind === undefined && total !== undefined) allTotals.set(baseKey(q), total);
-      const allCount = q.kind === undefined ? total : allTotals.get(baseKey(q));
+      if (q.kind === undefined && total !== undefined) indexed.allTotals.set(baseKey(q), total);
+      const allCount = q.kind === undefined ? total : indexed.allTotals.get(baseKey(q));
       slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))), allCount));
     };
-    if (from !== "" && from === gridPage) draw(gridCounts, gridTotal);
+    if (from !== "" && from === indexed.gridPage) draw(indexed.gridCounts, indexed.gridTotal);
     else search({ ...q, limit: 1 }).then((r) => draw(r.counts, r.total)).catch((e: unknown) => {
       if (mine === shown) say(e);
     });
@@ -296,7 +259,7 @@ function boot(): void {
 
   function route(fresh: boolean): void {
     const { pathname } = location;
-    if (pathname !== "/settings") applyTheme(savedTheme);
+    saved.apply();
     const old = keyOfPackPath(pathname);
     if (old !== null) {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));
@@ -309,11 +272,11 @@ function boot(): void {
     }
     const mine = ++shown;
     typing.end();
-    spots.leave(gridPage, here());
+    spots.leave(indexed.gridPage, here());
     bagView.leave();
     assetPage?.leave();
     assetPage = null;
-    document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
+    document.title = routeTitle(pathname, location.search, indexed.listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
     const bagTab = bagTabOf(pathname);
@@ -333,14 +296,15 @@ function boot(): void {
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
 
+  saved.load();
   document.body.replaceChildren(bar.element, page, toaster.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/") bar.words.focus();
-  const asked = listing;
+  const asked = indexed.listing;
   asked.then((p) => {
-    if (asked !== listing) return;
-    listed = p;
+    if (asked !== indexed.listing) return;
+    indexed.listed = p;
     showTokens();
   }).catch(say);
 }

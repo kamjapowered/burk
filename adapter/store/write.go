@@ -31,15 +31,7 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 			tx.Rollback()
 		}
 	}()
-	if err := clearPack(tx, p.Key); err != nil {
-		return err
-	}
-	if p.Error != "" {
-		if err := clearNested(tx, p.Key); err != nil {
-			return err
-		}
-	}
-	if err := insertPack(tx, st); err != nil {
+	if err := replacePack(tx, st); err != nil {
 		return err
 	}
 	if err := bumpGeneration(tx); err != nil {
@@ -49,6 +41,21 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 		return fmt.Errorf("index %s: commit: %w", p.Key, err)
 	}
 	return nil
+}
+
+// replacePack keeps only the last occurrence of a pack, including during
+// a rebuild where the same nested zip name can be listed twice.
+func replacePack(tx *sql.Tx, st port.Stamped) error {
+	p := st.Pack
+	if err := clearPack(tx, p.Key); err != nil {
+		return err
+	}
+	if p.Error != "" {
+		if err := clearNested(tx, p.Key); err != nil {
+			return err
+		}
+	}
+	return insertPack(tx, st)
 }
 
 // insertPack writes a pack into a transaction that holds no row for its key.

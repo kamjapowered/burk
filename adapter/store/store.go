@@ -39,7 +39,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: db, path: path}
-	if err := s.build(false); err != nil {
+	if err := s.build(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open index %s: %w", path, err)
 	}
@@ -90,27 +90,16 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// Clear empties the index: its tables dropped and made again.
-func (s *Store) Clear() error {
-	if err := s.build(true); err != nil {
-		return fmt.Errorf("clear the index: %w", err)
+// build makes the schema when the version is not Version. the version is
+// read again under the write lock, so a store opened during another one's
+// first build waits for it and keeps what it built.
+func (s *Store) build() (err error) {
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return err
 	}
-	return nil
-}
-
-// build makes the schema when the version is not Version, or always when
-// force. the version is read again under the write lock, and the tables are
-// dropped and made in the same transaction, so a store opened during another
-// one's first build waits for it and keeps what it built.
-func (s *Store) build(force bool) (err error) {
-	if !force {
-		var v int
-		if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
-			return err
-		}
-		if v == Version {
-			return nil
-		}
+	if v == Version {
+		return nil
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -121,14 +110,11 @@ func (s *Store) build(force bool) (err error) {
 			tx.Rollback()
 		}
 	}()
-	if !force {
-		var v int
-		if err := tx.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
-			return err
-		}
-		if v == Version {
-			return tx.Commit()
-		}
+	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return err
+	}
+	if v == Version {
+		return tx.Commit()
 	}
 	if err := dropAll(tx); err != nil {
 		return err

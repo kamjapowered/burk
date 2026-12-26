@@ -44,7 +44,7 @@ func (s *Store) Rebuild(packs []port.Stamped, hideDotfiles bool) error {
 		}
 	}
 	for _, p := range packs {
-		if err := insertPack(tx, p); err != nil {
+		if err := replacePack(tx, p); err != nil {
 			return err
 		}
 	}

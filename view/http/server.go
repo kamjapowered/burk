@@ -36,7 +36,9 @@ type server struct {
 	warn   io.Writer // where a refresh says which packs it could not read
 	// refreshing lets one refresh run at a time: two requests at once would
 	// read the same packs twice.
-	refreshing  sync.RWMutex
+	refreshing sync.RWMutex
+	// Settings reads and writes are short, even while the index is rebuilding.
+	settingsMu  sync.RWMutex
 	settings    SettingsStore
 	clearThumbs func() (int, error)
 	retireZips  func() error
@@ -58,6 +60,12 @@ func NewHandler(x *service.Index, roots []model.Root, static fs.FS) http.Handler
 // NewSettingsHandler adds settings and cache operations to the browser handler.
 func NewSettingsHandler(x *service.Index, roots []model.Root, static fs.FS, settings SettingsStore, clearThumbs func() (int, error), retireZips ...func() error) http.Handler {
 	s := &server{x: x, roots: roots, static: static, warn: os.Stderr, settings: settings, clearThumbs: clearThumbs}
+	if x != nil && settings != nil {
+		x.WithHideDotfiles(func() (bool, error) {
+			v, err := s.readSettings()
+			return v.HideDotfiles, err
+		})
+	}
 	if len(retireZips) > 0 {
 		s.retireZips = retireZips[0]
 	}
@@ -158,13 +166,11 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, fmt.Errorf("the app's index.html: %w", err))
 		return
 	}
-	s.refreshing.RLock()
 	if s.settings != nil {
-		if v, err := s.settings.Read(); err == nil && (v.Theme == "dark" || v.Theme == "light") {
+		if v, err := s.readSettings(); err == nil && (v.Theme == "dark" || v.Theme == "light") {
 			b = bytes.Replace(b, []byte("<html lang=\"en\">"), []byte("<html lang=\"en\" data-theme=\""+v.Theme+"\">"), 1)
 		}
 	}
-	s.refreshing.RUnlock()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write(b)
 }

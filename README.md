@@ -81,7 +81,7 @@ pack, every top-level folder is a pack of its other files, and the loose files a
 the top form a pack named after the root.
 `theme` is `system` (the default), `dark` or `light`; root and games changes need a serve restart.
 `strip_audio_silence` (default `false`) makes `burk export` trim audio unless `--trim=false` is given.
-`hide_dotfiles` (default `false`) excludes files and directories with any dot-prefixed path segment inside roots and zips, including nested zips. a change rebuilds the index on the next command, including with `--root`. saving it in settings rebuilds the running index immediately.
+`hide_dotfiles` (default `false`) excludes dot-prefixed file and directory names inside roots and zips, including nested zips. a change rebuilds the index on the next command, including with `--root`. saving it in settings rebuilds the running index immediately.
 
 ## licences
 

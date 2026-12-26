@@ -28,10 +28,7 @@ func TestStaleCursor(t *testing.T) {
 			return s.Retag(port.PackTags{Key: tilesPack.Key, Fingerprint: "f1", Pack: []string{"walls"}})
 		}},
 		{"a_rebuilt_index_makes_it_stale", func(t *testing.T, s *store.Store) error {
-			if err := s.Clear(); err != nil {
-				return err
-			}
-			return s.ReplacePack(tilesPack, []model.Asset{asset(tilesPack, "Cells/cell_00.png", model.KindImage, 1, 1)})
+			return s.Rebuild([]port.Stamped{{Pack: tilesPack, Assets: []model.Asset{asset(tilesPack, "Cells/cell_00.png", model.KindImage, 1, 1)}}}, false)
 		}},
 	}
 	for _, c := range cases {

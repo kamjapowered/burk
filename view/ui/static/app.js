@@ -2607,26 +2607,6 @@ function base64Of(blob) {
   });
 }
 
-// view/ui/src/trim_default.ts
-function createTrimDefault() {
-  let value = false;
-  const watchers = new Set;
-  return {
-    on: () => value,
-    set(on) {
-      if (on === value)
-        return;
-      value = on;
-      for (const changed of watchers)
-        changed(on);
-    },
-    watch(changed) {
-      watchers.add(changed);
-      return () => void watchers.delete(changed);
-    }
-  };
-}
-
 // view/ui/src/title.ts
 var APP = "burk";
 function titled(name) {
@@ -2760,32 +2740,98 @@ function createWaveQueue(load = loadPeaks, capacity = CAPACITY) {
   return { peaks, keep, want };
 }
 
+// view/ui/src/trim_default.ts
+function createTrimDefault() {
+  let value = false;
+  const watchers = new Set;
+  return {
+    on: () => value,
+    set(on) {
+      if (on === value)
+        return;
+      value = on;
+      for (const changed of watchers)
+        changed(on);
+    },
+    watch(changed) {
+      watchers.add(changed);
+      return () => void watchers.delete(changed);
+    }
+  };
+}
+
+// view/ui/src/view_state.ts
+function createSavedSettings(filterChanged) {
+  const initialTheme = document.documentElement.dataset.theme;
+  let theme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
+  const trim = createTrimDefault();
+  let hideDotfiles;
+  let revision = 0;
+  function remember(s) {
+    revision++;
+    theme = s.theme;
+    trim.set(s.strip_audio_silence ?? false);
+    const hide = s.hide_dotfiles ?? false;
+    const changed = hideDotfiles !== undefined && hideDotfiles !== hide;
+    hideDotfiles = hide;
+    if (changed)
+      filterChanged();
+  }
+  function apply() {
+    if (location.pathname !== "/settings")
+      applyTheme(theme);
+  }
+  function load() {
+    const current = revision;
+    settings().then((s) => {
+      if (current !== revision)
+        return;
+      remember(s);
+      apply();
+    }).catch(() => {
+      return;
+    });
+  }
+  return { trim, remember, apply, load };
+}
+function createIndexedViews(grid, results, packsView, side, failed) {
+  const state = {
+    listing: packs(),
+    listed: [],
+    gridPage: "",
+    gridCounts: {},
+    gridTagCounts: {},
+    gridTotal: 0,
+    allTotals: new Map,
+    forget() {
+      state.gridPage = "";
+      state.gridCounts = {};
+      state.gridTagCounts = {};
+      state.gridTotal = 0;
+      state.allTotals.clear();
+      const empty = { total: 0, counts: {}, hits: [] };
+      grid.show(empty, async () => empty);
+      results.showResults({ q: "" }, {}, {}, 0);
+      state.listed = [];
+      packsView.show([], queryOfPacks(""));
+      state.listing = packs();
+      state.listing.catch(failed);
+      side.forgetPacks();
+    }
+  };
+  return state;
+}
+
 // view/ui/src/main.ts
 function boot() {
   const toaster = createToaster();
-  const initialTheme = document.documentElement.dataset.theme;
-  let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
-  const trim = createTrimDefault();
-  let savedHideDotfiles;
-  const remember = (s) => {
-    savedTheme = s.theme;
-    trim.set(s.strip_audio_silence ?? false);
-    const hide = s.hide_dotfiles ?? false;
-    if (savedHideDotfiles !== undefined && savedHideDotfiles !== hide) {
-      forgetIndexedViews();
-      if (location.pathname !== "/settings")
-        route(true);
-    }
-    savedHideDotfiles = hide;
-  };
-  const settingsView = createSettingsView(remember, toaster.error);
-  settings().then((s) => {
-    remember(s);
+  const saved = createSavedSettings(() => {
+    indexed.forget();
     if (location.pathname !== "/settings")
-      applyTheme(savedTheme);
-  }).catch(() => {
-    return;
+      route(true);
   });
+  const { trim } = saved;
+  const settingsView = createSettingsView(saved.remember, toaster.error);
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   let assetPage = null;
@@ -2815,34 +2861,16 @@ function boot() {
     path: (pathname, query, words) => scopedPath(bar.scope, pathname, query, words)
   });
   const bar = createBar({ find: (words) => typing.entered(words), typed: (words) => typing.typed(words), scoped, follow });
-  let listing = packs();
-  let listed = [];
+  const indexed = createIndexedViews(grid, results, packsView, side, say);
   let shown = 0;
-  let gridPage = "";
-  let gridCounts = {};
-  let gridTagCounts = {};
-  let gridTotal = 0;
   const baseKey = (q) => urlOfQuery({ ...q, kind: undefined });
-  const allTotals = new Map;
-  function forgetIndexedViews() {
-    gridPage = "";
-    allTotals.clear();
-    const empty = { total: 0, counts: {}, hits: [] };
-    grid.show(empty, async () => empty);
-    results.showResults({ q: "" }, {}, {}, 0);
-    listed = [];
-    packsView.show([], queryOfPacks(""));
-    listing = packs();
-    listing.catch(say);
-    side.forgetPacks();
-  }
   function follow(path) {
     history.pushState({ followed: true }, "", path);
     route(true);
   }
   const here = () => location.pathname + location.search;
   function openAsset(a) {
-    const state = { grid: gridPage };
+    const state = { grid: indexed.gridPage };
     history.pushState(state, "", `/a/${encodeURIComponent(a.id)}`);
     route(false);
   }
@@ -2853,10 +2881,10 @@ function boot() {
       follow("/");
   }
   function confirmed(key, licence) {
-    listed = listed.map((p) => p.key === key ? { ...p, licence } : p);
-    listing = Promise.resolve(listed);
+    indexed.listed = indexed.listed.map((p) => p.key === key ? { ...p, licence } : p);
+    indexed.listing = Promise.resolve(indexed.listed);
     side.forgetPacks();
-    return listed;
+    return indexed.listed;
   }
   function scoped(scope) {
     const words = bar.words.value;
@@ -2881,7 +2909,7 @@ function boot() {
     const tokens = [];
     if (q.pack !== undefined) {
       const key = q.pack;
-      const name = listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
+      const name = indexed.listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
       tokens.push(renderPackToken(name, () => drop({ pack: undefined })));
     }
     for (const tag of activeTags) {
@@ -2891,9 +2919,9 @@ function boot() {
     bar.showTokens(tokens);
   }
   function refreshCounts() {
-    allTotals.clear();
+    indexed.allTotals.clear();
     if (location.pathname !== "/") {
-      gridPage = "";
+      indexed.gridPage = "";
       return;
     }
     const mine = shown;
@@ -2901,13 +2929,13 @@ function boot() {
     search({ ...q, limit: 1 }).then((r) => {
       if (mine !== shown || location.pathname !== "/")
         return;
-      gridCounts = r.counts;
-      gridTagCounts = r.tag_counts ?? {};
-      gridTotal = r.total;
+      indexed.gridCounts = r.counts;
+      indexed.gridTagCounts = r.tag_counts ?? {};
+      indexed.gridTotal = r.total;
       if (q.kind === undefined)
-        allTotals.set(baseKey(q), r.total);
-      const allCount = q.kind === undefined ? r.total : allTotals.get(baseKey(q));
-      results.showCounts(q, gridCounts, gridTagCounts, gridTotal, allCount);
+        indexed.allTotals.set(baseKey(q), r.total);
+      const allCount = q.kind === undefined ? r.total : indexed.allTotals.get(baseKey(q));
+      results.showCounts(q, indexed.gridCounts, indexed.gridTagCounts, indexed.gridTotal, allCount);
     }).catch(() => {
       return;
     });
@@ -2917,16 +2945,16 @@ function boot() {
     if (mine !== shown)
       return;
     grid.show(first, (after, limit) => search({ ...q, limit, after: after === "" ? undefined : after }));
-    const from = gridPage;
-    gridPage = here();
-    gridCounts = first.counts;
-    gridTagCounts = first.tag_counts ?? {};
-    gridTotal = first.total;
+    const from = indexed.gridPage;
+    indexed.gridPage = here();
+    indexed.gridCounts = first.counts;
+    indexed.gridTagCounts = first.tag_counts ?? {};
+    indexed.gridTotal = first.total;
     if (q.kind === undefined)
-      allTotals.set(baseKey(q), first.total);
-    const allCount = q.kind === undefined ? first.total : allTotals.get(baseKey(q));
+      indexed.allTotals.set(baseKey(q), first.total);
+    const allCount = q.kind === undefined ? first.total : indexed.allTotals.get(baseKey(q));
     results.showResults(q, first.counts, first.tag_counts, first.total, allCount);
-    await spots.place(from, gridPage, q.kind, () => mine === shown);
+    await spots.place(from, indexed.gridPage, q.kind, () => mine === shown);
   }
   function showSearch(fresh, mine) {
     side.forgetPacks();
@@ -2934,11 +2962,11 @@ function boot() {
     if (bar.words.value !== q.q)
       bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
-    if (!fresh && gridPage !== "" && gridPage === here()) {
-      const allCount = q.kind === undefined ? gridTotal : allTotals.get(baseKey(q));
-      results.showResults(q, gridCounts, gridTagCounts, gridTotal, allCount);
+    if (!fresh && indexed.gridPage !== "" && indexed.gridPage === here()) {
+      const allCount = q.kind === undefined ? indexed.gridTotal : indexed.allTotals.get(baseKey(q));
+      results.showResults(q, indexed.gridCounts, indexed.gridTagCounts, indexed.gridTotal, allCount);
       side.choose(grid.selectedAsset);
-      spots.back(gridPage).catch(say);
+      spots.back(indexed.gridPage).catch(say);
       return;
     }
     fillGrid(q, mine).catch((e) => {
@@ -2951,19 +2979,19 @@ function boot() {
     if (bar.words.value !== q.q)
       bar.words.value = q.q;
     const entered = !packsView.panel.isConnected;
-    if (listed.length > 0)
-      packsView.show(listed, q);
+    if (indexed.listed.length > 0)
+      packsView.show(indexed.listed, q);
     lay(packsView.tabs, packsView.panel, packsView.side);
     if (!entered)
       return;
-    if (listed.length > 0)
-      listing = packs();
-    const asked = listing;
+    if (indexed.listed.length > 0)
+      indexed.listing = packs();
+    const asked = indexed.listing;
     asked.then((now) => {
-      if (asked !== listing)
+      if (asked !== indexed.listing)
         return;
-      const same = JSON.stringify(now) === JSON.stringify(listed) && packsView.tabs.firstChild !== null;
-      listed = now;
+      const same = JSON.stringify(now) === JSON.stringify(indexed.listed) && packsView.tabs.firstChild !== null;
+      indexed.listed = now;
       if (mine === shown && !same)
         packsView.show(now, q);
     }).catch((e) => {
@@ -2977,12 +3005,12 @@ function boot() {
     const slot = tabsSlot();
     const draw = (counts, total) => {
       if (q.kind === undefined && total !== undefined)
-        allTotals.set(baseKey(q), total);
-      const allCount = q.kind === undefined ? total : allTotals.get(baseKey(q));
+        indexed.allTotals.set(baseKey(q), total);
+      const allCount = q.kind === undefined ? total : indexed.allTotals.get(baseKey(q));
       slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })), allCount));
     };
-    if (from !== "" && from === gridPage)
-      draw(gridCounts, gridTotal);
+    if (from !== "" && from === indexed.gridPage)
+      draw(indexed.gridCounts, indexed.gridTotal);
     else
       search({ ...q, limit: 1 }).then((r) => draw(r.counts, r.total)).catch((e) => {
         if (mine === shown)
@@ -3018,8 +3046,7 @@ function boot() {
   }
   function route(fresh) {
     const { pathname } = location;
-    if (pathname !== "/settings")
-      applyTheme(savedTheme);
+    saved.apply();
     const old = keyOfPackPath(pathname);
     if (old !== null) {
       history.replaceState(history.state, "", urlOfQuery({ q: "", pack: old, kind: kindOfPackSearch(location.search) }));
@@ -3031,11 +3058,11 @@ function boot() {
     }
     const mine = ++shown;
     typing.end();
-    spots.leave(gridPage, here());
+    spots.leave(indexed.gridPage, here());
     bagView.leave();
     assetPage?.leave();
     assetPage = null;
-    document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
+    document.title = routeTitle(pathname, location.search, indexed.listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
     const bagTab = bagTabOf(pathname);
@@ -3058,16 +3085,17 @@ function boot() {
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
+  saved.load();
   document.body.replaceChildren(bar.element, page, toaster.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/")
     bar.words.focus();
-  const asked = listing;
+  const asked = indexed.listing;
   asked.then((p) => {
-    if (asked !== listing)
+    if (asked !== indexed.listing)
       return;
-    listed = p;
+    indexed.listed = p;
     showTokens();
   }).catch(say);
 }

@@ -57,12 +57,11 @@ func withIndexOver(open port.Opener, roots []model.Root, fn func(*service.Index)
 	if err != nil {
 		return err
 	}
-	settings, err := settingsFile(config).Read()
-	if err != nil {
-		return err
-	}
 	x := newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags).WithShortlists(shortlists)
-	return fn(x.WithHideDotfiles(settings.HideDotfiles))
+	return fn(x.WithHideDotfiles(func() (bool, error) {
+		settings, err := settingsFile(config).Read()
+		return settings.HideDotfiles, err
+	}))
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with

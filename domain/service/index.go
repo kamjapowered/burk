@@ -22,7 +22,7 @@ type Index struct {
 	open         port.Opener
 	index        port.Index
 	probe        port.Prober // nil reads no metadata
-	hideDotfiles bool
+	hideDotfiles func() (bool, error)
 	// licences holds the owner's confirmations: Info, Confirm and
 	// Unlicensed read it, so they need WithLicences.
 	licences port.Licences
@@ -55,9 +55,10 @@ func (x *Index) WithProber(probe port.Prober) *Index {
 	return x
 }
 
-// WithHideDotfiles sets the filter to use on the next refresh.
-func (x *Index) WithHideDotfiles(hide bool) *Index {
-	x.hideDotfiles = hide
+// WithHideDotfiles reads the filter under the refresh lock, so a process
+// that waited for a rebuild uses the setting that was saved while it waited.
+func (x *Index) WithHideDotfiles(read func() (bool, error)) *Index {
+	x.hideDotfiles = read
 	return x
 }
 
@@ -104,6 +105,13 @@ func (x *Index) Run(roots []model.Root, full bool) (_ Indexed, err error) {
 		return Indexed{}, err
 	}
 	defer func() { err = errors.Join(err, unlock()) }()
+	hide := false
+	if x.hideDotfiles != nil {
+		hide, err = x.hideDotfiles()
+		if err != nil {
+			return Indexed{}, err
+		}
+	}
 	stored, err := x.index.Stamps()
 	if err != nil {
 		return Indexed{}, err
@@ -112,15 +120,15 @@ func (x *Index) Run(roots []model.Root, full bool) (_ Indexed, err error) {
 	if err != nil {
 		return Indexed{}, err
 	}
-	full = full || stored.HideDotfiles != x.hideDotfiles
+	full = full || stored.HideDotfiles != hide
 	if full {
 		stored = port.Stored{}
 	}
 	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, tags: tags,
-		live: map[string]bool{}, hideDotfiles: x.hideDotfiles, full: full}
+		live: map[string]bool{}, hideDotfiles: hide, full: full}
 	r.done.First = len(stored.Packs) == 0
 	err = eachRoot(x.open, roots, func(root model.Root, fsys port.FS) error {
-		found, err := pack.ScanWith(root, fsys, pack.Options{HideDotfiles: x.hideDotfiles})
+		found, err := pack.ScanWith(root, fsys, pack.Options{HideDotfiles: hide})
 		if err != nil {
 			return err
 		}
@@ -141,7 +149,7 @@ func (x *Index) Run(roots []model.Root, full bool) (_ Indexed, err error) {
 	}
 	slices.Sort(r.done.Removed)
 	if full {
-		if err := x.index.Rebuild(r.packs, x.hideDotfiles); err != nil {
+		if err := x.index.Rebuild(r.packs, hide); err != nil {
 			return Indexed{}, err
 		}
 	} else {
