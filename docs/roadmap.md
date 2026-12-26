@@ -55,8 +55,17 @@ done: `milestones/m25.1.md` (procedural mannequin for animation-only 3d clips, c
 done: `milestones/m26.1.md` (`burk diff` and `burk pack-rename`, closes `issues/0004`).
 
 ### m27: ui chrome & filtering polish (`issues/0013`, `issues/0014`, `issues/0016`, `issues/0017`)
-slices (promises written when `m27` starts):
-- `m27.1`: settings option to hide dotfiles and dot-directories in config, index/search, and `burk serve` (`issues/0013`)
+
+#### m27.1: hide dotfiles and dot-directories (`issues/0013`)
+
+- [ ] `config.json` and `/api/settings` (`GET`/`PUT`) support `hide_dotfiles` (`bool`, default `false`), mirrored in `view/ui/src/api.ts` and passing `view/http/contract_test.go`
+- [ ] when `hide_dotfiles` is `true`, any file, folder, zip, or nested zip entry whose path has a segment starting with `.` (`.DS_Store`, `._foo.png`, `.git/...`, `.cache/...`, `.hidden.zip`) is excluded from pack discovery (`domain/pack`) and zip indexing (`domain/service/index.go`), keeping all pack/asset/tag counts accurate; when `false`, existing behavior is preserved
+- [ ] SQLite index (`adapter/store`, `Version` bumped 12 → 13) records the indexed `hide_dotfiles` state; flipping `hide_dotfiles` in `config.json` causes the next CLI command to rebuild automatically, and saving a changed `hide_dotfiles` via `PUT /api/settings` in `burk serve` rebuilds the live index immediately without a restart
+- [ ] `settings` view (`view/ui/src/settings_view.ts`) adds an `aria-pressed` `hide dotfiles` toggle under `defaults` beside `strip audio silence`, wired to `GET/PUT /api/settings` and verified in dark and light Playwright screenshots
+- [ ] unit tests (`go test`, `bun test`) and Playwright E2E tests (`e2e/`) cover config/API persistence, index-time filtering (roots, folders, zips, nested zips), automatic rebuild on toggle, and the `settings` UI; `docs/data.md`, `docs/design.md`, `README.md`, and `issues/0013` updated
+- [ ] `just untouched <tester-sha>` clean, `just check` green, `just real` green, and independent cross-vendor reviewer has no findings left
+
+slices remaining:
 - `m27.2`: render font grid tiles' `"Aa"` preview in each asset's own typeface (`issues/0014`)
 - `m27.3`: custom burk-styled dropdowns across `burk serve`, including clicking the triangle on the animation clip dropdown (`issues/0016`, `issues/0017`)
 

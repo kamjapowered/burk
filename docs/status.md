@@ -1,6 +1,6 @@
 # status
 
-active: none — `m26` (`m26.1`) is closed (`milestones/m26.1.md`). next: `m27.1` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, `issues/0013`).
+active: `m27.1` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, `issues/0013`) — promises frozen, tester running.
 
 ## where things are
 
