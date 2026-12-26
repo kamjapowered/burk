@@ -109,15 +109,16 @@ func deriveModelTags(packName, assetPath string, meta map[string]string) []strin
 	hasRig := strings.TrimSpace(meta["rig"]) != ""
 	bones, _ := strconv.Atoi(strings.TrimSpace(meta["bones"]))
 
+	// An animation-only file (clips with no meshes) is purely an animation clip,
+	// even when it carries a skeleton rig or bones (e.g. Mixamo "Without Skin").
+	if hasClips && meshes == 0 {
+		return []string{"animations"}
+	}
 	if hasClips {
 		out = append(out, "animations")
 	}
 	if hasRig || bones > 0 {
 		out = append(out, "characters")
-	}
-	// An animation-only file (clips with no meshes or rig) is purely an animation clip.
-	if hasClips && meshes == 0 && !hasRig && bones == 0 {
-		return out
 	}
 	pathTags := matchTokens(stripExt(assetPath), visualTokens)
 	out = append(out, pathTags...)

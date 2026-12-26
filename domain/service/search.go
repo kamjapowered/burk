@@ -13,7 +13,7 @@ import (
 // NewQuery returns the query of burk search's arguments: terms split into
 // words wherever the index splits them, a trailing * making a word's last
 // part a prefix, nothing else read as fts syntax. kind "" is every kind,
-// tag "" every asset. no term and no tag is every asset, of kind and of
+// empty tags every asset. no term and no tags is every asset, of kind and of
 // Search's pack: what holds no letter or digit, "" or * or -, is no term.
 func NewQuery(terms []string, kind string, tags []string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}

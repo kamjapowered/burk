@@ -91,6 +91,9 @@ func (s *Store) Search(q model.Query) (model.Page, error) {
 
 // searchPage is the query of a page of q's hits, by rank, path and id,
 // after the cursor when there is one, and its arguments but the limit.
+// assets_fts uses columnsize = 0 so extra derived or owner tags do not
+// penalize bm25(), and dividing the negative rank by (1 + 0.01 * length(a.path))
+// preserves shorter-path preference without letting tag count skew the order.
 func searchPage(q model.Query, after *cursor) (string, []any) {
 	where, args := searchWhere(q)
 	keyset := ""
@@ -98,7 +101,7 @@ func searchPage(q model.Query, after *cursor) (string, []any) {
 		keyset = `WHERE (r, path, id) > (?, ?, ?)`
 		args = append(args, after.Rank, after.Path, after.ID)
 	}
-	return `SELECT * FROM (SELECT ` + assetColumns + `, p.name, assets_fts.rank AS r FROM ` + ftsFrom + `
+	return `SELECT * FROM (SELECT ` + assetColumns + `, p.name, (assets_fts.rank / (1.0 + 0.01 * length(a.path))) AS r FROM ` + ftsFrom + `
 		JOIN packs p ON p.key = a.pack
 		WHERE ` + where + `) ` + keyset + ` ORDER BY r, path, id LIMIT ?`, args
 }

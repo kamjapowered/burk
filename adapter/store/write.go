@@ -93,8 +93,10 @@ func (s *Store) RemovePacks(keys []string) (err error) {
 // clearPack deletes the pack with key, its assets, their search terms,
 // unified tags, and counts.
 func clearPack(tx *sql.Tx, key string) error {
+	if err := deletePackFTS(tx, key); err != nil {
+		return fmt.Errorf("index %s: clear: %w", key, err)
+	}
 	for _, q := range []string{
-		`DELETE FROM assets_fts WHERE rowid IN (SELECT seq FROM assets WHERE pack = ?)`,
 		`DELETE FROM asset_tags WHERE seq IN (SELECT seq FROM assets WHERE pack = ?)`,
 		`DELETE FROM pack_tags WHERE pack = ?`,
 		`DELETE FROM pack_kinds WHERE pack = ?`,
@@ -103,6 +105,55 @@ func clearPack(tx *sql.Tx, key string) error {
 	} {
 		if _, err := tx.Exec(q, key); err != nil {
 			return fmt.Errorf("index %s: clear: %w", key, err)
+		}
+	}
+	return nil
+}
+
+// deletePackFTS removes every asset of pack key from the contentless fts5
+// index using its exact indexed column values.
+func deletePackFTS(tx *sql.Tx, key string) error {
+	rows, err := tx.Query(`
+		SELECT a.seq, a.path, p.name, a.metadata,
+		       coalesce((SELECT group_concat(tag, ' ') FROM (SELECT tag FROM asset_tags WHERE seq = a.seq ORDER BY tag)), '')
+		FROM assets a
+		JOIN packs p ON p.key = a.pack
+		WHERE a.pack = ?`, key)
+	if err != nil {
+		return err
+	}
+	type ftsRow struct {
+		seq                          int64
+		path, packName, mdText, tags string
+	}
+	var list []ftsRow
+	for rows.Next() {
+		var r ftsRow
+		if err := rows.Scan(&r.seq, &r.path, &r.packName, &r.mdText, &r.tags); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	del, err := tx.Prepare(`INSERT INTO assets_fts (assets_fts, rowid, name, folders, pack, tags, metadata) VALUES ('delete', ?, ?, ?, ?, ?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer del.Close()
+	for _, r := range list {
+		md, err := decodeMetadata(r.mdText)
+		if err != nil {
+			return err
+		}
+		if _, err := del.Exec(r.seq, path.Base(r.path), folders(r.path), r.packName, r.tags, metadataWords(md)); err != nil {
+			return err
 		}
 	}
 	return nil

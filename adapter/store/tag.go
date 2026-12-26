@@ -84,8 +84,10 @@ func (s *Store) Retag(t port.PackTags) (err error) {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("tag %s: %w", t.Key, err)
 	}
+	if err := deletePackFTS(tx, t.Key); err != nil {
+		return fmt.Errorf("tag %s: %w", t.Key, err)
+	}
 	for _, q := range []string{
-		`DELETE FROM assets_fts WHERE rowid IN (SELECT seq FROM assets WHERE pack = ?)`,
 		`DELETE FROM asset_tags WHERE seq IN (SELECT seq FROM assets WHERE pack = ?)`,
 		`DELETE FROM pack_tags WHERE pack = ?`,
 	} {

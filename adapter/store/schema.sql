@@ -75,8 +75,10 @@ CREATE TABLE generation (n INTEGER NOT NULL);
 
 -- search: the file's name, its folders, its pack's name, the unified tags
 -- (derived + owner, decisions/0034), and the text of its embedded tags. the
--- default unicode61 tokenizer splits words at _ and -.
+-- default unicode61 tokenizer splits words at _ and -. content = '' with
+-- columnsize = 0 keeps bm25() from penalizing assets that carry extra
+-- derived or owner tags.
 CREATE VIRTUAL TABLE assets_fts USING fts5 (
     name, folders, pack, tags, metadata,
-    content = '', contentless_delete = 1
+    content = '', columnsize = 0
 );
