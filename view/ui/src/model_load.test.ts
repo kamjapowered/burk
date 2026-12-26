@@ -68,7 +68,26 @@ test("only a binary .fbx with too long a footer is cut, and only in its footer",
   const [back, past] = [binaryFBX(7400, 300), binaryFBX(7400, 300)];
   new DataView(back).setUint32(27, 5, true);
   new DataView(past).setUint32(27, 1e9, true);
-  for (const data of [whole, ascii, back, past, new ArrayBuffer(0), long.slice(0, 24)]) expect(trimFooter(data)).toBe(data);
+  // a record whose name runs past its end, and a version FBXLoader does not read.
+  const [name, old] = [binaryFBX(7400, 300), binaryFBX(7400, 300)];
+  new DataView(name).setUint32(27, 45, true);
+  new DataView(name).setUint8(39, 255);
+  new DataView(old).setUint32(23, 6100, true);
+  for (const data of [whole, ascii, back, past, name, old, new ArrayBuffer(0), long.slice(0, 24)]) expect(trimFooter(data)).toBe(data);
+});
+
+test("a record that ends at 0 but is not all zeros does not end a binary .fbx", () => {
+  for (const [version, width] of [[7400, 4], [7700, 8]] as const) {
+    const footer = 300;
+    const sentinel = binaryFBX(version, footer).byteLength - footer - (3 * width + 1);
+    expect(trimFooter(binaryFBX(version, footer)).byteLength).toBe(sentinel + 3 * width + 1 + 160);
+    // its property count, their length and its name's length, one at a time.
+    for (const field of [width, 2 * width, 3 * width]) {
+      const data = binaryFBX(version, footer);
+      new DataView(data).setUint8(sentinel + field, 1);
+      expect(trimFooter(data)).toBe(data);
+    }
+  }
 });
 
 const obj = async (text: string) => (await loadModel(new TextEncoder().encode(text).buffer as ArrayBuffer, "obj")).object.children;
@@ -95,4 +114,15 @@ test("an .obj of lines or of points alone is drawn too, and one of nothing is re
   expect((await obj(`${TRIANGLE}l 1 2 3\n`))[0]).toBeInstanceOf(LineSegments);
   expect((await obj(TRIANGLE))[0]).toBeInstanceOf(Points);
   expect(await obj("# nothing\n").catch((e: unknown) => String(e))).toBe("Error: the .obj holds no vertices");
+});
+
+test("an .obj whose faces name vertices it does not have, or whose vertices are no numbers, is refused", async () => {
+  for (const text of [`${TRIANGLE}f 1 2 9\n`, `${TRIANGLE}f 1 2 3\nf a b c\n`, "v 0 0 0\nv nan 0 0\nv 0 1 0\nf 1 2 3\n", "v 0 0 0\nv 1e999 0 0\n"]) {
+    expect(await obj(text).catch((e: unknown) => String(e))).toBe("Error: the .obj has a vertex that is missing or not a number");
+  }
+});
+
+test("an .obj whose faces name normals it does not have gets normals of its own", async () => {
+  const [mesh] = (await obj(`${TRIANGLE}vn 0 1 0\nf 1//1 2//1 3//7\n`)) as [Mesh];
+  expect(Array.from(mesh.geometry.getAttribute("normal").array)).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
 });

@@ -135,7 +135,13 @@ export async function openScene(
   });
   if (clips.length > 0) select(0);
   // after the first pose, which it is measured in.
-  attachMannequin(object, clips);
+  if (attachMannequin(object, clips) && clips.length > 0) {
+    // it may have put a node in a placeholder mesh's place: the clips are
+    // bound again, to what is in the scene now.
+    mixer.stopAllAction();
+    mixer.uncacheRoot(object);
+    select(0);
+  }
   controls.target.copy(frame(object, camera));
   controls.update();
 

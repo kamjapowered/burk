@@ -12,7 +12,7 @@
 //	section.asset button[aria-label=clip]  only with clips: an option per clip
 //	[role="alert"]               the error line
 //
-// scenarios: lazy, shown, orbit, broken, clips, bones, single, leave, loading.
+// scenarios: lazy, shown, orbit, broken, clips, bones, placeholder, single, leave, loading.
 import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, openAsset, viewport, watch } from "./asset_page";
@@ -285,6 +285,30 @@ async function bones(page: Page): Promise<Bones[]> {
   return [await bonesOf(page, "bones.glb"), await bonesOf(page, "bones.fbx"), await bonesOf(page, "nodes.glb")];
 }
 
+// Placeholder is a model of clips, bones and a placeholder mesh, and the
+// share of the canvas the same bones fill without one.
+export interface Placeholder extends Picture {
+  bones: number;
+  held: boolean; // the first clip stood still while paused
+  advanced: boolean; // and moved once played again
+  clips: Clips;
+}
+
+async function placeholder(page: Page): Promise<Placeholder> {
+  await open(page, "bones.fbx");
+  const { filled: bones } = await drawn(page, "bones.fbx", "plain");
+  await open(page, "speck.fbx");
+  const { filled, red } = await drawn(page, "speck.fbx");
+  await page.locator(PLAY).click();
+  await page.waitForTimeout(200);
+  const first = await picture(page);
+  await page.waitForTimeout(400);
+  const held = (await picture(page)).bytes === first.bytes;
+  await page.locator(PLAY).click();
+  const advanced = await changed(page, first.bytes);
+  return { filled, red, bones, held, advanced, clips: await clipsOf(page, "speck.fbx") };
+}
+
 async function single(page: Page): Promise<Single> {
   await open(page, "single.glb");
   await drawn(page, "single.glb");
@@ -443,7 +467,7 @@ async function loading(page: Page): Promise<Waiting[]> {
   return out;
 }
 
-const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, bones, single, leave, loading };
+const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, bones, placeholder, single, leave, loading };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {

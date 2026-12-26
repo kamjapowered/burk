@@ -192,8 +192,10 @@ export function glb(opts: GLBOptions = {}): Buffer {
 const TICKS = 46186158000;
 
 // fbx is an ascii fbx 7.4 of the box, or of the bones alone in centimetres,
-// with a stack per clip. its parser reads nesting from the tabs.
-export function fbx(clips: Clip[] = [], rig = false): string {
+// with a stack per clip. its parser reads nesting from the tabs. with speck
+// the bones hang from a red mesh of one triangle, a thousandth of a
+// centimetre wide, and the clips turn that mesh alone.
+export function fbx(clips: Clip[] = [], rig = false, speck = false): string {
   const mesh = box(1, 0);
   const polygons = mesh.indices.length / 6;
   const corners = Array.from({ length: polygons * 4 }, (_, i) => (i % 4 === 3 ? -i - 1 : i));
@@ -222,7 +224,21 @@ export function fbx(clips: Clip[] = [], rig = false): string {
       `\t\t\tP: "Lcl Translation", "Lcl Translation", "", "A",${place.map((c) => c * 100).join(",")}\n\t\t}\n\t}\n`).join("");
     links = JOINTS.map(([, parent], i) => `\tC: "OO",${2000 + i},${parent < 0 ? 0 : 2000 + parent}\n`).join("");
   }
-  const turns = clips.flatMap((clip, i) => (rig ? TURNED : [0]).map((joint, k) => ({ clip, i, joint, first: k === 0 })));
+  const holder = JOINTS.length;
+  if (speck) {
+    objects +=
+      `\tGeometry: 1000, "Geometry::_BindPoseRef", "Mesh" {\n` +
+      array("Vertices", [0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], "\t\t") +
+      array("PolygonVertexIndex", [0, 1, -3], "\t\t") +
+      `\t}\n` +
+      `\tModel: ${2000 + holder}, "Model::_BindPoseRef", "Mesh" {\n\t\tVersion: 232\n\t}\n` +
+      `\tMaterial: 3000, "Material::Red", "" {\n\t\tVersion: 102\n\t\tShadingModel: "phong"\n` +
+      `\t\tProperties70:  {\n\t\t\tP: "DiffuseColor", "Color", "", "A",0.9,0,0\n\t\t}\n\t}\n`;
+    links = links.replace(`\tC: "OO",2000,0\n`, `\tC: "OO",2000,${2000 + holder}\n`) +
+      `\tC: "OO",${2000 + holder},0\n\tC: "OO",1000,${2000 + holder}\n\tC: "OO",3000,${2000 + holder}\n`;
+  }
+  const turned = speck ? [holder] : rig ? TURNED : [0];
+  const turns = clips.flatMap((clip, i) => turned.map((joint, k) => ({ clip, i, joint, first: k === 0 })));
   turns.forEach(({ clip, i, joint, first }, n) => {
     const [stack, layer] = [4000 + i, 5000 + i];
     const [node, curve] = [6000 + n * 10, 7000 + n * 10];
@@ -281,6 +297,8 @@ export function models(): Record<string, Buffer | string> {
     "bones.glb": glb({ clips: [IDLE, WALK], rig: "skin" }),
     "bones.fbx": fbx([IDLE, WALK], true),
     "nodes.glb": glb({ clips: [IDLE, WALK], rig: "nodes" }),
+    // the same bones under an exporter's placeholder mesh.
+    "speck.fbx": fbx([WALK, IDLE], true, true),
     "broken.glb": Buffer.from("glTF\x02\x00\x00\x00not a real model"),
     "broken.fbx": "not an fbx file\n",
     "broken.obj": "not an obj file\n",

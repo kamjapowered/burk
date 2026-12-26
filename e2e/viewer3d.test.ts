@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drive, serve, type Served } from "./harness";
-import type { Bones, Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single, Waiting } from "./viewer3d_drive";
+import type { Bones, Broken, Clips, Lazy, Leaving, Left, Orbited, Placeholder, Report, Shown, Single, Waiting } from "./viewer3d_drive";
 import { writeModels } from "./viewer3d_fixtures";
 
 let served: Served | null = null;
@@ -143,6 +143,16 @@ test("a model of bones alone is framed in the page and the sidebar, on dark and 
       expect(seen.filled).toBeLessThan(0.95);
     }
   }
+}, 60_000);
+
+test("an animated .fbx with a placeholder mesh plays its first clip and the others on the mannequin, framed as the bones alone are", () => {
+  const p = scenario<Placeholder>("placeholder");
+  expect({ held: p.held, advanced: p.advanced }).toEqual({ held: true, advanced: true });
+  expect(p.clips).toEqual({ name: "speck.fbx", options: ["Walk", "Idle"], held: true, clicked: "pause", advanced: true, switched: true });
+  // the placeholder is red, and a frame of it alone leaves no body in view.
+  expect(p.red).toBe(0);
+  expect(p.filled).toBeGreaterThan(p.bones / 2);
+  expect(p.filled).toBeLessThan(p.bones * 2);
 }, 60_000);
 
 test("a model with one clip has a play button and no select", () => {

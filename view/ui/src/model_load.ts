@@ -100,7 +100,9 @@ class FBXImages extends TextureLoader {
   }
 }
 
-const FBX_MAGIC = "Kaydara FBX Binary  \0";
+const FBX_MAGIC = "Kaydara FBX Binary  \0\x1a\0";
+// FBX_OLDEST is the oldest version FBXLoader reads.
+const FBX_OLDEST = 6400;
 // FOOTER is a binary .fbx's shortest footer, FOOTER_MAX the longest that
 // FBXLoader takes for one.
 const FOOTER = 160;
@@ -109,21 +111,27 @@ const FOOTER_MAX = 176;
 // trimFooter cuts a binary .fbx's footer down to FOOTER when it is over
 // FOOTER_MAX: FBXLoader tells the end of the records by the bytes left, and
 // would read a longer footer (mixamo ends some with a newline) as a record.
-// the end is where the format puts it, at the record whose end offset is 0.
-// any other file is returned as it is.
+// the end is where the format puts it, at the record whose header is all
+// zeros. a file that is not binary .fbx, or is broken before that record, is
+// returned as it is.
 export function trimFooter(data: ArrayBuffer): ArrayBuffer {
   const view = new DataView(data);
   if (data.byteLength < 27 || !Array.from(FBX_MAGIC).every((c, i) => view.getUint8(i) === c.charCodeAt(0))) return data;
-  // a record opens with three offsets, 8 bytes each from 7.5 on, and a name's length.
-  const wide = view.getUint32(23, true) >= 7500;
-  const head = wide ? 25 : 13;
+  const version = view.getUint32(23, true);
+  if (version < FBX_OLDEST) return data;
+  // a record's header is where it ends, how many properties it has, their
+  // length, 8 bytes each from 7.5 on, and its name's length, one byte.
+  const width = version >= 7500 ? 8 : 4;
+  const head = 3 * width + 1;
+  const field = (at: number) => (width === 8 ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true));
   for (let at = 27; at + head <= data.byteLength; ) {
-    const next = wide ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true);
+    const [next, count, size, name] = [field(at), field(at + width), field(at + 2 * width), view.getUint8(at + 3 * width)];
+    const end = at + head;
     if (next === 0) {
-      const end = at + head;
+      if (count !== 0 || size !== 0 || name !== 0) return data;
       return data.byteLength - end > FOOTER_MAX ? data.slice(0, end + FOOTER) : data;
     }
-    if (next <= at) return data;
+    if (end + name + size > next || next > data.byteLength) return data;
     at = next;
   }
   return data;
@@ -164,6 +172,8 @@ function neutral(material: Material): Material {
   return new MeshStandardMaterial({ name, vertexColors, color, flatShading, roughness: 0.75, metalness: 0, side: DoubleSide });
 }
 
+const finite = (values: ArrayLike<number>) => Array.prototype.every.call(values, Number.isFinite);
+
 function loadOBJ(data: ArrayBuffer): Model {
   const object = new OBJLoader().parse(new TextDecoder().decode(data));
   if (!drawable(object)) throw new Error("the .obj holds no vertices");
@@ -176,7 +186,14 @@ function loadOBJ(data: ArrayBuffer): Model {
   object.traverse((o) => {
     if (!(o instanceof Mesh || o instanceof Line || o instanceof Points)) return;
     o.material = Array.isArray(o.material) ? o.material.map(standIn) : standIn(o.material);
-    if (o instanceof Mesh && !o.geometry.hasAttribute("normal")) o.geometry.computeVertexNormals();
+    // the loader gives a face's missing vertex no number, and nothing would frame it.
+    if (!finite(o.geometry.getAttribute("position").array)) throw new Error("the .obj has a vertex that is missing or not a number");
+    if (!(o instanceof Mesh)) return;
+    const normal = o.geometry.getAttribute("normal");
+    if (normal === undefined || !finite(normal.array)) {
+      o.geometry.deleteAttribute("normal");
+      o.geometry.computeVertexNormals();
+    }
   });
   return { object, clips: [] };
 }

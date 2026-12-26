@@ -201,6 +201,15 @@ test("a tiny mesh of several triangles is a placeholder too", () => {
   expect(attachMannequin(root, [])).toBe(true);
 });
 
+test("a triangle as large as its skeleton is kept, and one with no area is a placeholder", () => {
+  const [kept, line] = [person(), person()];
+  const body = skinned(kept, [-0.5, 0, 0, 0.5, 0, 0, 0, 1.7, 0]);
+  expect(attachMannequin(kept, [turning("mixamorigHips")])).toBe(false);
+  expect(meshesOf(kept)).toEqual([body]);
+  skinned(line, [0, 0, 0, 0, 1, 0, 0, 1.7, 0]);
+  expect(attachMannequin(line, [])).toBe(true);
+});
+
 test("a real low-poly body on a skeleton is kept, down to two triangles", () => {
   const root = person();
   const body = skinned(root, [-0.3, 0, 0, 0.3, 0, 0, 0.3, 1.7, 0, -0.3, 0, 0, 0.3, 1.7, 0, -0.3, 1.7, 0]);
