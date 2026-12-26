@@ -148,7 +148,7 @@ async function run(browser: Browser): Promise<Thumbs3d> {
   const one = await fresh(browser);
   await one.page.goto(`${url}/?q=thumbs3d`);
   await one.page.waitForSelector(".tile[data-id]");
-  await thumbnailed(one.page, 3, 10_000);
+  await thumbnailed(one.page, 5, 10_000);
   // the corrupt one has had its turn, and nothing more follows.
   await one.page.waitForLoadState("networkidle");
   await one.page.waitForTimeout(500);
@@ -160,7 +160,7 @@ async function run(browser: Browser): Promise<Thumbs3d> {
   const two = await fresh(browser);
   await two.page.goto(`${url}/?q=good`);
   await two.page.waitForSelector(".tile[data-id]");
-  await thumbnailed(two.page, 3, 3_000);
+  await thumbnailed(two.page, 5, 3_000);
   await two.page.waitForLoadState("networkidle");
   await two.page.waitForTimeout(300);
   await two.page.screenshot({ path: join(process.env.BURK_E2E_SHOTS!, "second.png") });

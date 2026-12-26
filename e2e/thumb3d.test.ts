@@ -19,6 +19,9 @@ beforeAll(async () => {
   // first by path, so the queue meets it before the good ones.
   writeFileSync(join(dir, "aaa_broken.glb"), "glTF\x02\x00\x00\x00not a real model");
   writeFileSync(join(dir, "good_animated.glb"), glb({ clips: [IDLE] }));
+  // a skeleton and its clips, no mesh.
+  writeFileSync(join(dir, "good_bones.fbx"), fbx([IDLE], true));
+  writeFileSync(join(dir, "good_bones.glb"), glb({ clips: [IDLE], rig: "skin" }));
   writeFileSync(join(dir, "good_static.fbx"), fbx());
   writeFileSync(join(dir, "good_static.glb"), glb({ texture: true }));
 }, 120_000);
@@ -41,7 +44,7 @@ function result(): Thumbs3d {
   return report.result!;
 }
 
-const GOOD = ["good_animated.glb", "good_static.fbx", "good_static.glb"];
+const GOOD = ["good_animated.glb", "good_bones.fbx", "good_bones.glb", "good_static.fbx", "good_static.glb"];
 
 test("a search with no 3d model never loads viewer3d.js", () => {
   expect(result().plainBundle).toBe(0);

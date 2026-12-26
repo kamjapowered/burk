@@ -12,7 +12,7 @@
 //	section.asset select[aria-label=clip]  only with clips: an option per clip
 //	[role="alert"]               the error line
 //
-// scenarios: lazy, shown, orbit, broken, clips, single, leave.
+// scenarios: lazy, shown, orbit, broken, clips, bones, single, leave.
 import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, openAsset, viewport, watch } from "./asset_page";
@@ -20,6 +20,7 @@ import { idOf, openAsset, viewport, watch } from "./asset_page";
 const PACK = "assets/models3d";
 const VIEWER = "section.asset .viewer.model";
 const CANVAS = `${VIEWER} canvas`;
+const SIDEBAR = "aside.side .viewer.model canvas";
 const CLIP = 'section.asset select[aria-label="clip"]';
 const PLAY = "section.asset button.play";
 const BUNDLE = "/static/viewer3d.js";
@@ -95,8 +96,8 @@ async function open(page: Page, name: string): Promise<void> {
   await openAsset(page, url, await idFor(name));
 }
 
-async function picture(page: Page): Promise<Picture & { bytes: string }> {
-  const bytes = (await page.locator(CANVAS).screenshot()).toString("base64");
+async function picture(page: Page, canvas = CANVAS): Promise<Picture & { bytes: string }> {
+  const bytes = (await page.locator(canvas).screenshot()).toString("base64");
   const seen = await page.evaluate(async (b64) => {
     const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([data], { type: "image/png" }));
@@ -118,16 +119,17 @@ async function picture(page: Page): Promise<Picture & { bytes: string }> {
   return { ...seen, bytes };
 }
 
-// drawn waits for the canvas to show something: a model loads after it.
-async function drawn(page: Page, name: string): Promise<Picture & { bytes: string }> {
-  await page.waitForSelector(CANVAS);
-  let last = await picture(page);
+// drawn waits for the canvas to show something: a model loads after it. its
+// screenshot is named for the model, and for view when it has several.
+async function drawn(page: Page, name: string, view = "", canvas = CANVAS): Promise<Picture & { bytes: string }> {
+  await page.waitForSelector(canvas);
+  let last = await picture(page, canvas);
   for (const end = Date.now() + 5_000; last.filled < 0.02 && Date.now() < end; ) {
     await page.waitForTimeout(100);
-    last = await picture(page);
+    last = await picture(page, canvas);
   }
   if (last.filled < 0.02) throw new Error(`${name}: the canvas stayed empty`);
-  await page.screenshot({ path: join(process.env.BURK_E2E_SHOTS!, `${name}.png`) });
+  await page.screenshot({ path: join(process.env.BURK_E2E_SHOTS!, `${name}${view === "" ? "" : `-${view}`}.png`) });
   return last;
 }
 
@@ -242,6 +244,30 @@ async function clips(page: Page): Promise<Clips[]> {
   return [await clipsOf(page, "clips.glb"), await clipsOf(page, "clips.fbx")];
 }
 
+// Bones is what a model of clips and no mesh shows, on both themes.
+export interface Bones extends Clips {
+  themes: (Picture & { theme: string; sidebar: Picture })[];
+}
+
+async function bonesOf(page: Page, name: string): Promise<Bones> {
+  const played = await clipsOf(page, name);
+  const themes: Bones["themes"] = [];
+  for (const theme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await open(page, name);
+    const { filled, red } = await drawn(page, name, theme);
+    await page.goto(`${url}/?q=${name.split(".")[0]}`);
+    await page.locator(`.tile[data-id="${await idFor(name)}"]`).click();
+    const side = await drawn(page, name, `${theme}-sidebar`, SIDEBAR);
+    themes.push({ theme, filled, red, sidebar: { filled: side.filled, red: side.red } });
+  }
+  return { ...played, themes };
+}
+
+async function bones(page: Page): Promise<Bones[]> {
+  return [await bonesOf(page, "bones.glb"), await bonesOf(page, "bones.fbx"), await bonesOf(page, "nodes.glb")];
+}
+
 async function single(page: Page): Promise<Single> {
   await open(page, "single.glb");
   await drawn(page, "single.glb");
@@ -311,7 +337,7 @@ async function leave(page: Page): Promise<Leaving> {
   return { packs: await left(page) };
 }
 
-const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, single, leave };
+const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, bones, single, leave };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {

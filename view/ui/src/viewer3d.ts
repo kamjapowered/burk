@@ -1,13 +1,15 @@
 // viewer3d.ts: the entry of the viewer3d.js bundle (decisions/0031): a model
 // drawn into an element with an orbit camera and its clips played, or drawn
-// once as its thumbnail (decisions/0032). only
-// this bundle imports three.js; app.js loads it when a model is opened.
+// once as its thumbnail (decisions/0032). a model of bones alone is given a
+// mannequin to play on. only this bundle imports three.js; app.js loads it
+// when a model is opened.
 import {
-  AnimationMixer, Box3, DirectionalLight, HemisphereLight, Line, LoopOnce, LoopRepeat, Mesh, PerspectiveCamera, Points, Scene, SkinnedMesh,
-  Sphere, Texture, Timer, Vector3, WebGLRenderer, type AnimationAction, type Object3D,
+  AnimationMixer, Box3, DirectionalLight, HemisphereLight, LoopOnce, LoopRepeat, PerspectiveCamera, Scene, Sphere, Timer, Vector3,
+  WebGLRenderer, type AnimationAction, type Object3D,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { loadModel } from "./model_load";
+import { attachMannequin } from "./mannequin";
+import { drawable, free, loadModel } from "./model_load";
 
 // ModelScene is a model on screen, its first clip playing over and over.
 // clips are its clips' names, none for a static one.
@@ -49,32 +51,6 @@ function lit(object: Object3D): { scene: Scene; camera: PerspectiveCamera } {
   camera.add(key);
   scene.add(camera, new HemisphereLight(0xffffff, 0x555555, 1.8), object);
   return { scene, camera };
-}
-
-// free releases what object holds on the graphics card and its bitmaps.
-function free(object: Object3D): void {
-  object.traverse((o) => {
-    if (o instanceof SkinnedMesh) o.skeleton.dispose();
-    if (!(o instanceof Mesh || o instanceof Line || o instanceof Points)) return;
-    o.geometry.dispose();
-    for (const material of [o.material].flat()) {
-      for (const value of Object.values(material)) {
-        if (!(value instanceof Texture)) continue;
-        value.dispose();
-        if (value.image instanceof ImageBitmap) value.image.close();
-      }
-      material.dispose();
-    }
-  });
-}
-
-// drawable says whether object has anything a thumbnail would show.
-function drawable(object: Object3D): boolean {
-  let found = false;
-  object.traverse((o) => {
-    found ||= o instanceof Mesh || o instanceof Line || o instanceof Points;
-  });
-  return found;
 }
 
 // pngOf is canvas as it is now: read before the browser clears it.
@@ -150,6 +126,8 @@ export async function openScene(
     ended();
   });
   if (clips.length > 0) select(0);
+  // after the first pose, which it is measured in.
+  attachMannequin(object, clips);
   controls.target.copy(frame(object, camera));
   controls.update();
 
@@ -224,12 +202,12 @@ function shooterOf(): WebGLRenderer {
 export async function snapshot(data: ArrayBuffer, format: "glb" | "fbx"): Promise<Blob> {
   const { object, clips } = await loadModel(data, format);
   try {
-    if (!drawable(object)) throw new Error("the model has nothing to draw");
     if (clips.length > 0) {
       const mixer = new AnimationMixer(object);
       mixer.clipAction(clips[0]!).play();
       mixer.update(0);
     }
+    if (!drawable(object) && !attachMannequin(object, clips)) throw new Error("the model has nothing to draw");
     const { scene, camera } = lit(object);
     camera.lookAt(frame(object, camera));
     const renderer = shooterOf();

@@ -1,8 +1,9 @@
 // model_load.ts: a .glb's or .fbx's bytes as a three.js object and its
-// clips. part of the viewer3d.js bundle (decisions/0031). the page's policy
-// refuses blob: and data: urls, which both loaders make of embedded images,
-// so those are decoded here from their bytes with createImageBitmap.
-import { LoadingManager, Mesh, Texture, TextureLoader, type AnimationClip, type Object3D } from "three";
+// clips, and the release of what it holds. part of the viewer3d.js bundle
+// (decisions/0031). the page's policy refuses blob: and data: urls, which
+// both loaders make of embedded images, so those are decoded here from their
+// bytes with createImageBitmap.
+import { Line, LoadingManager, Mesh, Points, SkinnedMesh, Texture, TextureLoader, type AnimationClip, type Object3D } from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
 
@@ -113,6 +114,32 @@ function dropTextures(object: Object3D, textures: Set<Texture>): void {
       for (const [name, value] of Object.entries(material)) {
         if (value instanceof Texture && textures.has(value)) Reflect.set(material, name, null);
       }
+    }
+  });
+}
+
+// drawable says whether object has anything a renderer would show.
+export function drawable(object: Object3D): boolean {
+  let found = false;
+  object.traverse((o) => {
+    found ||= o instanceof Mesh || o instanceof Line || o instanceof Points;
+  });
+  return found;
+}
+
+// free releases what object holds on the graphics card and its bitmaps.
+export function free(object: Object3D): void {
+  object.traverse((o) => {
+    if (o instanceof SkinnedMesh) o.skeleton.dispose();
+    if (!(o instanceof Mesh || o instanceof Line || o instanceof Points)) return;
+    o.geometry.dispose();
+    for (const material of [o.material].flat()) {
+      for (const value of Object.values(material)) {
+        if (!(value instanceof Texture)) continue;
+        value.dispose();
+        if (value.image instanceof ImageBitmap) value.image.close();
+      }
+      material.dispose();
     }
   });
 }

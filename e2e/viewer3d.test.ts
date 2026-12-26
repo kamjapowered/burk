@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drive, serve, type Served } from "./harness";
-import type { Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single } from "./viewer3d_drive";
+import type { Bones, Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single } from "./viewer3d_drive";
 import { writeModels } from "./viewer3d_fixtures";
 
 let served: Served | null = null;
@@ -126,6 +126,24 @@ test("the button plays and pauses the clip", () => {
       .toEqual({ name: c.name, held: true, clicked: "pause", advanced: true });
   }
 }, 30_000);
+
+test("a .glb or .fbx of clips and bones alone is drawn, plays and switches clips", () => {
+  const all = scenario<Bones[]>("bones");
+  expect(all.map((b) => b.name)).toEqual(["bones.glb", "bones.fbx", "nodes.glb"]);
+  for (const { themes: _, ...b } of all) {
+    expect(b).toEqual({ name: b.name, options: ["Idle", "Walk"], held: true, clicked: "pause", advanced: true, switched: true });
+  }
+}, 60_000);
+
+test("a model of bones alone is framed in the page and the sidebar, on dark and light", () => {
+  for (const b of scenario<Bones[]>("bones")) {
+    expect(b.themes.map((t) => t.theme)).toEqual(["dark", "light"]);
+    for (const seen of b.themes.flatMap((t) => [t, t.sidebar])) {
+      expect(seen.filled).toBeGreaterThan(0.02);
+      expect(seen.filled).toBeLessThan(0.95);
+    }
+  }
+}, 60_000);
 
 test("a model with one clip has a play button and no select", () => {
   expect(scenario<Single>("single")).toEqual({ play: 1, select: 0 });

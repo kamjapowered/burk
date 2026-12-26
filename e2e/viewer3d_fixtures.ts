@@ -1,13 +1,13 @@
 // viewer3d_fixtures.ts: the synthetic models viewer3d.test.ts writes into a
 // served root, a folder pack models3d/: binary gltf and ascii fbx built here,
-// never a file from a real pack. every model is a 2 × 1 × 0.5 box, so an
-// orbit or a turn changes its outline.
+// never a file from a real pack. a model is a 2 × 1 × 0.5 box, so an orbit
+// or a turn changes its outline, or a person's bones with no mesh at all.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
-// Clip is an animation that turns the box a quarter turn about axis over
-// seconds, so two moments of it never look alike.
+// Clip is an animation that turns the box, or the bones' TURNED, a quarter
+// turn about axis over seconds, so two moments of it never look alike.
 export interface Clip {
   name: string;
   seconds: number;
@@ -16,6 +16,19 @@ export interface Clip {
 
 export const IDLE: Clip = { name: "Idle", seconds: 2, axis: "z" };
 export const WALK: Clip = { name: "Walk", seconds: 4, axis: "y" };
+
+// JOINTS are a standing person's bones, arms out: each one's name, its
+// parent's index and its place from there, in metres.
+const JOINTS: [string, number, number, number, number][] = [
+  ["Hips", -1, 0, 1, 0], ["Spine", 0, 0, 0.12, 0], ["Spine1", 1, 0, 0.14, 0], ["Neck", 2, 0, 0.24, 0], ["Head", 3, 0, 0.1, 0.02],
+  ["LeftShoulder", 2, 0.06, 0.18, 0], ["LeftArm", 5, 0.12, 0, 0], ["LeftForeArm", 6, 0.28, 0, 0], ["LeftHand", 7, 0.27, 0, 0],
+  ["RightShoulder", 2, -0.06, 0.18, 0], ["RightArm", 9, -0.12, 0, 0], ["RightForeArm", 10, -0.28, 0, 0], ["RightHand", 11, -0.27, 0, 0],
+  ["LeftUpLeg", 0, 0.09, -0.06, 0], ["LeftLeg", 13, 0, -0.43, 0], ["LeftFoot", 14, 0, -0.42, 0],
+  ["RightUpLeg", 0, -0.09, -0.06, 0], ["RightLeg", 16, 0, -0.43, 0], ["RightFoot", 17, 0, -0.42, 0],
+];
+
+// TURNED are the joints a clip turns: both arms, from the shoulder.
+const TURNED = [6, 10];
 
 const HALF = [1, 0.5, 0.25];
 
@@ -81,9 +94,11 @@ export interface GLBOptions {
   texture?: boolean; // an embedded red png, in a buffer view, as most glb carry theirs
   size?: number; // the box's scale
   center?: number; // where it sits, on every axis
+  // no box but JOINTS: a skin's joints, which load as bones, or bare nodes.
+  rig?: "skin" | "nodes";
 }
 
-// glb is a binary gltf 2.0 of the box.
+// glb is a binary gltf 2.0 of the box, or of the bones alone.
 export function glb(opts: GLBOptions = {}): Buffer {
   const mesh = box(opts.size ?? 1, opts.center ?? 0);
   const views: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
@@ -123,6 +138,14 @@ export function glb(opts: GLBOptions = {}): Buffer {
     meshes: [{ primitives: [{ attributes, indices, material: 0 }] }],
     materials: [material],
   };
+  if (opts.rig !== undefined) {
+    delete json.meshes;
+    json.nodes = JOINTS.map(([name, , ...translation], i) => {
+      const children = JOINTS.flatMap(([, parent], j) => (parent === i ? [j] : []));
+      return { name: `mixamorig:${name}`, translation, ...(children.length > 0 ? { children } : {}) };
+    });
+    if (opts.rig === "skin") json.skins = [{ joints: JOINTS.map((_, i) => i) }];
+  }
   if (opts.texture === true) {
     json.images = [{ bufferView: view(redPNG()), mimeType: "image/png" }];
     json.textures = [{ source: 0 }];
@@ -135,7 +158,7 @@ export function glb(opts: GLBOptions = {}): Buffer {
       return {
         name: clip.name,
         samplers: [{ input: floats(times, "SCALAR", 1), output: floats(turns, "VEC4", 4), interpolation: "LINEAR" }],
-        channels: [{ sampler: 0, target: { node: 0, path: "rotation" } }],
+        channels: (opts.rig === undefined ? [0] : TURNED).map((node) => ({ sampler: 0, target: { node, path: "rotation" } })),
       };
     });
   }
@@ -161,9 +184,9 @@ export function glb(opts: GLBOptions = {}): Buffer {
 // TICKS is fbx's unit of time, this many a second.
 const TICKS = 46186158000;
 
-// fbx is an ascii fbx 7.4 of the box, with a stack per clip. its parser reads
-// nesting from the tabs.
-export function fbx(clips: Clip[] = []): string {
+// fbx is an ascii fbx 7.4 of the box, or of the bones alone in centimetres,
+// with a stack per clip. its parser reads nesting from the tabs.
+export function fbx(clips: Clip[] = [], rig = false): string {
   const mesh = box(1, 0);
   const polygons = mesh.indices.length / 6;
   const corners = Array.from({ length: polygons * 4 }, (_, i) => (i % 4 === 3 ? -i - 1 : i));
@@ -186,8 +209,16 @@ export function fbx(clips: Clip[] = []): string {
     `\tMaterial: 3000, "Material::Grey", "" {\n\t\tVersion: 102\n\t\tShadingModel: "phong"\n` +
     `\t\tProperties70:  {\n\t\t\tP: "DiffuseColor", "Color", "", "A",0.8,0.5,0.2\n\t\t}\n\t}\n`;
   let links = `\tC: "OO",2000,0\n\tC: "OO",1000,2000\n\tC: "OO",3000,2000\n`;
-  clips.forEach((clip, i) => {
-    const [stack, layer, node, curve] = [4000, 5000, 6000, 7000].map((n) => n + i * 10);
+  if (rig) {
+    objects = JOINTS.map(([name, , ...place], i) =>
+      `\tModel: ${2000 + i}, "Model::mixamorig:${name}", "LimbNode" {\n\t\tVersion: 232\n\t\tProperties70:  {\n` +
+      `\t\t\tP: "Lcl Translation", "Lcl Translation", "", "A",${place.map((c) => c * 100).join(",")}\n\t\t}\n\t}\n`).join("");
+    links = JOINTS.map(([, parent], i) => `\tC: "OO",${2000 + i},${parent < 0 ? 0 : 2000 + parent}\n`).join("");
+  }
+  const turns = clips.flatMap((clip, i) => (rig ? TURNED : [0]).map((joint, k) => ({ clip, i, joint, first: k === 0 })));
+  turns.forEach(({ clip, i, joint, first }, n) => {
+    const [stack, layer] = [4000 + i, 5000 + i];
+    const [node, curve] = [6000 + n * 10, 7000 + n * 10];
     const end = clip.seconds * TICKS;
     const curves = (["x", "y", "z"] as const).map((axis, k) => {
       const values = [0, axis === clip.axis ? 45 : 0, axis === clip.axis ? 90 : 0];
@@ -199,15 +230,19 @@ export function fbx(clips: Clip[] = []): string {
         `\t}\n`
       );
     });
+    if (first) {
+      objects +=
+        `\tAnimationStack: ${stack}, "AnimStack::${clip.name}", "" {\n` +
+        `\t\tProperties70:  {\n\t\t\tP: "LocalStop", "KTime", "Time", "",${end}\n\t\t}\n\t}\n` +
+        `\tAnimationLayer: ${layer}, "AnimLayer::Base", "" {\n\t}\n`;
+      links += `\tC: "OO",${layer},${stack}\n`;
+    }
     objects +=
-      `\tAnimationStack: ${stack}, "AnimStack::${clip.name}", "" {\n` +
-      `\t\tProperties70:  {\n\t\t\tP: "LocalStop", "KTime", "Time", "",${end}\n\t\t}\n\t}\n` +
-      `\tAnimationLayer: ${layer}, "AnimLayer::Base", "" {\n\t}\n` +
       `\tAnimationCurveNode: ${node}, "AnimCurveNode::R", "" {\n` +
       `\t\tProperties70:  {\n\t\t\tP: "d|X", "Number", "", "A",0\n\t\t\tP: "d|Y", "Number", "", "A",0\n` +
       `\t\t\tP: "d|Z", "Number", "", "A",0\n\t\t}\n\t}\n` +
       curves.join("");
-    links += `\tC: "OO",${layer},${stack}\n\tC: "OO",${node},${layer}\n\tC: "OP",${node},2000, "Lcl Rotation"\n`;
+    links += `\tC: "OO",${node},${layer}\n\tC: "OP",${node},${2000 + joint}, "Lcl Rotation"\n`;
   });
   return (
     `; FBX 7.4.0 project file\n` +
@@ -227,6 +262,10 @@ export function models(): Record<string, Buffer | string> {
     "clips.glb": glb({ clips: [IDLE, WALK] }),
     "clips.fbx": fbx([IDLE, WALK]),
     "single.glb": glb({ clips: [IDLE] }),
+    // clips and bones, with nothing to draw.
+    "bones.glb": glb({ clips: [IDLE, WALK], rig: "skin" }),
+    "bones.fbx": fbx([IDLE, WALK], true),
+    "nodes.glb": glb({ clips: [IDLE, WALK], rig: "nodes" }),
     "broken.glb": Buffer.from("glTF\x02\x00\x00\x00not a real model"),
     "broken.fbx": "not an fbx file\n",
     "plain.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
