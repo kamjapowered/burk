@@ -44,16 +44,7 @@ done: `milestones/m23.1.md` (unified tags in index, cli, and api), `milestones/m
 
 ### m24: audio silence trimming & grid waveforms (`issues/0010`, `issues/0015`, `decisions/0035`)
 
-done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli, `decisions/0035`), `milestones/m24.2.md` (silence-strip toggle in `burk serve` preview, export, and settings, closes `issues/0010`).
-
-#### m24.3: audio grid tile waveforms (`issues/0015`)
-
-- [x] audio `128 px` tiles in the `assets` grid and `bag` → `to review` render their decoded waveform (`barsPath` `clip-path`) with duration text instead of the generic speaker icon; `40 × 40` compact rows (`bag` → `selected`, `packs`) keep `kindIcon("audio")`
-- [x] waveform decoding runs through a bounded client-side queue (max 2 concurrent), dedupes by asset id, drops disconnected scrolled-away tiles, and caches decoded peaks in memory (reused by the sidebar/expanded `audio_viewer` for raw `/raw/{id}` audio)
-- [x] audio tiles load raw `/raw/{id}` independent of the `[trim]` toggle, and unreadable or > 48 MiB files fall back cleanly to the speaker icon + duration without raising error toasts
-- [x] waveform tiles use theme CSS custom properties and render cleanly in both dark and light themes (verified via Playwright screenshots)
-- [x] unit tests (`bun test`) and browser checks (`just e2e`) cover tile waveform rendering, bounded queue/cache behavior, and fallback; `issues/0015` closed and `docs/design.md` updated
-- [ ] `just check` green, `just real` green, and independent reviewer has no findings left
+done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli, `decisions/0035`), `milestones/m24.2.md` (silence-strip toggle in `burk serve` preview, export, and settings, closes `issues/0010`), `milestones/m24.3.md` (render waveforms on audio grid tiles, closes `issues/0015`).
 
 ### m25: 3d viewer loading & animation mannequin (`issues/0011`, `issues/0012`)
 slices (promises written when `m25` starts):
