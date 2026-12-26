@@ -6,9 +6,11 @@ how agents build burk, on top of [hall's multi-agent laws](/Users/vistor/piwa/ha
 
 the owner says what to build ("build m18.3"). that session is the orchestrator: it reads `docs/status.md` and `docs/roadmap.md`, and runs the three roles in turn.
 
-1. tester: reads the milestone's entry, the docs and decisions it needs. writes acceptance tests covering every `[ ]`, adds only the stubs they need to compile, confirms each fails for the right reason, commits `mN: tests — <title>`.
-2. builder: makes them pass without editing the tester's `_test.go`, `testdata/`, `*.test.ts` or `e2e/` files. a test that looks wrong is reported, not fixed. with `just check` green, tries the milestone's command or `just real` on the real collection, read only. updates the roadmap entry and `README.md`, commits `mN: <title>`.
-3. reviewer: did not write the code and gets the milestone and two shas, not the builder's report. checks both commits against the docs: scope, special-casing of tests, layers, comments. runs `just check` and `just untouched <sha>`.
+1. tester: reads the milestone's entry, the docs and decisions it needs. writes acceptance tests covering every `[ ]`, adds only the stubs they need to compile, confirms each fails for the right reason with targeted tests only (never full `just e2e` or `just check`), commits `mN: tests — <title>`.
+2. builder: makes them pass without editing the tester's `_test.go`, `testdata/`, `*.test.ts` or `e2e/` files. a test that looks wrong is reported, not fixed. runs only targeted tests for its changes (`just ts`, `just js`, and the affected test files), updates the roadmap entry and `README.md`, commits `mN: <title>`.
+3. reviewer & gate (in parallel): the reviewer did not write the code and gets the milestone and two shas, not the builder's report. it checks both commits against the docs (scope, special-casing of tests, layers, comments) without running the full suite. the orchestrator runs `just untouched <sha>`, `just check`, and (when indexing, search or serving changed) `just real` once in parallel.
+
+for small ui or polish slices, skip the separate tester agent: one builder writes the code and tests, one cross-vendor reviewer checks both, and the orchestrator runs the full gate once. keep the separate frozen tester commit for backend, domain, and data-contract slices.
 
 findings go back to a builder. after two rounds with findings left, stop and ask the owner.
 

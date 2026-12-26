@@ -13,6 +13,16 @@
   background-image: url("/sprites/jar.svg");
 }
 
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .sprite-jar {
+    background-image: url("/sprites/jar-light.svg");
+  }
+}
+
+:root[data-theme="light"] .sprite-jar {
+  background-image: url("/sprites/jar-light.svg");
+}
+
 .sprite-bag {
   background-image: url("/sprites/bag.svg");
 }

@@ -36,14 +36,7 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 
 ### m22: inventory ui cohesion (`issues/0006`, `issues/0007`, `issues/0008`)
 
-done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view), `milestones/m22.3.md` (unified `bag` = `selected` + `to review`, CC0 `monogram` pixel font), `milestones/m22.4.md` (`settings` view + theme persistence + cache actions).
-
-#### m22.5: ui polish, audio cursor, logo & credits (owner review after `m22.3`)
-- [ ] smooth audio waveform playhead cursor with dynamic timestep (using `requestAnimationFrame` rather than coarse `timeupdate`) so short clips (`≤ 1 s`) animate smoothly without skipping
-- [ ] shrink the search bar `magnifier` icon (and align toolbar icon scale with Figma) so it is no longer oversized
-- [ ] include credits for the bundled free/CC0/OFL assets used in burk (1-bit pixel icons, `monogram`, `Karla`, etc.) in the app and/or `README.md`
-- [ ] improve the `[jar] burk` logo
-- [ ] `just check` green, `just untouched <sha>` clean, `just real` green
+done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view), `milestones/m22.3.md` (unified `bag` = `selected` + `to review`, CC0 `monogram` pixel font), `milestones/m22.4.md` (`settings` view + theme persistence + cache actions), `milestones/m22.5.md` (smooth rAF audio cursor, smaller magnifier & toolbar icon scale, bundled asset credits, bottled-comet `[jar] burk` logo).
 
 ### m23: asset categories (`issues/0009`)
 slices (promises written when `m23` starts):

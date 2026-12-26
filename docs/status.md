@@ -1,6 +1,6 @@
 # status
 
-active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.5` (owner review polish: smooth audio playhead cursor, smaller magnifier icon, bundled asset credits, improved logo). `m22.1` (`milestones/m22.1.md`), `m22.2` (`milestones/m22.2.md`), `m22.3` (`milestones/m22.3.md`, unified `bag` + CC0 `monogram` font), and `m22.4` (`milestones/m22.4.md`, `settings` view + theme persistence + cache actions) are closed.
+active: none — `m22` (inventory ui cohesion, `issues/0006`–`0008`) is closed (`milestones/m22.1.md`–`milestones/m22.5.md`). next: `m23` (asset categories, `issues/0009`).
 
 ## where things are
 
@@ -15,4 +15,4 @@ active: `m22` (inventory ui cohesion, `issues/0006`–`0008`), next slice `m22.5
 
 ## open issues
 
-`0004`, `0005`, `0009`, `0010`, `0011` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
+`0004`, `0005`, `0009`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
