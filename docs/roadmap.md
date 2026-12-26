@@ -58,8 +58,15 @@ done: `milestones/m26.1.md` (`burk diff` and `burk pack-rename`, closes `issues/
 
 done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, closes `issues/0013`).
 
+#### m27.2: font grid tile typeface previews (`issues/0014`)
+- [ ] a `128 px` font tile in `assets` and `bag` → `to review` loads its `/raw/{id}` via a bounded `FontFace` queue (at most 2 concurrent loads, bounded LRU cache that deletes evicted faces from `document.fonts`, skipping disconnected tiles and files over `32 MiB`) and renders `"Aa"` in the asset's own typeface once loaded
+- [ ] a font tile whose file fails to decode or exceeds the cap stays on the generic `"Aa"` fallback with no error toast and is remembered as failed so scrolling does not retry it
+- [ ] compact `40 × 40` font slots (`bag` → `selected`) keep the generic `"Aa"` without loading font files
+- [ ] the sidebar/expanded font viewer reuses the shared font cache so opening a loaded font tile does not re-fetch it and closing the viewer does not unload a face still cached for tiles
+- [ ] `"Aa"` is sized and clipped cleanly inside the `128 × 128` tile face in both dark and light themes, verified with Playwright screenshots
+- [ ] `docs/design.md` documents font tile behaviour and `issues/0014` is closed
+
 slices remaining:
-- `m27.2`: render font grid tiles' `"Aa"` preview in each asset's own typeface (`issues/0014`)
 - `m27.3`: custom burk-styled dropdowns across `burk serve`, including clicking the triangle on the animation clip dropdown (`issues/0016`, `issues/0017`)
 
 ## horizon h3 — parked
