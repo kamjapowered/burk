@@ -48,14 +48,7 @@ done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli,
 
 ### m25: 3d viewer loading & animation mannequin (`issues/0011`, `issues/0012`)
 
-#### m25.1: procedural animation mannequin (`issues/0011`)
-
-- [x] when a loaded `.fbx` or `.glb` has no drawable mesh (`!drawable(object)`) and has a bone/skeleton hierarchy, `viewer3d.js` attaches a procedural articulated mannequin (joints + tapered limb segments, with humanoid head/torso/pelvis proportions when humanoid bone names match) directly to the clip's own bones so animation-only clips play visibly
-- [x] the procedural mannequin frames accurately in the 3d viewport (sidebar + expanded) after applying the first animation frame, follows playback/pause/loop/clip switching, and works in both dark and light themes
-- [x] `snapshot()` renders and caches 3d thumbnails for animation-only `.fbx` and `.glb` assets using the procedural mannequin instead of throwing `"the model has nothing to draw"`, while truly empty/corrupt models still fail cleanly
-- [x] models that already have drawable mesh geometry are unaffected (no mannequin added)
-- [x] unit tests (`bun test`) and Playwright E2E tests (`e2e/viewer3d.test.ts` / `e2e/thumb3d.test.ts` with synthetic animation-only `.glb` and `.fbx` fixtures) cover mannequin attachment, playback, framing, thumbnails, and dark/light visual verification; `issues/0011` closed and `docs/design.md` updated (removing the unused `animation mannequin` settings placeholder)
-- [ ] `just check` green, `just real` green, and independent reviewer has no findings left
+done: `milestones/m25.1.md` (procedural mannequin for animation-only 3d clips, closes `issues/0011`).
 
 slices remaining:
 - `m25.2`: graceful 3d viewer loading: show cached thumbnail (or first frame) with a loading indicator until the live scene is ready (`issues/0012`)
