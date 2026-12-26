@@ -1,6 +1,6 @@
 # status
 
-active: none — `m25` (`m25.1`–`m25.2`) is closed (`milestones/m25.2.md`). next: `m26.1` (`burk diff` and `burk pack-rename`, `issues/0004`).
+active: `m26.1` (`burk diff` and `burk pack-rename`, `issues/0004`) — promises frozen, tester running.
 
 ## where things are
 

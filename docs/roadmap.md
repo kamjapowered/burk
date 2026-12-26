@@ -51,8 +51,15 @@ done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli,
 done: `milestones/m25.1.md` (procedural mannequin for animation-only 3d clips, closes `issues/0011`), `milestones/m25.2.md` (graceful 3d viewer loading with cached thumbnail + loading indicator, closes `issues/0012`).
 
 ### m26: pack update diff & pack key rename (`issues/0004`)
-slices (promises written when `m26` starts):
-- `m26.1`: `burk diff <old-pack> <new-pack>` (`--json` too) and `burk pack-rename <old-key> <new-key>` (migrates `licences.json`, `tags.json`, `shortlists.json` under locks)
+
+#### m26.1: `burk diff` and `burk pack-rename` (`issues/0004`)
+
+- [ ] `burk diff <old-pack> <new-pack>` compares two packs by internal path, size, and `crc32` (including nested zips as `<inner.zip>!/<path>`), accepting either existing `.zip`/folder filesystem paths (read-only, no indexing required) or indexed pack keys/unique names, and prints added (`+`), removed (`-`), and changed (`~`) files sorted by path (or `no changes` when identical)
+- [ ] `burk diff --json` outputs `{ old, new, added, removed, changed, unchanged }` with deterministic path ordering, and golden tests in `view/text/` cover both plain text and `--json` output
+- [ ] `burk pack-rename <old-key> <new-key>` migrates matching entries in `licences.json` (exact key + `<old-key>!/...`), `tags.json` (exact key + `<old-key>!/...` nested packs and asset locators), and `shortlists.json` (item locators with prefix `<old-key>!/`) under each file's `Update` lock without touching any pack files on disk
+- [ ] `burk pack-rename` rejects empty or identical keys, refuses to overwrite when any target `<new-key>` or `<new-key>!/...` already exists in `licences.json` or `tags.json` (leaving all three files untouched on conflict), and supports `--dry-run` and `--json`
+- [ ] `domain/arch_test.go` stays green (pure diff/rename logic in `domain/`, filesystem/zip reading in `adapter/packfs/`, formatting in `view/text/`, wiring in `cmd/`); `docs/architecture.md`, `README.md`, and `issues/0004` updated
+- [ ] `just untouched <tester-sha>` clean, `just check` green, `just real` green, and independent reviewer has no findings left
 
 ### m27: ui chrome & filtering polish (`issues/0013`, `issues/0014`, `issues/0016`, `issues/0017`)
 slices (promises written when `m27` starts):
