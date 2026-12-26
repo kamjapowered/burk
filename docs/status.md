@@ -1,6 +1,6 @@
 # status
 
-active: `m27.1` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, `issues/0013`) — promises frozen, tester running.
+active: none — `m27.1` (hide dotfiles and dot-directories, `issues/0013`) is closed (`milestones/m27.1.md`). next: `m27.2` (render font grid tiles' `"Aa"` preview in each asset's own typeface, `issues/0014`).
 
 ## where things are
 
@@ -19,9 +19,10 @@ active: `m27.1` (hide dotfiles and dot-directories in config, index/search, and 
 - `m25.1` is closed (`milestones/m25.1.md`, `issues/0011`): procedural articulated mannequin in `viewer3d.js` (`mannequin.ts`) attached directly to bones/animated nodes for mesh-less `.fbx` and `.glb` clips in both live viewports and cached 3d thumbnails; `just check` green (358 TS tests, 118 e2e in 26.13 s), `just real` green (211 packs, 132,535 assets: 9.12 s cold, 2 ms refresh), and reviewer `NO FINDINGS` on 2026-12-26.
 - `m25.2` is closed (`milestones/m25.2.md`, `issues/0012`): graceful 3d viewer loading showing cached `/thumb/{id}` poster (hidden on 404) and terse `loading` indicator until `openScene()` paints the first live frame with zero post-removal resize flash; `just check` green (365 TS tests, 119 e2e in 30.22 s), `just real` green (211 packs, 132,535 assets: 9.10 s cold, 2 ms refresh), and reviewer `NO FINDINGS` on 2026-12-26.
 - `m26.1` is closed (`milestones/m26.1.md`, `issues/0004`): `burk diff <old-pack> <new-pack>` (`--json`) comparing zips/folders/indexed packs by path, size, and `crc32`, and `burk pack-rename <old-key> <new-key>` (`--dry-run`, `--json`) migrating `licences.json`, `tags.json`, and `shortlists.json` under locks with idempotent per-file conflict checks; `just untouched 3709221` clean, `just check` green (365 TS tests, 119 e2e in 30.16 s), and `just real` green (211 packs, 132,535 assets: 9.06 s cold, 2 ms refresh) on 2026-12-26.
+- `m27.1` is closed (`milestones/m27.1.md`, `issues/0013`): `hide_dotfiles` (`bool`, default `false`) in `config.json`, `/api/settings`, `settings` UI, and SQLite index (`Version` 13) with index-time filtering across roots/folders/zips/nested zips and immediate atomic rebuild on toggle (no restart); `just untouched 8d0887e` clean, `just check` green (368 TS tests, 120 e2e in 30.68 s), `just real` green (211 packs, 132,535 assets: 9.20 s cold, 2 ms refresh), and cross-vendor reviewer `NO FINDINGS` on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
 ## open issues
 
-`0005`, `0013`, `0014`, `0016`, `0017`, `0019` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0004` closed in `m26.1`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0012` closed in `m25.2`, `0015` closed in `m24.3`, `0018` closed in `m23.3`.)
+`0005`, `0014`, `0016`, `0017`, `0019` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0004` closed in `m26.1`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0012` closed in `m25.2`, `0013` closed in `m27.1`, `0015` closed in `m24.3`, `0018` closed in `m23.3`.)

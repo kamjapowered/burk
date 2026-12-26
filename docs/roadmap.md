@@ -56,14 +56,7 @@ done: `milestones/m26.1.md` (`burk diff` and `burk pack-rename`, closes `issues/
 
 ### m27: ui chrome & filtering polish (`issues/0013`, `issues/0014`, `issues/0016`, `issues/0017`)
 
-#### m27.1: hide dotfiles and dot-directories (`issues/0013`)
-
-- [x] `config.json` and `/api/settings` (`GET`/`PUT`) support `hide_dotfiles` (`bool`, default `false`), mirrored in `view/ui/src/api.ts` and passing `view/http/contract_test.go`
-- [x] when `hide_dotfiles` is `true`, any file, folder, zip, or nested zip entry whose path has a segment starting with `.` (`.DS_Store`, `._foo.png`, `.git/...`, `.cache/...`, `.hidden.zip`) is excluded from pack discovery (`domain/pack`) and zip indexing (`domain/service/index.go`), keeping all pack/asset/tag counts accurate; when `false`, existing behavior is preserved
-- [x] SQLite index (`adapter/store`, `Version` bumped 12 → 13) records the indexed `hide_dotfiles` state; flipping `hide_dotfiles` in `config.json` causes the next CLI command to rebuild automatically, and saving a changed `hide_dotfiles` via `PUT /api/settings` in `burk serve` rebuilds the live index immediately without a restart
-- [x] `settings` view (`view/ui/src/settings_view.ts`) adds an `aria-pressed` `hide dotfiles` toggle under `defaults` beside `strip audio silence`, wired to `GET/PUT /api/settings` and verified in dark and light Playwright screenshots
-- [x] unit tests (`go test`, `bun test`) and Playwright E2E tests (`e2e/`) cover config/API persistence, index-time filtering (roots, folders, zips, nested zips), automatic rebuild on toggle, and the `settings` UI; `docs/data.md`, `docs/design.md`, `README.md`, and `issues/0013` updated
-- [ ] `just untouched <tester-sha>` clean, `just check` green, `just real` green, and independent cross-vendor reviewer has no findings left
+done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, closes `issues/0013`).
 
 slices remaining:
 - `m27.2`: render font grid tiles' `"Aa"` preview in each asset's own typeface (`issues/0014`)
