@@ -69,6 +69,23 @@ test("a skeleton of bones gets parts on its own bones", () => {
   expect(size.y < 2).toBe(true);
 });
 
+test("a rig that names thighs and upper arms for their joints gets the same body", () => {
+  const names: Record<string, string> = {
+    Arm: "Shoulder", ForeArm: "Elbow", Hand: "Wrist", UpLeg: "Hip", Leg: "Knee", Foot: "Ankle",
+  };
+  const [plain, joints] = [person(), person()];
+  joints.traverse((o) => {
+    const [, side, part] = /^mixamorig(Left|Right)(.+)$/.exec(o.name) ?? [];
+    if (side !== undefined) o.name = side + names[part!]!;
+  });
+  attachMannequin(plain, []);
+  attachMannequin(joints, []);
+  // the head, pelvis, chest, hands and feet are parts only a humanoid gets.
+  expect(meshesOf(joints)).toHaveLength(meshesOf(plain).length);
+  const [a, b] = [sizeOf(plain), sizeOf(joints)];
+  for (const axis of ["x", "y", "z"] as const) expect(Math.abs(b[axis] - a[axis]) < 0.02).toBe(true);
+});
+
 test("bones no name says are a person's are still joined up", () => {
   const root = chain(4, () => new Bone());
   expect(attachMannequin(root, [])).toBe(true);

@@ -42,12 +42,18 @@ const JOINT = 0x56657a;
 
 function roleOf(node: Object3D): Role | null {
   const name = node.name.toLowerCase().replace(/[^a-z]/g, "");
-  return ROLES.find(([, words]) => words.test(name))?.[0] ?? null;
+  const role = ROLES.find(([, words]) => words.test(name))?.[0] ?? null;
+  // some rigs name a thigh for the joint it turns in: LeftHip, then LeftKnee.
+  return role === "hips" && /hip(?!s)/.test(name) && (isLeft(node) || isRight(node)) ? "thigh" : role;
 }
 
 // isLeft reads LeftFoot, foot_l, L_Foot and footL.
 function isLeft(node: Object3D): boolean {
   return /left|(^|[^a-z])l([^a-z]|$)/i.test(node.name) || /[a-z]L$/.test(node.name);
+}
+
+function isRight(node: Object3D): boolean {
+  return /right|(^|[^a-z])r([^a-z]|$)/i.test(node.name) || /[a-z]R$/.test(node.name);
 }
 
 // Limb reaches from the bone it is on to one below it. it is aimed again
@@ -192,16 +198,16 @@ function lump(bone: Object3D, shapes: Shapes, center: Vector3, turn: Quaternion,
 // and the hands and feet of a rig that ends at the wrist or the ankle.
 function flesh(bones: Bones, shapes: Shapes, unit: number): void {
   const of = (role: Role) => [...bones.keys()].filter((b) => roleOf(b) === role);
-  const pair = (role: Role): [Object3D, Object3D] | null => {
-    const all = of(role);
+  const pair = (all: Object3D[]): [Object3D, Object3D] | null => {
     const [left, right] = [all.find(isLeft), all.find((b) => !isLeft(b))];
     return left === undefined || right === undefined ? null : [left, right];
   };
   const sized = (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(unit);
   const middle = ([a, b]: [Object3D, Object3D]) => at(a).lerp(at(b), 0.5);
   const hips = [...bones.keys()][0]!;
-  const thighs = pair("thigh");
-  const arms = pair("arm");
+  const thighs = pair(of("thigh"));
+  // those rigs name the upper arm a shoulder too: the bone above the elbow.
+  const arms = pair(of("arm")) ?? pair(of("forearm").flatMap((b) => bones.get(b) ?? []));
   const top = arms !== null ? middle(arms) : at(of("head")[0] ?? of("spine")[0] ?? hips);
   const up = top.clone().sub(at(hips));
   if (thighs === null || up.length() === 0) return;

@@ -85,7 +85,7 @@ identical vertical coordinates across all five asset types (`image`, `audio`, `f
 ## 9. settings view (`m22.4`)
 
 - no tabs (Figma `113:57887`).
-- inventory: `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light`), `defaults` (`strip audio silence` wired in `m24`, `animation mannequin` wired in `m25`), and `save`.
+- inventory: `asset roots` (list + remove + add), `games folder`, `theme` (`system` | `dark` | `light`), `defaults` (`strip audio silence` wired in `m24`, `animation mannequin` dropped in `m25.1`: the procedural mannequin attaches by itself to animation-only 3d files), and `save`.
 - sidebar: `cache` (`rebuild index`, `clear thumbnails`) and `semantic search` (`off` | `on`, `run sidecar`, wired in H3 `0005`).
 
 **why.** usage after `m21` (`issues/0006`–`0008`) showed bolted-on screens, middots, filler text, repeated chrome, and too many clicks. designing every zone from scratch in figma produced a calmer, symmetric, click-driven inventory.
