@@ -12,5 +12,7 @@
 .settings-themes button[aria-pressed="true"], .settings-save { background: var(--accent); color: var(--on-accent); }
 .settings-side { padding: 20px 16px; }
 .settings-side button { display: block; width: 100%; height: 36px; margin-bottom: 8px; cursor: pointer; font: var(--ui-small); }
+.settings-credits { margin-top: 24px; }
+.settings-credits p { margin: 0 0 6px; font: var(--body); }
 .settings-roots li button { width: 26px; height: 26px; padding: 0; }
 .settings-save { width: 82px; height: 36px; }

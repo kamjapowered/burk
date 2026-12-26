@@ -602,8 +602,28 @@ function audioViewer(a, raw, hooks) {
     progress.setAttribute("aria-valuetext", clockText(audio.currentTime));
     say(audio.currentTime, total);
   };
+  const root = h("div", { class: "viewer frame audio" }, progress, audio);
+  let frame = null;
+  const stop = () => {
+    if (frame !== null)
+      cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const tick = () => {
+    frame = null;
+    if (!root.isConnected || audio.paused || audio.ended)
+      return;
+    draw();
+    frame = requestAnimationFrame(tick);
+  };
+  audio.addEventListener("play", () => {
+    if (frame === null && !audio.paused && !audio.ended)
+      frame = requestAnimationFrame(tick);
+  });
+  for (const type of ["pause", "ended", "emptied"])
+    audio.addEventListener(type, stop);
   say(0, (a.duration_ms ?? 0) / 1000);
-  for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended"])
+  for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended", "emptied"])
     audio.addEventListener(type, draw);
   const seek = (e) => {
     const box = progress.getBoundingClientRect();
@@ -637,11 +657,12 @@ function audioViewer(a, raw, hooks) {
   });
   trim.setAttribute("disabled", "");
   return {
-    element: h("div", { class: "viewer frame audio" }, progress, audio),
+    element: root,
     controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trim, time),
     leave() {
       left.abort();
       observer?.disconnect();
+      stop();
       audio.pause();
     }
   };
@@ -2267,7 +2288,7 @@ function createSettingsView(saved) {
       cacheStatus.textContent = String(e);
     });
   } }, "clear thumbnails");
-  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), rebuild, clear, cacheStatus);
+  const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), rebuild, clear, cacheStatus, h("section", { class: "settings-credits" }, h("h2", {}, "credits"), h("p", {}, "1-bit pixel icons (cc0)"), h("p", {}, "monogram — vinícius menézio (cc0)"), h("p", {}, "karla — the karla project authors (ofl 1.1)"), h("p", {}, "three.js (mit)")));
   function load() {
     const current = ++generation;
     save.disabled = true;

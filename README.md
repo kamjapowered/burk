@@ -185,6 +185,13 @@ serve keeps each zip on disk open across requests, opening it again when its siz
 or mtime changes and dropping it when it is gone; zips nested in zips are read
 on demand.
 
+## credits
+
+- 1-bit pixel icons (cc0)
+- monogram — vinícius menézio (cc0), `view/ui/static/fonts/monogram-CC0.txt`
+- karla — the karla project authors (ofl 1.1), `view/ui/static/fonts/karla-OFL.txt`
+- three.js (mit)
+
 ## just recipes
 
 | recipe | does |

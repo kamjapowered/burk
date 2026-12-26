@@ -46,8 +46,24 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
     progress.setAttribute("aria-valuetext", clockText(audio.currentTime));
     say(audio.currentTime, total);
   };
+  const root = h("div", { class: "viewer frame audio" }, progress, audio);
+  let frame: number | null = null;
+  const stop = () => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  };
+  const tick = () => {
+    frame = null;
+    if (!root.isConnected || audio.paused || audio.ended) return;
+    draw();
+    frame = requestAnimationFrame(tick);
+  };
+  audio.addEventListener("play", () => {
+    if (frame === null && !audio.paused && !audio.ended) frame = requestAnimationFrame(tick);
+  });
+  for (const type of ["pause", "ended", "emptied"]) audio.addEventListener(type, stop);
   say(0, (a.duration_ms ?? 0) / 1000);
-  for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended"]) audio.addEventListener(type, draw);
+  for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended", "emptied"]) audio.addEventListener(type, draw);
 
   const seek = (e: PointerEvent) => {
     const box = progress.getBoundingClientRect();
@@ -75,11 +91,12 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => undefined);
   trim.setAttribute("disabled", "");
   return {
-    element: h("div", { class: "viewer frame audio" }, progress, audio),
+    element: root,
     controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trim, time),
     leave(): void {
       left.abort();
       observer?.disconnect();
+      stop();
       // an <audio> taken out of the page plays on.
       audio.pause();
     },

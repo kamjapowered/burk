@@ -67,7 +67,12 @@ export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLE
     }).catch((e: unknown) => { cacheStatus.textContent = String(e); });
   } }, "clear thumbnails");
   const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" },
-    h("h2", {}, "cache"), rebuild, clear, cacheStatus);
+    h("h2", {}, "cache"), rebuild, clear, cacheStatus,
+    h("section", { class: "settings-credits" }, h("h2", {}, "credits"),
+      h("p", {}, "1-bit pixel icons (cc0)"),
+      h("p", {}, "monogram — vinícius menézio (cc0)"),
+      h("p", {}, "karla — the karla project authors (ofl 1.1)"),
+      h("p", {}, "three.js (mit)")));
   function load(): void {
     const current = ++generation;
     save.disabled = true;

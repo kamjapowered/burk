@@ -42,6 +42,8 @@ header.bar {
 
 .search > .pixel-icon {
   color: var(--muted);
+  width: 16px;
+  height: 16px;
 }
 
 .tokens {
@@ -131,6 +133,11 @@ header.bar nav {
   align-items: center;
   justify-content: center;
   color: inherit;
+}
+
+.slot-face .pixel-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .slot[aria-current="page"] {

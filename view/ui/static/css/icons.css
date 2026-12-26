@@ -46,8 +46,7 @@
   mask-image: url("/sprites/open.svg");
 }
 
-/* a 16 × 16 pixel icon: at 2× in the toolbar, its art's empty border left
-   to overlap the slot around it; at 1× in an icon button */
+/* a 16 × 16 pixel icon, sized for its context */
 .pixel-icon {
   display: block;
   flex: none;
