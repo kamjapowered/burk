@@ -162,19 +162,23 @@ export async function openScene(
       pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
     }
   };
-  const redraw = () => {
+  // guarded runs step; one that throws ends the scene, its loop with it.
+  const guarded = (step: () => void) => {
     try {
-      draw();
+      step();
     } catch (e) {
       dispose();
       failed(e);
     }
   };
+  const redraw = () => guarded(draw);
   const tick = () => {
     request = requestAnimationFrame(tick);
-    timer.update();
-    if (playing) mixer.update(timer.getDelta());
-    redraw();
+    guarded(() => {
+      timer.update();
+      if (playing) mixer.update(timer.getDelta());
+      draw();
+    });
   };
   // at once, not on the next frame: the caller takes its stand-in away as soon
   // as this resolves.
