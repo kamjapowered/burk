@@ -23,7 +23,7 @@
 //	                               a conflict's owner is said in the row's
 //	                               text or in a title attribute of it
 //	aside[data-zone=sidebar]
-//	  select[aria-label=game]      /api/games, value "" while none is chosen;
+//	  button[aria-label=game]      /api/games, value "" while none is chosen;
 //	                               the chosen game's folder is named under it
 //	  input[aria-label=folder]     one for the whole bag, sent on enter or
 //	                               change, as every item's "to"; "" leaves

@@ -148,7 +148,8 @@ test("an asset put in the bag is exported into a game", async () => {
   await open(`/a/${await idOf("footstep_grass", "Audio/footstep_grass.wav")}`);
   await page.locator("section.asset button.put-in-bag").click();
   await page.locator('header a[href="/bag"]').click();
-  await page.locator('[data-zone="sidebar"] select[aria-label="game"]').selectOption("demo");
+  await page.locator('[data-zone="sidebar"] button[aria-label="game"]').click();
+  await page.getByRole("option", { name: "demo", exact: true }).click();
   const row = page.locator('[data-zone="inventory"] .tray-item[data-id]');
   await page.waitForFunction(() => document.querySelector('[data-zone="inventory"] .tray-item .outcome')?.textContent?.trim() === "new");
   const target = ((await row.locator(".target").textContent()) ?? "").trim();

@@ -187,9 +187,6 @@ function button(cls, text, run) {
 function iconButton(cls, name, face, run) {
   return h("button", { type: "button", class: `${cls} icon-button frame`, "aria-label": name, title: name, onclick: () => run() }, face);
 }
-function selectField(select) {
-  return h("span", { class: "field frame select-field" }, select, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾"));
-}
 function plainClick(e) {
   return e instanceof MouseEvent && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
 }
@@ -364,6 +361,181 @@ function renderTagMark(tag, clear) {
   }, h("span", { class: "token-text" }, tag), icon("remove")));
 }
 
+// view/ui/src/dropdown.ts
+var sequence = 0;
+var closeCurrent = null;
+function dropdown(config) {
+  const id = `dropdown-${++sequence}`;
+  const text = h("span", { class: "dropdown-value" });
+  const trigger = h("button", { type: "button", class: `field frame select-field dropdown-trigger ${config.className ?? ""}`.trim(), "aria-label": config.label, "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": id }, text, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾"));
+  let options = config.options.slice();
+  let value = config.value ?? options[0]?.value ?? "";
+  let menu = null;
+  let observer = null;
+  let active = 0;
+  function update() {
+    trigger.value = value;
+    text.replaceChildren(options.find((item) => item.value === value)?.label ?? "");
+  }
+  function close(focus = false) {
+    if (!menu)
+      return;
+    menu.remove();
+    menu = null;
+    observer?.disconnect();
+    observer = null;
+    document.removeEventListener("pointerdown", outside, true);
+    document.removeEventListener("scroll", scroll, true);
+    document.removeEventListener("keydown", escape);
+    window.removeEventListener("resize", resized);
+    trigger.setAttribute("aria-expanded", "false");
+    if (closeCurrent === closeOther)
+      closeCurrent = null;
+    if (focus && trigger.isConnected)
+      trigger.focus();
+  }
+  function closeOther() {
+    close();
+  }
+  function outside(e) {
+    if (!trigger.contains(e.target) && !menu?.contains(e.target))
+      close();
+  }
+  function scroll(e) {
+    if (!menu?.contains(e.target))
+      close();
+  }
+  function resized() {
+    close();
+  }
+  function escape(e) {
+    if (e.key === "Escape" && menu) {
+      e.preventDefault();
+      close(true);
+    }
+  }
+  function select(index) {
+    const item = options[index];
+    if (!item)
+      return;
+    const changed = value !== item.value;
+    value = item.value;
+    update();
+    close(true);
+    if (changed)
+      config.onChange?.(value);
+  }
+  function focusOption(index) {
+    if (!menu || options.length === 0)
+      return;
+    active = Math.max(0, Math.min(index, options.length - 1));
+    menu.children[active]?.focus();
+  }
+  function keys(e) {
+    if (e.key === "Escape") {
+      if (menu) {
+        e.preventDefault();
+        close(true);
+      }
+      return;
+    }
+    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+      e.preventDefault();
+      const wasOpen = menu !== null;
+      if (!wasOpen)
+        open();
+      if (!menu)
+        return;
+      if (e.key === "Home")
+        focusOption(0);
+      else if (e.key === "End")
+        focusOption(options.length - 1);
+      else if (!wasOpen)
+        focusOption(active);
+      else
+        focusOption(active + (e.key === "ArrowDown" ? 1 : -1));
+    } else if (menu && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      select(active);
+    }
+  }
+  function open() {
+    if (trigger.disabled || menu)
+      return;
+    closeCurrent?.();
+    menu = h("div", { id, class: "frame dropdown-menu", role: "listbox", "aria-label": config.label });
+    active = Math.max(0, options.findIndex((item) => item.value === value));
+    options.forEach((item, index) => {
+      const option = h("button", { type: "button", class: "dropdown-option", role: "option", "aria-selected": String(item.value === value), "data-value": item.value }, item.label);
+      option.addEventListener("click", () => select(index));
+      option.addEventListener("focus", () => {
+        active = index;
+      });
+      menu.append(option);
+    });
+    menu.addEventListener("keydown", keys);
+    document.body.append(menu);
+    const rect = trigger.getBoundingClientRect();
+    const margin = 8;
+    const width = Math.min(Math.max(rect.width, 120), window.innerWidth - margin * 2);
+    menu.style.width = `${width}px`;
+    menu.style.left = `${Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin))}px`;
+    const below = window.innerHeight - rect.bottom - margin;
+    const above = rect.top - margin;
+    const desired = Math.min(menu.scrollHeight, 280);
+    const upward = below < desired && above > below;
+    const available = Math.max(0, upward ? above : below);
+    menu.style.maxHeight = `${Math.min(280, available)}px`;
+    if (upward)
+      menu.style.bottom = `${window.innerHeight - rect.top}px`;
+    else
+      menu.style.top = `${rect.bottom}px`;
+    trigger.setAttribute("aria-expanded", "true");
+    closeCurrent = closeOther;
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("scroll", scroll, true);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", resized);
+    observer = new MutationObserver(() => {
+      if (!trigger.isConnected)
+        close();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  trigger.addEventListener("click", () => {
+    if (menu)
+      close();
+    else
+      open();
+  });
+  trigger.addEventListener("keydown", keys);
+  update();
+  return {
+    element: trigger,
+    get value() {
+      return value;
+    },
+    set value(next) {
+      value = next;
+      update();
+    },
+    get disabled() {
+      return trigger.disabled;
+    },
+    set disabled(next) {
+      trigger.disabled = next;
+      if (next)
+        close();
+    },
+    setOptions(next, selectedValue) {
+      close();
+      options = next.slice();
+      value = selectedValue;
+      update();
+    }
+  };
+}
+
 // view/ui/src/viewer_controls.ts
 function playButton(run) {
   const element = iconButton("play", "play", pixelIcon("play"), run);
@@ -417,12 +589,11 @@ function fillControls(place, scene) {
   });
   place.append(play.element, loopButton(true, (on) => scene.loop(on)));
   if (scene.clips.length > 1) {
-    const select = h("select", { class: "clip-select", "aria-label": "clip" }, ...scene.clips.map((name, i) => h("option", { value: String(i) }, name)));
-    select.addEventListener("change", () => {
-      scene.select(select.selectedIndex);
+    const select = dropdown({ label: "clip", className: "clip-select", options: scene.clips.map((name, i) => ({ value: String(i), label: name })), onChange: (value) => {
+      scene.select(Number(value));
       play.show(scene.playing);
-    });
-    place.append(selectField(select));
+    } });
+    place.append(select.element);
   }
   play.show(scene.playing);
   return play;
@@ -1491,7 +1662,12 @@ function createSelected(opts) {
   const count = h("h2", { class: "count" });
   const list = h("div", { class: "tray-items" });
   const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, count, list);
-  const picker = h("select", { "aria-label": "game" });
+  const picker = dropdown({ label: "game", options: [], onChange: (value) => {
+    game = value;
+    chooseGame(store, game);
+    drawPath();
+    plan();
+  } });
   const gamePath = h("p", { class: "tray-path" });
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
   let trimming = opts.inspecting.trim?.on() ?? false;
@@ -1510,7 +1686,7 @@ function createSelected(opts) {
     plan();
   });
   const side = sidebar();
-  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
+  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), picker.element), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
   const rows = new Map;
   let held = null;
   let game = "";
@@ -1546,8 +1722,7 @@ function createSelected(opts) {
   function drawGames() {
     const names = held === null || held instanceof Error ? [] : held.games;
     game = chosenGame(store, names);
-    picker.replaceChildren(h("option", { value: "" }, names.length === 0 ? "no game" : "choose a game"), ...names.map((g) => h("option", { value: g }, g)));
-    picker.value = game;
+    picker.setOptions([{ value: "", label: names.length === 0 ? "no game" : "choose a game" }, ...names.map((g) => ({ value: g, label: g }))], game);
     drawPath();
   }
   function drawPath() {
@@ -1618,12 +1793,6 @@ function createSelected(opts) {
     draw(null);
     plan();
   }
-  picker.addEventListener("change", () => {
-    game = picker.value;
-    chooseGame(store, game);
-    drawPath();
-    plan();
-  });
   const sendFolder = () => {
     if (folder.value.trim() === bagFolder(store))
       return;
@@ -2422,11 +2591,10 @@ function renderLicence(p, failed, confirmed) {
     return box;
   }
   const files = p.candidates ?? [];
-  const select = h("select", { "aria-label": "licence file" }, ...files.map((f) => h("option", { value: f }, f)), h("option", { value: "" }, "no licence file"));
+  const select = dropdown({ label: "licence file", options: [...files.map((f) => ({ value: f, label: f })), { value: "", label: "no licence file" }], onChange: () => link() });
   const label = h("input", { type: "text", "aria-label": "licence label", placeholder: "label" });
   const read = h("span", { class: "licence-read" });
   const link = () => read.replaceChildren(...select.value === "" ? [] : [rawLink(p, select.value, "candidate-file", icon("open"))]);
-  select.addEventListener("change", link);
   link();
   const confirm = button("confirm-licence", "confirm", () => {
     const named = label.value.trim();
@@ -2442,7 +2610,7 @@ function renderLicence(p, failed, confirmed) {
       failed(e instanceof Error ? e.message : String(e));
     });
   });
-  box.append(h("div", { class: "licence-choice" }, selectField(select), read), h("div", { class: "licence-choice" }, h("span", { class: "field frame" }, label), confirm));
+  box.append(h("div", { class: "licence-choice" }, select.element, read), h("div", { class: "licence-choice" }, h("span", { class: "field frame" }, label), confirm));
   return box;
 }
 function drawConfirmed(box, p, l) {

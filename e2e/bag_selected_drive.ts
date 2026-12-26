@@ -2,6 +2,7 @@
 // reads. bag_selected.test.ts runs it and made the games: demo holds the
 // chest in items, stray a file burk did not export at items/
 // pickup_gem_blue.png. argv: url, scenario.
+import { choose, options } from "./dropdown_page";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { bare, inventory, monogram, rowsAt, sidebar, tabAt, tabsAre, zonesHold } from "./bag_page";
@@ -28,7 +29,7 @@ async function open(page: Page, url: string, ids: string[], path = "/bag"): Prom
   await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel as string).length === n, [rowsAt, ids.length] as const);
 }
 
-const game = (page: Page) => page.locator(`${sidebar} select[aria-label="game"]`);
+const game = (page: Page) => page.locator(`${sidebar} button[aria-label="game"]`);
 const folder = (page: Page) => page.locator(`${sidebar} input[aria-label="folder"]`);
 
 async function setFolder(page: Page, to: string): Promise<void> {
@@ -96,16 +97,17 @@ async function rows(page: Page, url: string): Promise<void> {
   eq((await page.locator(`${inventory} .count`).textContent())?.trim(), "3 selected", "count");
   await columnIs(page, ".tray-name", names);
   await columnIs(page, ".outcome", ["", "", ""]);
-  eq(await game(page).inputValue(), "", "no game until one is chosen");
-  const options = await game(page).locator("option").evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter((v) => v !== ""));
-  eq(options, ["busy", "demo", "other", "stray"], "games");
+  eq(await game(page).locator(".dropdown-value").textContent(), "choose a game", "no game until one is chosen");
+  const gameNames = (await options(page, game(page))).filter((v) => v !== "choose a game");
+  await game(page).click();
+  eq(gameNames, ["busy", "demo", "other", "stray"], "games");
   eq(await button(page, "export").isDisabled(), true, "export with no game");
   eq(await facts(page), [], "facts with no game");
   await lineHas(page, "choose a game");
   await bare(page, "selected, no game");
 
   await setFolder(page, "items");
-  await game(page).selectOption("demo");
+  await choose(page, game(page), "demo");
   await columnIs(page, ".outcome", ["new", "in game", "new"]);
   await columnIs(page, ".target", names.map((n) => `items/${n}`));
   eq(await facts(page), [["new", "2"], ["in game", "1"], ["conflict", "0"]], "facts");
@@ -144,7 +146,7 @@ async function rows(page: Page, url: string): Promise<void> {
   await tabsAre(page, "selected", 0, 2);
   eq(await page.locator(rowsAt).count(), 0, "rows once emptied");
   eq(await button(page, "export").isDisabled(), true, "export once emptied");
-  eq(await game(page).inputValue(), "demo", "the game is kept");
+  eq(await game(page).locator(".dropdown-value").textContent(), "demo", "the game is kept");
   eq(await page.evaluate(() => JSON.parse(sessionStorage.getItem("burk.selection") ?? "null")), [], "selection once emptied");
 }
 
@@ -155,13 +157,13 @@ async function exporting(page: Page, url: string): Promise<void> {
     if (new URL(r.url()).pathname === "/api/export") sent.push(JSON.parse(r.postData() ?? "{}"));
   });
   await open(page, url, ids);
-  await game(page).selectOption("other");
+  await choose(page, game(page), "other");
   await columnIs(page, ".target", names.map((n) => `images/${n}`));
   await setFolder(page, "sfx");
   await columnIs(page, ".target", names.map((n) => `sfx/${n}`));
   await page.reload();
   await columnIs(page, ".target", names.map((n) => `sfx/${n}`));
-  eq([await game(page).inputValue(), await folder(page).inputValue()], ["other", "sfx"], "kept over a reload");
+  eq([await game(page).locator(".dropdown-value").textContent(), await folder(page).inputValue()], ["other", "sfx"], "kept over a reload");
   await columnIs(page, ".outcome", ["new", "new", "new"]);
   eq(sent.filter((r) => r.dry_run !== true).length, 0, "nothing exported by planning");
 
@@ -176,7 +178,7 @@ async function exporting(page: Page, url: string): Promise<void> {
 
 async function refused(page: Page, url: string): Promise<void> {
   await open(page, url, await pickups(url));
-  await game(page).selectOption("stray");
+  await choose(page, game(page), "stray");
   await columnIs(page, ".outcome", ["new", "new", "new"]);
   for (const bad of ["burk.json", "../up"]) {
     await setFolder(page, bad);
@@ -191,7 +193,7 @@ async function refused(page: Page, url: string): Promise<void> {
 async function conflict(page: Page, url: string): Promise<void> {
   await open(page, url, await pickups(url));
   await setFolder(page, "items");
-  await game(page).selectOption("stray");
+  await choose(page, game(page), "stray");
   await columnIs(page, ".outcome", ["new", "new", "conflict"]);
   eq(await facts(page), [["new", "2"], ["in game", "0"], ["conflict", "1"]], "facts with a conflict");
   const said = await page.locator(rowsAt).nth(2).evaluate((e) =>
@@ -206,7 +208,7 @@ async function conflict(page: Page, url: string): Promise<void> {
 
   const roofs = [await hitID(url, "roof", "Sprites/roof.png"), await hitID(url, "roof", "Tiles/roof.png")];
   await open(page, url, roofs);
-  await game(page).selectOption("stray");
+  await choose(page, game(page), "stray");
   await columnIs(page, ".outcome", ["new", "conflict"]);
   eq(await button(page, "export").isDisabled(), true, "export with two files at one path");
   await page.locator(rowsAt).nth(1).getByRole("button", { name: "remove", exact: true }).click();
@@ -228,7 +230,7 @@ async function busy(page: Page, url: string): Promise<void> {
   });
   await open(page, url, (await pickups(url)).slice(0, 2));
   await setFolder(page, "busy");
-  await game(page).selectOption("busy");
+  await choose(page, game(page), "busy");
   await columnIs(page, ".outcome", ["new", "new"]);
   await button(page, "export").click();
   await setFolder(page, "later");

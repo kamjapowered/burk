@@ -6,7 +6,7 @@
 //	  .pack-thumb[data-thumb=mosaic|model|audio|broken]
 //	  .pack-name .pack-count .pack-size .pack-status, .pack-error
 //	section.pack-chosen[data-key] 4 .pack-sample, h2, .tag[data-tag], add tags,
-//	  select[aria-label="licence file"], input[aria-label="licence label"],
+//	  button[aria-label="licence file"], input[aria-label="licence label"],
 //	  confirm; confirmed: a.licence-file and the label; open pack
 import type { Page } from "playwright-core";
 import { boxOf, button, check, eq, run, zone } from "./inventory_page";
@@ -112,10 +112,11 @@ async function confirm(page: Page, url: string): Promise<void> {
   await load(page, url);
   const before = await tabCount(page, "unconfirmed");
   await row(page, "assets/meadow.zip").click();
-  const file = page.locator(`${side} select[aria-label="licence file"]`);
+  const file = page.locator(`${side} button[aria-label="licence file"]`);
   await file.waitFor();
-  check((await file.locator("option").allTextContents()).map((o) => o.trim()).includes("terms.pdf"), "candidates");
-  await file.selectOption({ label: "terms.pdf" });
+  await file.click();
+  check((await page.getByRole("option").allTextContents()).map((o) => o.trim()).includes("terms.pdf"), "candidates");
+  await page.getByRole("option", { name: "terms.pdf", exact: true }).click();
   await page.locator(`${side} input[aria-label="licence label"]`).fill("CC-BY 4.0");
   const sent = page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/licence"));
   await button(page, "confirm").click();

@@ -3,9 +3,10 @@
 // confirm, or what was confirmed), and open pack pinned at the bottom. it
 // repeats nothing its row says.
 import { putLicence, putPackTags, type Licence, type PackInfo, type PackRow } from "./api";
-import { button, icon, selectField } from "./components";
+import { button, icon } from "./components";
 import { licenceLook } from "./detail";
 import { h } from "./dom";
+import { dropdown } from "./dropdown";
 import { SAMPLE_COUNT, sampleFace } from "./pack_row";
 import { renderTags } from "./tags";
 
@@ -52,12 +53,11 @@ function renderLicence(p: PackInfo, failed: (text: string) => void, confirmed: (
     return box;
   }
   const files = p.candidates ?? [];
-  const select = h("select", { "aria-label": "licence file" }, ...files.map((f) => h("option", { value: f }, f)), h("option", { value: "" }, "no licence file"));
+  const select = dropdown({ label: "licence file", options: [...files.map((f) => ({ value: f, label: f })), { value: "", label: "no licence file" }], onChange: () => link() });
   const label = h("input", { type: "text", "aria-label": "licence label", placeholder: "label" });
   const read = h("span", { class: "licence-read" });
   // the file chosen can be read before it is confirmed.
   const link = () => read.replaceChildren(...(select.value === "" ? [] : [rawLink(p, select.value, "candidate-file", icon("open"))]));
-  select.addEventListener("change", link);
   link();
   // confirm is disabled while its PUT is out, so it is sent once.
   const confirm = button("confirm-licence", "confirm", () => {
@@ -76,7 +76,7 @@ function renderLicence(p: PackInfo, failed: (text: string) => void, confirmed: (
       },
     );
   });
-  box.append(h("div", { class: "licence-choice" }, selectField(select), read), h("div", { class: "licence-choice" }, h("span", { class: "field frame" }, label), confirm));
+  box.append(h("div", { class: "licence-choice" }, select.element, read), h("div", { class: "licence-choice" }, h("span", { class: "field frame" }, label), confirm));
   return box;
 }
 

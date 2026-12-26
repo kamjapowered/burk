@@ -1,5 +1,5 @@
 // components.ts: the small parts several screens share: the glyphs, a
-// button, a select's field and an in-app link. a glyph is
+// button and an in-app link. a glyph is
 // one colour, drawn in the text's (a css mask over currentColor); a sprite
 // keeps its own colours. both are /sprites/<name>.svg, set by style.css,
 // never an <img>: an img in a slot is the asset's own thumbnail.
@@ -42,11 +42,6 @@ export function button(cls: string, text: string, run: () => void): HTMLButtonEl
 // iconButton is a square framed button named name, showing face.
 export function iconButton(cls: string, name: string, face: Node, run: () => void): HTMLButtonElement {
   return h("button", { type: "button", class: `${cls} icon-button frame`, "aria-label": name, title: name, onclick: () => run() }, face);
-}
-
-// selectField is select in a field's frame, its arrow after it.
-export function selectField(select: HTMLSelectElement): HTMLElement {
-  return h("span", { class: "field frame select-field" }, select, h("span", { class: "field-arrow", "aria-hidden": "true" }, "▾"));
 }
 
 // plainClick says a click is the app's: the primary button with no

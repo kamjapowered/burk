@@ -7,7 +7,7 @@
 //	buttons by name: expand, collapse, play/pause, loop, copy, put in bag,
 //	take out, add tags, remove <tag>
 //	toolbar: .scale, .time, input.sample-input[aria-label="sample text"],
-//	select[aria-label=clip]; a refused edit is said in a [role="alert"] toast
+//	button[aria-label=clip]; a refused edit is said in a [role="alert"] toast
 import type { Page } from "playwright-core";
 import { boxOf, button, check, eq, hitID, pick, run, zone } from "./inventory_page";
 
@@ -138,9 +138,11 @@ async function model(page: Page, url: string): Promise<void> {
   const id = await hitID(url, "clips", "clips.glb");
   await pick(page, url, "clips", id);
   await page.waitForSelector(`${part("preview")} canvas`);
-  const clip = page.locator(`${part("toolbar")} select[aria-label="clip"]`);
+  const clip = page.locator(`${part("toolbar")} button[aria-label="clip"]`);
   await clip.waitFor();
-  eq((await clip.locator("option").allTextContents()).map((o) => o.trim()), ["Idle", "Walk"], "clips");
+  await clip.click();
+  eq((await page.getByRole("option").allTextContents()).map((o) => o.trim()), ["Idle", "Walk"], "clips");
+  await clip.click();
   await page.locator(`${part("toolbar")} button.play`).waitFor();
   await button(page, "loop").waitFor();
   await page.waitForFunction((s) => [...document.querySelectorAll(s)].some((m) => m.textContent?.trim() === "2 clips"), `${part("identity")} .mark`);

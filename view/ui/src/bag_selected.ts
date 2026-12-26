@@ -5,8 +5,9 @@
 // it has no conflict. the row clicked last is selected, else the first.
 import { asset, exportPlan, games, type ExportPlan, type Games } from "./api";
 import { numberText } from "./bar";
-import { button, selectField } from "./components";
+import { button } from "./components";
 import { h } from "./dom";
+import { dropdown } from "./dropdown";
 import { sidebar } from "./side";
 import { RESULTS_ID } from "./tabs";
 import { bagFolder, chooseGame, chosenGame, emptySelection, removeFromSelection, selectedIDs, setBagFolder, type SelectionStore } from "./tray";
@@ -41,7 +42,12 @@ export function createSelected(opts: SelectedOptions): Selected {
   const count = h("h2", { class: "count" });
   const list = h("div", { class: "tray-items" });
   const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, count, list);
-  const picker = h("select", { "aria-label": "game" });
+  const picker = dropdown({ label: "game", options: [], onChange: (value) => {
+    game = value;
+    chooseGame(store, game);
+    drawPath();
+    plan();
+  } });
   const gamePath = h("p", { class: "tray-path" });
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
   // trimming is strip silence: the saved default until pressed here.
@@ -62,7 +68,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   });
   const side = sidebar();
   side.append(h("section", { class: "tray" },
-    h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)),
+    h("label", { class: "tray-field" }, h("span", {}, "game"), picker.element),
     gamePath,
     h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)),
     strip,
@@ -116,8 +122,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   function drawGames(): void {
     const names = held === null || held instanceof Error ? [] : held.games;
     game = chosenGame(store, names);
-    picker.replaceChildren(h("option", { value: "" }, names.length === 0 ? "no game" : "choose a game"), ...names.map((g) => h("option", { value: g }, g)));
-    picker.value = game;
+    picker.setOptions([{ value: "", label: names.length === 0 ? "no game" : "choose a game" }, ...names.map((g) => ({ value: g, label: g }))], game);
     drawPath();
   }
 
@@ -198,12 +203,6 @@ export function createSelected(opts: SelectedOptions): Selected {
     plan();
   }
 
-  picker.addEventListener("change", () => {
-    game = picker.value;
-    chooseGame(store, game);
-    drawPath();
-    plan();
-  });
   // enter sends the folder, and so does leaving it: once for the two.
   const sendFolder = () => {
     if (folder.value.trim() === bagFolder(store)) return;

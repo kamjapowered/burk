@@ -4,7 +4,7 @@
 // and the clip's select. it never imports three.js: the bundle is fetched
 // when the first model is opened (decisions/0031).
 import type { Asset } from "./api";
-import { selectField } from "./components";
+import { dropdown } from "./dropdown";
 import { h } from "./dom";
 import type { Viewer, ViewerHooks } from "./viewer";
 import type { ModelScene } from "./viewer3d";
@@ -50,12 +50,11 @@ function fillControls(place: HTMLElement, scene: ModelScene): Play {
   });
   place.append(play.element, loopButton(true, (on) => scene.loop(on)));
   if (scene.clips.length > 1) {
-    const select = h("select", { class: "clip-select", "aria-label": "clip" }, ...scene.clips.map((name, i) => h("option", { value: String(i) }, name)));
-    select.addEventListener("change", () => {
-      scene.select(select.selectedIndex);
+    const select = dropdown({ label: "clip", className: "clip-select", options: scene.clips.map((name, i) => ({ value: String(i), label: name })), onChange: (value) => {
+      scene.select(Number(value));
       play.show(scene.playing);
-    });
-    place.append(selectField(select));
+    } });
+    place.append(select.element);
   }
   play.show(scene.playing);
   return play;

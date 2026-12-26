@@ -9,7 +9,7 @@
 //	section.asset .viewer.model canvas   the webgl viewport
 //	section.asset button.play            only with clips, under the viewer: named
 //	                                     "play", or "pause" while playing
-//	section.asset select[aria-label=clip]  only with clips: an option per clip
+//	section.asset button[aria-label=clip]  only with clips: an option per clip
 //	[role="alert"]               the error line
 //
 // scenarios: lazy, shown, orbit, broken, clips, bones, single, leave, loading.
@@ -21,7 +21,7 @@ const PACK = "assets/models3d";
 const VIEWER = "section.asset .viewer.model";
 const CANVAS = `${VIEWER} canvas`;
 const SIDEBAR = "aside.side .viewer.model canvas";
-const CLIP = 'section.asset select[aria-label="clip"]';
+const CLIP = 'section.asset button[aria-label="clip"]';
 const PLAY = "section.asset button.play";
 const BUNDLE = "/static/viewer3d.js";
 
@@ -238,8 +238,9 @@ async function clipsOf(page: Page, name: string): Promise<Clips> {
   await open(page, name);
   await drawn(page, name);
   await page.waitForSelector(CLIP);
-  const options = (await page.locator(`${CLIP} option`).allTextContents()).map((o) => o.trim());
-  await page.selectOption(CLIP, { label: "Walk" });
+  await page.locator(CLIP).click();
+  const options = (await page.getByRole("option").allTextContents()).map((o) => o.trim());
+  await page.getByRole("option", { name: "Walk", exact: true }).click();
   if ((await button(page)) === "pause") await page.locator(PLAY).click();
   await page.waitForTimeout(200);
   const first = await picture(page);
@@ -251,7 +252,8 @@ async function clipsOf(page: Page, name: string): Promise<Clips> {
   await page.locator(PLAY).click();
   await page.waitForTimeout(200);
   const walk = await picture(page);
-  await page.selectOption(CLIP, { label: "Idle" });
+  await page.locator(CLIP).click();
+  await page.getByRole("option", { name: "Idle", exact: true }).click();
   return { name, options, held, advanced, clicked, switched: await changed(page, walk.bytes) };
 }
 

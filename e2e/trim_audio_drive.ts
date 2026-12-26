@@ -55,7 +55,8 @@ async function openBag(page: Page, url: string, id: string): Promise<void> {
     sessionStorage.setItem("burk.selection", JSON.stringify([id]));
   }, id);
   await page.goto(url + "/bag");
-  await page.locator(`${sidebar} select[aria-label="game"]`).selectOption("demo");
+  await page.locator(`${sidebar} button[aria-label="game"]`).click();
+  await page.getByRole("option", { name: "demo", exact: true }).click();
 }
 
 const outcome = (page: Page, want: string) => page.locator(".tray-item .outcome").filter({ hasText: new RegExp(`^${want}$`) }).waitFor();
