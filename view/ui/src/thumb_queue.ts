@@ -6,18 +6,25 @@ import type { ModelFormat } from "./model_load";
 import { BUNDLE } from "./model_viewer";
 
 const MAX_THUMB_BYTES = 32 * 1024 * 1024;
+
 interface Job {
   asset: Asset;
   format: ModelFormat;
-  places: Node[];
+  places: Node[]; // who waits: with none left in the page, it is not drawn
   done: Promise<boolean>;
   finish: (made: boolean) => void;
   controller: AbortController;
 }
+
+// ThumbQueue is the app's one maker of model thumbnails.
 export interface ThumbQueue {
+  // make draws and puts the thumbnail of a, shown at place, and says whether
+  // burk serve now holds it.
   make(a: Asset, format: ModelFormat, place: Node): Promise<boolean>;
+  // keep puts png, already drawn, as the thumbnail of the model with id.
   keep(id: string, png: Blob): Promise<void>;
 }
+
 type Snapshot = (data: ArrayBuffer, format: ModelFormat) => Promise<Blob>;
 interface Options {
   delay?: number;
@@ -25,9 +32,11 @@ interface Options {
   fetch?: typeof fetch;
   keep?: (id: string, png: Blob) => Promise<void>;
 }
+
 export function createThumbQueue(options: Options = {}): ThumbQueue {
-  const jobs = new Map<string, Job>();
+  const jobs = new Map<string, Job>(); // waiting or being drawn, by id
   const waiting: Job[] = [];
+  // failed are the models that gave no thumbnail: not tried again until reload.
   const failed = new Set<string>();
   let active: Job | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +58,7 @@ export function createThumbQueue(options: Options = {}): ThumbQueue {
     if (jobs.get(job.asset.id) === job) jobs.delete(job.asset.id);
     job.finish(made);
   }
+  // Defer starting work until scroll bursts settle (and tiles finish mounting).
   function schedule(): void {
     clearTimeout(timer);
     timer = setTimeout(next, options.delay ?? 120);
