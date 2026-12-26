@@ -24,13 +24,14 @@ the index is a cache (`decisions/0002`): no migrations. the schema version is `P
   "roots": ["~/piwa/kamjapowered/assets"],
   "games": "~/piwa/kamjapowered/games",
   "theme": "system",
-  "hide_dotfiles": false
+  "hide_dotfiles": true,
+  "audio_trim_db": -40
 }
 ```
 
 a root's name is its folder's name and must be unique.
 
-`hide_dotfiles` (default `false`) excludes paths with dot-prefixed names inside a root or zip, including nested zips. the `.` and `..` path segments are navigation markers. paths above a root do not affect it. `--root` uses the same setting.
+`hide_dotfiles` (default `true`) excludes paths with dot-prefixed names or `__MACOSX` segments inside a root or zip, including nested zips. the `.` and `..` path segments are navigation markers. paths above a root do not affect it. `--root` uses the same setting.
 
 `.glb` and `.fbx` thumbnails are rendered in the browser and cached in `~/.cache/burk/thumbs/<crc32>-<size>.png` (`decisions/0032`).
 
@@ -44,7 +45,7 @@ a root's name is its folder's name and must be unique.
 ## indexing
 
 - every command first stats the roots and re-indexes only what changed, by size and mtime (`decisions/0004`). `burk index` does the same and prints what changed; `--full` reads every pack again and replaces the index in one transaction.
-- the index stores the `hide_dotfiles` value it was built with (`Version` 13). a changed value forces a full rebuild on the next command; saving it in `settings` rebuilds the running server's index before the response. the new rows and the filter commit together. refreshes read the current setting under the index lock.
+- the index stores the `hide_dotfiles` value it was built with (`Version` 14). a changed value forces a full rebuild on the next command; saving it in `settings` rebuilds the running server's index before the response. the new rows and the filter commit together. refreshes read the current setting under the index lock.
 - the index mirrors the roots of the run: a pack not under them is removed.
 - a changed pack is listed from the zip's table of contents, with no extraction; a nested zip is read whole into memory. rows are replaced per pack in one transaction.
 - a zip that cannot be read, nested or not, is a pack with no assets, its size, mtime and an `error` (`decisions/0029`). the run that reads it warns on stderr; it is read again when its size or mtime changes. any other error (permissions, the disk) still stops the run. writing an unreadable zip removes the packs nested in it in the same transaction.
