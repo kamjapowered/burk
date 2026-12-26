@@ -4,6 +4,7 @@
 import type { Asset } from "./api";
 import { iconButton, pixelIcon } from "./components";
 import { h } from "./dom";
+import { DEFAULT_TRIM_DB, trimThreshold } from "./trim_default";
 import type { Viewer, ViewerHooks } from "./viewer";
 import { loopButton, playButton } from "./viewer_controls";
 import { askRefusal, barsPath, loadPeaks, SoundRefused, tooLarge } from "./waveform";
@@ -14,12 +15,13 @@ export function clockText(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// audioViewer plays raw, or with trim pressed raw?trim=1; a sound that does not play says so to failed. the
+// audioViewer plays raw, or with trim pressed raw?trim=1&db=N; a sound that does not play says so to failed. the
 // bars are a flat line until the sound is decoded, and stay so when it
 // cannot be: it may still play.
 export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   let trimmed = hooks.trim?.on() ?? false;
-  const source = () => (trimmed ? `${raw}?trim=1` : raw);
+  let db = hooks.trim?.db() ?? DEFAULT_TRIM_DB;
+  const source = () => (trimmed ? `${raw}?trim=1&db=${db}` : raw);
   const audio = h("audio", { src: source(), preload: "metadata" });
   // loading is the peaks' fetch of the source now played.
   let loading = new AbortController();
@@ -102,7 +104,7 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
     const whole = !trimmed;
     const cut = (peaks: number[]) => {
       observer = new ResizeObserver(() => {
-        wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+        if (!signal.aborted) wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
     };
@@ -123,10 +125,14 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
 
   const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => use(!trimmed));
   trim.setAttribute("aria-pressed", String(trimmed));
-  const use = (on: boolean) => {
-    if (on === trimmed) return;
+  const threshold = trimThreshold(db, (next) => use(trimmed, next));
+  const use = (on: boolean, next = db) => {
+    const previous = source();
     trimmed = on;
+    db = next;
+    threshold.value = String(db);
     trim.setAttribute("aria-pressed", String(on));
+    if (previous === source()) return;
     drop();
     stop();
     audio.pause();
@@ -140,7 +146,7 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
-    controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trim, time),
+    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trim, threshold.element, time),
     leave(): void {
       unwatch?.();
       drop();

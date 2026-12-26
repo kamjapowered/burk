@@ -29,7 +29,11 @@ func newExport() *cobra.Command {
 	dryRun := c.Flags().Bool("dry-run", false, "print the plan and write nothing")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	trim := c.Flags().Bool("trim", false, "cut leading and trailing silence off audio assets; unset, strip_audio_silence in config.json says")
+	trimDB := c.Flags().Int("trim-db", model.DefaultAudioTrimDB, "silence threshold in dB (-50, -40, -36, -30); unset, audio_trim_db in config.json says")
 	c.RunE = func(c *cobra.Command, args []string) error {
+		if err := model.CheckAudioTrimDB(*trimDB); err != nil {
+			return fmt.Errorf("--trim-db: %w", err)
+		}
 		game, games, err := gameFolder(args[0])
 		if err != nil {
 			return err
@@ -44,6 +48,10 @@ func newExport() *cobra.Command {
 		}
 		if !c.Flags().Changed("trim") {
 			req.Trim = cfg.StripAudioSilence
+		}
+		req.TrimDB = cfg.AudioTrimDB
+		if c.Flags().Changed("trim-db") {
+			req.TrimDB = *trimDB
 		}
 		paths, err := rootPaths("")
 		if err != nil {

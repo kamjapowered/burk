@@ -75,8 +75,8 @@ CREATE TABLE generation (n INTEGER NOT NULL);
 
 -- the filter used for the last complete index: a different setting requires
 -- reading all packs again, even if their stamps have not changed.
-CREATE TABLE index_settings (hide_dotfiles INTEGER NOT NULL);
-INSERT INTO index_settings (hide_dotfiles) VALUES (0);
+CREATE TABLE index_settings (hide_dotfiles INTEGER NOT NULL DEFAULT 1);
+INSERT INTO index_settings DEFAULT VALUES;
 
 -- search: the file's name, its folders, its pack's name, the unified tags
 -- (derived + owner, decisions/0034), and the text of its embedded tags. the

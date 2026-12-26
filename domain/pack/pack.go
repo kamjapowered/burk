@@ -116,14 +116,14 @@ func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
 
 // Options are what a scan leaves out.
 type Options struct {
-	HideDotfiles bool // every path with a dot-prefixed name
+	HideDotfiles bool // paths with dot-prefixed names or macOS metadata
 }
 
-// IsDotPath reports whether a path has a dot-prefixed name. Zip paths may
+// IsDotPath reports whether a path has a dot-prefixed or __MACOSX name. Zip paths may
 // contain navigation segments, which are not names of hidden files.
 func IsDotPath(p string) bool {
 	for segment := range strings.SplitSeq(p, "/") {
-		if len(segment) > 1 && segment[0] == '.' && segment != ".." {
+		if segment == "__MACOSX" || len(segment) > 1 && segment[0] == '.' && segment != ".." {
 			return true
 		}
 	}

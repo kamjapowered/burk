@@ -56,11 +56,20 @@ section.asset > .panel.frame {
   max-width: 320px;
 }
 
+.viewer-controls .trim-threshold {
+  flex: 0 0 auto;
+}
+
 .viewer-controls :is(.scale, .time) {
   font: var(--ui);
   color: var(--muted);
   white-space: nowrap;
 }
+
+/* Leave room for all four icon buttons and the time in the 300 px sidebar. */
+.chosen .audio-controls { gap: 4px; }
+.chosen .audio-controls .trim-threshold { gap: 4px; padding: 0 6px; }
+.chosen .audio-controls .time { font: var(--body); }
 
 /* a sound's waveform: a flat line until its bars are cut (waveform.ts), the
    part played --accent. it fills the viewer, all of it a place to seek. */

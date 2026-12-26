@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"burk/domain/model"
 	"burk/domain/service"
 )
 
@@ -48,6 +49,20 @@ func (s *server) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sreq := service.ExportRequest{Game: req.Game, DryRun: req.DryRun, Trim: req.Trim, Folders: map[string]string{}}
+	if req.TrimDB != nil {
+		if err := model.CheckAudioTrimDB(*req.TrimDB); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		sreq.TrimDB = *req.TrimDB
+	} else if req.Trim {
+		db, err := s.audioTrimDB()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		sreq.TrimDB = db
+	}
 	for _, it := range req.Items {
 		sreq.IDs = append(sreq.IDs, it.ID)
 		if it.To != "" {

@@ -29,6 +29,9 @@ func normalizeSettings(v Settings) Settings {
 	if v.Theme == "" {
 		v.Theme = "system"
 	}
+	if v.AudioTrimDB == 0 {
+		v.AudioTrimDB = model.DefaultAudioTrimDB
+	}
 	return v
 }
 
@@ -36,6 +39,16 @@ func (s *server) readSettings() (Settings, error) {
 	s.settingsMu.RLock()
 	defer s.settingsMu.RUnlock()
 	return s.settings.Read()
+}
+
+// audioTrimDB reads the current saved threshold, including changes made
+// since serve started. A handler without settings uses the default.
+func (s *server) audioTrimDB() (int, error) {
+	if s.settings == nil {
+		return model.DefaultAudioTrimDB, nil
+	}
+	v, err := s.readSettings()
+	return normalizeSettings(v).AudioTrimDB, err
 }
 
 func (s *server) writeSettings(v Settings) error {
@@ -58,8 +71,12 @@ func (s *server) getSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
-	var v Settings
+	v := Settings{HideDotfiles: true, AudioTrimDB: model.DefaultAudioTrimDB}
 	if err := json.NewDecoder(r.Body).Decode(&v); err != nil {
+		writeError(w, 400, err)
+		return
+	}
+	if err := model.CheckAudioTrimDB(v.AudioTrimDB); err != nil {
 		writeError(w, 400, err)
 		return
 	}

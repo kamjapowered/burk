@@ -19,7 +19,14 @@ func (x *Index) WithTrimmer(trimmer port.AudioTrimmer) *Index {
 // TrimmedRaw is RawAsset with an audio asset's silence cut; any other asset
 // is RawAsset's. the trimmed bytes are kept in the cache beside the pack's,
 // so seeking does not trim again.
-func (x *Index) TrimmedRaw(roots []model.Root, a model.Asset) (Raw, error) {
+func (x *Index) TrimmedRaw(roots []model.Root, a model.Asset, thresholds ...int) (Raw, error) {
+	db := model.DefaultAudioTrimDB
+	if len(thresholds) > 0 && thresholds[0] != 0 {
+		db = thresholds[0]
+	}
+	if err := model.CheckAudioTrimDB(db); err != nil {
+		return Raw{}, err
+	}
 	if a.Kind != model.KindAudio {
 		return x.rawOf(roots, a)
 	}
@@ -28,12 +35,12 @@ func (x *Index) TrimmedRaw(roots []model.Root, a model.Asset) (Raw, error) {
 		if err != nil {
 			return nil, err
 		}
-		return x.trim(a, data)
+		return x.trim(a, data, db)
 	}
 	var data []byte
 	var err error
 	if x.cache != nil {
-		data, err = x.cache.Get(cacheKey(a)+"\x00trimmed", load)
+		data, err = x.cache.Get(fmt.Sprintf("%s\x00trimmed:%d", cacheKey(a), db), load)
 	} else {
 		data, err = load()
 	}
@@ -44,11 +51,11 @@ func (x *Index) TrimmedRaw(roots []model.Root, a model.Asset) (Raw, error) {
 }
 
 // trim returns data, a's bytes, with its silence cut.
-func (x *Index) trim(a model.Asset, data []byte) ([]byte, error) {
+func (x *Index) trim(a model.Asset, data []byte, db int) ([]byte, error) {
 	if x.trimmer == nil {
 		return nil, errors.New("no audio trimmer")
 	}
-	return x.trimmer.Trim(a.Path, data, 0)
+	return x.trimmer.Trim(a.Path, data, db)
 }
 
 // trimmedAssets returns the locators of the assets of selection that req
@@ -88,7 +95,7 @@ func unrecorded(selection []model.Asset, to string, folders map[string]string, t
 
 // trimmedSums returns the size and crc32 of each of assets trimmed, by
 // locator.
-func (x *Index) trimmedSums(roots []model.Root, assets []model.Asset) (map[string]model.FileSum, error) {
+func (x *Index) trimmedSums(roots []model.Root, assets []model.Asset, db int) (map[string]model.FileSum, error) {
 	if len(assets) == 0 {
 		return nil, nil
 	}
@@ -99,7 +106,7 @@ func (x *Index) trimmedSums(roots []model.Root, assets []model.Asset) (map[strin
 	defer src.close()
 	sums := map[string]model.FileSum{}
 	for _, a := range assets {
-		data, err := x.readTrimmed(src, a)
+		data, err := x.readTrimmed(src, a, db)
 		if err != nil {
 			return nil, fmt.Errorf("compare %s trimmed with the game's file: %w", a.Locator, err)
 		}
@@ -110,7 +117,7 @@ func (x *Index) trimmedSums(roots []model.Root, assets []model.Asset) (map[strin
 
 // readTrimmed returns a's bytes, checked against the index, with its silence
 // cut.
-func (x *Index) readTrimmed(src *packSource, a model.Asset) ([]byte, error) {
+func (x *Index) readTrimmed(src *packSource, a model.Asset, db int) ([]byte, error) {
 	fsys, name, err := src.file(a)
 	if err != nil {
 		return nil, err
@@ -124,16 +131,16 @@ func (x *Index) readTrimmed(src *packSource, a model.Asset) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return x.trim(a, data)
+	return x.trim(a, data, db)
 }
 
 // copyStep writes s's asset, trimmed when s says so, into s.File, and
 // returns what it wrote.
-func (x *Index) copyStep(src *packSource, game port.Game, s Step) (model.FileSum, error) {
+func (x *Index) copyStep(src *packSource, game port.Game, s Step, db int) (model.FileSum, error) {
 	if !s.Trimmed {
 		return copyAsset(src, game, s)
 	}
-	data, err := x.readTrimmed(src, s.Asset)
+	data, err := x.readTrimmed(src, s.Asset, db)
 	if err != nil {
 		return model.FileSum{}, err
 	}

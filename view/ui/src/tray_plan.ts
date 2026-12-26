@@ -7,8 +7,8 @@ import type { ExportPlan, ExportRequest, ExportStep } from "./api";
 // exportRequestOf is POST /api/export's request for ids into game, in
 // their order, each with folder as its to; "" leaves to out. trim cuts the
 // audio's silence.
-export function exportRequestOf(game: string, ids: string[], folder: string, dryRun: boolean, trim: boolean): ExportRequest {
-  return { game, items: ids.map((id) => (folder === "" ? { id } : { id, to: folder })), dry_run: dryRun, trim };
+export function exportRequestOf(game: string, ids: string[], folder: string, dryRun: boolean, trim: boolean, db?: number): ExportRequest {
+  return { game, items: ids.map((id) => (folder === "" ? { id } : { id, to: folder })), dry_run: dryRun, trim, ...(trim && db !== undefined ? { trim_db: db } : {}) };
 }
 
 // outcomeText is a step's mark: new, in game or conflict.

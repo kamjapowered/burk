@@ -14,7 +14,7 @@ import (
 // trimFFmpeg returns data, a file with extension ext, with its silence cut.
 // ffmpeg decodes it to a wav, where the sound is found by the same rule as a
 // wav's, and then encodes only those samples of the original again.
-func (t Trimmer) trimFFmpeg(ext string, data []byte) ([]byte, error) {
+func (t Trimmer) trimFFmpeg(ext string, data []byte, silence float64) ([]byte, error) {
 	bin, err := exec.LookPath(t.FFmpeg)
 	if err != nil {
 		return nil, fmt.Errorf("install ffmpeg to trim %s: %w", ext, err)
@@ -45,7 +45,7 @@ func (t Trimmer) trimFFmpeg(ext string, data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
-	from, to, ok := w.sound()
+	from, to, ok := w.sound(silence)
 	if !ok || from == 0 && to == len(w.data)/w.align {
 		return data, nil
 	}

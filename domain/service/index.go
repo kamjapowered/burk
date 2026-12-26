@@ -105,16 +105,17 @@ func (x *Index) Run(roots []model.Root, full bool) (_ Indexed, err error) {
 		return Indexed{}, err
 	}
 	defer func() { err = errors.Join(err, unlock()) }()
-	hide := false
+	stored, err := x.index.Stamps()
+	if err != nil {
+		return Indexed{}, err
+	}
+	// Without a settings reader, keep the index's current filter.
+	hide := stored.HideDotfiles
 	if x.hideDotfiles != nil {
 		hide, err = x.hideDotfiles()
 		if err != nil {
 			return Indexed{}, err
 		}
-	}
-	stored, err := x.index.Stamps()
-	if err != nil {
-		return Indexed{}, err
 	}
 	tags, err := x.readTags()
 	if err != nil {

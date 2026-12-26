@@ -52,6 +52,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
   // trimming is strip silence: the saved default until pressed here.
   let trimming = opts.inspecting.trim?.on() ?? false;
+  let trimDB = opts.inspecting.trim?.db();
   const strip = button("tray-trim", "strip silence", () => {
     useTrim(!trimming);
   });
@@ -91,9 +92,10 @@ export function createSelected(opts: SelectedOptions): Selected {
   // and export stays disabled until then.
   let exporting = false;
 
-  function useTrim(on: boolean): void {
-    if (on === trimming) return;
+  function useTrim(on: boolean, db = trimDB): void {
+    if (on === trimming && db === trimDB) return;
     trimming = on;
+    trimDB = db;
     strip.setAttribute("aria-pressed", String(on));
     // the marks are of the other mode.
     draw(null);
@@ -158,7 +160,7 @@ export function createSelected(opts: SelectedOptions): Selected {
       else say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
-    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming)).then(
+    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming, trimDB)).then(
       (p) => {
         if (mine !== planning) return;
         draw(p);
@@ -179,7 +181,7 @@ export function createSelected(opts: SelectedOptions): Selected {
     exporting = true;
     // a dry run still out is dropped: it would turn export back on.
     planning++;
-    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming)).then(
+    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming, trimDB)).then(
       (p) => {
         exporting = false;
         plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");

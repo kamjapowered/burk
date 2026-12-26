@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"burk/domain/model"
 )
 
 // Config is config.json as written, before cmd resolves its paths.
@@ -19,7 +21,7 @@ type Config struct {
 	// StripAudioSilence makes export trim audio unless told otherwise.
 	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
 	// HideDotfiles leaves dotfiles and dot-directories out of the index.
-	HideDotfiles bool `json:"hide_dotfiles,omitempty"`
+	HideDotfiles bool `json:"hide_dotfiles"`
 	AudioTrimDB  int  `json:"audio_trim_db,omitempty"`
 }
 
@@ -30,8 +32,11 @@ func ReadConfig(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("read config: %w", err)
 	}
-	var c Config
+	c := Config{HideDotfiles: true, AudioTrimDB: model.DefaultAudioTrimDB}
 	if err := json.Unmarshal(data, &c); err != nil {
+		return Config{}, fmt.Errorf("read config %s: %w", path, err)
+	}
+	if err := model.CheckAudioTrimDB(c.AudioTrimDB); err != nil {
 		return Config{}, fmt.Errorf("read config %s: %w", path, err)
 	}
 	return c, nil
@@ -39,6 +44,12 @@ func ReadConfig(path string) (Config, error) {
 
 // WriteConfig writes c as the config.json at path.
 func WriteConfig(path string, c Config) error {
+	if c.AudioTrimDB == 0 {
+		c.AudioTrimDB = model.DefaultAudioTrimDB
+	}
+	if err := model.CheckAudioTrimDB(c.AudioTrimDB); err != nil {
+		return fmt.Errorf("write config: %w", err)
+	}
 	switch c.Theme {
 	case "", "system", "dark", "light":
 	default:

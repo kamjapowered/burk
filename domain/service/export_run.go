@@ -25,7 +25,8 @@ type ExportRequest struct {
 	DryRun  bool
 	// Trim cuts the silence off the audio assets of IDs. a restore does not
 	// read it: each file is trimmed when its manifest entry says so.
-	Trim bool
+	Trim   bool
+	TrimDB int // zero uses the trimmer's default threshold
 }
 
 // ErrNoGames is what Games and Export answer when no games folder was
@@ -124,7 +125,7 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 		return nil, err
 	}
 	trimmed := trimmedAssets(selection, req, m)
-	sums, err := x.trimmedSums(roots, unrecorded(selection, to, folders, trimmed, m, disk))
+	sums, err := x.trimmedSums(roots, unrecorded(selection, to, folders, trimmed, m, disk), req.TrimDB)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +144,7 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 	}
 	// what was copied before a copy failed is still recorded; when nothing
 	// was, the manifest is left as it was.
-	written, err := x.copyNew(roots, game, steps)
+	written, err := x.copyNew(roots, game, steps, req.TrimDB)
 	if errors.Is(err, port.ErrRefused) {
 		err = as(ErrRefused, err)
 	}
@@ -166,6 +167,11 @@ func CheckExportArgs(req ExportRequest) (string, error) {
 // checkExport is CheckExportArgs, returning each asset's folder cleaned
 // too, an empty one left out.
 func checkExport(req ExportRequest) (to string, folders map[string]string, err error) {
+	if req.TrimDB != 0 {
+		if err := model.CheckAudioTrimDB(req.TrimDB); err != nil {
+			return "", nil, as(ErrRefused, err)
+		}
+	}
 	name := fs.ValidPath(req.Game) && !strings.Contains(req.Game, "/") && req.Game != "."
 	abs := path.IsAbs(req.Game) && path.Clean(req.Game) == req.Game && req.Game != "/"
 	if !name && !abs || strings.ContainsRune(req.Game, 0) {

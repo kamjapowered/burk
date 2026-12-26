@@ -858,6 +858,39 @@ function bagFace(a) {
     return h("span", { class: "bag-font" }, "Aa");
   return kindIcon(a.kind);
 }
+// view/ui/src/trim_default.ts
+var DEFAULT_TRIM_DB = -40;
+function trimThreshold(db, changed) {
+  return dropdown({
+    label: "silence threshold",
+    className: "trim-threshold",
+    value: String(db),
+    options: [-50, -40, -36, -30].map((n) => ({ value: String(n), label: `${n} dB` })),
+    onChange: (value) => changed(Number(value))
+  });
+}
+function createTrimDefault() {
+  let value = false;
+  let threshold = DEFAULT_TRIM_DB;
+  const watchers = new Set;
+  return {
+    on: () => value,
+    db: () => threshold,
+    set(on, db = threshold) {
+      if (on === value && db === threshold)
+        return;
+      value = on;
+      threshold = db;
+      for (const changed of watchers)
+        changed(on, db);
+    },
+    watch(changed) {
+      watchers.add(changed);
+      return () => void watchers.delete(changed);
+    }
+  };
+}
+
 // view/ui/src/audio_viewer.ts
 function clockText(seconds) {
   const s = Math.floor(seconds);
@@ -865,7 +898,8 @@ function clockText(seconds) {
 }
 function audioViewer(a, raw, hooks) {
   let trimmed = hooks.trim?.on() ?? false;
-  const source = () => trimmed ? `${raw}?trim=1` : raw;
+  let db = hooks.trim?.db() ?? DEFAULT_TRIM_DB;
+  const source = () => trimmed ? `${raw}?trim=1&db=${db}` : raw;
   const audio = h("audio", { src: source(), preload: "metadata" });
   let loading = new AbortController;
   const wave = h("div", { class: "wave" });
@@ -950,7 +984,8 @@ function audioViewer(a, raw, hooks) {
     const whole = !trimmed;
     const cut = (peaks) => {
       observer = new ResizeObserver(() => {
-        wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+        if (!signal.aborted)
+          wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
     };
@@ -973,11 +1008,15 @@ function audioViewer(a, raw, hooks) {
   shape();
   const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => use(!trimmed));
   trim.setAttribute("aria-pressed", String(trimmed));
-  const use = (on) => {
-    if (on === trimmed)
-      return;
+  const threshold = trimThreshold(db, (next) => use(trimmed, next));
+  const use = (on, next = db) => {
+    const previous = source();
     trimmed = on;
+    db = next;
+    threshold.value = String(db);
     trim.setAttribute("aria-pressed", String(on));
+    if (previous === source())
+      return;
     drop();
     stop();
     audio.pause();
@@ -991,7 +1030,7 @@ function audioViewer(a, raw, hooks) {
   const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
-    controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trim, time),
+    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trim, threshold.element, time),
     leave() {
       unwatch?.();
       drop();
@@ -1292,8 +1331,8 @@ function renderTags(words, opts) {
 }
 
 // view/ui/src/tray_plan.ts
-function exportRequestOf(game, ids, folder, dryRun, trim) {
-  return { game, items: ids.map((id) => folder === "" ? { id } : { id, to: folder }), dry_run: dryRun, trim };
+function exportRequestOf(game, ids, folder, dryRun, trim, db) {
+  return { game, items: ids.map((id) => folder === "" ? { id } : { id, to: folder }), dry_run: dryRun, trim, ...trim && db !== undefined ? { trim_db: db } : {} };
 }
 function outcomeText(s) {
   return s.outcome === "already there" ? "in game" : s.outcome;
@@ -1693,6 +1732,7 @@ function createSelected(opts) {
   const gamePath = h("p", { class: "tray-path" });
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
   let trimming = opts.inspecting.trim?.on() ?? false;
+  let trimDB = opts.inspecting.trim?.db();
   const strip = button("tray-trim", "strip silence", () => {
     useTrim(!trimming);
   });
@@ -1716,10 +1756,11 @@ function createSelected(opts) {
   let showing = 0;
   let planning = 0;
   let exporting = false;
-  function useTrim(on) {
-    if (on === trimming)
+  function useTrim(on, db = trimDB) {
+    if (on === trimming && db === trimDB)
       return;
     trimming = on;
+    trimDB = db;
     strip.setAttribute("aria-pressed", String(on));
     draw(null);
     plan();
@@ -1778,7 +1819,7 @@ function createSelected(opts) {
         say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
-    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming)).then((p) => {
+    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming, trimDB)).then((p) => {
       if (mine !== planning)
         return;
       draw(p);
@@ -1798,7 +1839,7 @@ function createSelected(opts) {
     run.disabled = true;
     exporting = true;
     planning++;
-    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming)).then((p) => {
+    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming, trimDB)).then((p) => {
       exporting = false;
       plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");
     }, (e) => {
@@ -2733,7 +2774,7 @@ function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
 }
 function createSettingsView(saved, failed) {
-  let value = { roots: [], games: "", theme: "system", hide_dotfiles: false };
+  let value = { roots: [], games: "", theme: "system", hide_dotfiles: true, audio_trim_db: DEFAULT_TRIM_DB };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
   const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
@@ -2762,16 +2803,19 @@ function createSettingsView(saved, failed) {
   function drawStrip() {
     strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
   }
+  const threshold = trimThreshold(DEFAULT_TRIM_DB, (db) => {
+    value.audio_trim_db = db;
+  });
   const hideDotfiles = h("button", {
     type: "button",
     class: "frame",
     onclick: () => {
-      value.hide_dotfiles = !value.hide_dotfiles;
+      value.hide_dotfiles = !(value.hide_dotfiles ?? true);
       drawHideDotfiles();
     }
   }, "hide dotfiles");
   function drawHideDotfiles() {
-    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? false));
+    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? true));
   }
   function drawTheme() {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
@@ -2801,7 +2845,7 @@ function createSettingsView(saved, failed) {
       failed(e instanceof Error ? e.message : String(e));
     });
   } }, "save");
-  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, hideDotfiles)), h("div", { class: "settings-bottom" }, save, status));
+  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, threshold.element, hideDotfiles)), h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
     rebuildIndex().then((r) => {
@@ -2834,6 +2878,7 @@ function createSettingsView(saved, failed) {
       drawRoots();
       drawTheme();
       drawStrip();
+      threshold.value = String(s.audio_trim_db ?? DEFAULT_TRIM_DB);
       drawHideDotfiles();
       save.disabled = false;
     }).catch((e) => {
@@ -3046,26 +3091,6 @@ function createWaveQueue(load = loadPeaks, capacity = CAPACITY2) {
   return { peaks, keep, want };
 }
 
-// view/ui/src/trim_default.ts
-function createTrimDefault() {
-  let value = false;
-  const watchers = new Set;
-  return {
-    on: () => value,
-    set(on) {
-      if (on === value)
-        return;
-      value = on;
-      for (const changed of watchers)
-        changed(on);
-    },
-    watch(changed) {
-      watchers.add(changed);
-      return () => void watchers.delete(changed);
-    }
-  };
-}
-
 // view/ui/src/view_state.ts
 function createSavedSettings(filterChanged) {
   const initialTheme = document.documentElement.dataset.theme;
@@ -3076,8 +3101,8 @@ function createSavedSettings(filterChanged) {
   function remember(s) {
     revision++;
     theme = s.theme;
-    trim.set(s.strip_audio_silence ?? false);
-    const hide = s.hide_dotfiles ?? false;
+    trim.set(s.strip_audio_silence ?? false, s.audio_trim_db ?? DEFAULT_TRIM_DB);
+    const hide = s.hide_dotfiles ?? true;
     const changed = hideDotfiles !== undefined && hideDotfiles !== hide;
     hideDotfiles = hide;
     if (changed)

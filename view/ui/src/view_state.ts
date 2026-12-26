@@ -5,7 +5,7 @@ import type { PacksView } from "./packs_view";
 import type { SearchPanel } from "./search";
 import { applyTheme } from "./settings_view";
 import type { Side } from "./side";
-import { createTrimDefault } from "./trim_default";
+import { createTrimDefault, DEFAULT_TRIM_DB } from "./trim_default";
 
 // The saved settings apply across routes. A filter change invalidates views
 // that may still hold assets or packs from the previous index.
@@ -18,8 +18,8 @@ export function createSavedSettings(filterChanged: () => void) {
   function remember(s: Settings): void {
     revision++;
     theme = s.theme;
-    trim.set(s.strip_audio_silence ?? false);
-    const hide = s.hide_dotfiles ?? false;
+    trim.set(s.strip_audio_silence ?? false, s.audio_trim_db ?? DEFAULT_TRIM_DB);
+    const hide = s.hide_dotfiles ?? true;
     const changed = hideDotfiles !== undefined && hideDotfiles !== hide;
     hideDotfiles = hide;
     if (changed) filterChanged();

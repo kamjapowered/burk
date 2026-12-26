@@ -7,6 +7,7 @@
 .settings-roots li { box-sizing: border-box; height: 36px; border: 2px solid var(--edge); background: var(--tile); display: flex; align-items: center; justify-content: space-between; padding: 3px 8px 3px 12px; }
 .settings-roots li + li { margin-top: 8px; }
 .settings-add, .settings-themes, .settings-defaults, .settings-bottom { display: flex; gap: 8px; align-items: center; }
+.settings-defaults { flex-wrap: wrap; }
 .settings-add button, .settings-themes button, .settings-defaults button, .settings-save { padding: 7px 12px; font: var(--ui-small); cursor: pointer; }
 .settings-themes button, .settings-defaults button { background: var(--tile); }
 .settings-themes button[aria-pressed="true"], .settings-defaults button[aria-pressed="true"], .settings-save { background: var(--accent); color: var(--on-accent); }

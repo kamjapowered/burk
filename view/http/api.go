@@ -138,7 +138,8 @@ type ExportRequest struct {
 	Items  []ExportItem `json:"items"`
 	DryRun bool         `json:"dry_run,omitempty"`
 	// Trim is burk export --trim.
-	Trim bool `json:"trim,omitempty"`
+	Trim   bool `json:"trim,omitempty"`
+	TrimDB *int `json:"trim_db,omitempty"`
 }
 
 // ExportItem is one asset of an ExportRequest: its id, and its folder.
@@ -222,8 +223,8 @@ type ShortlistDecision struct {
 
 // Settings is config.json as written: GET /api/settings's answer, and PUT
 // /api/settings's request and answer. theme is system, dark or light in an
-// answer; a request may leave it out for system, and either boolean for
-// false. Both booleans are present in every answer.
+// answer; a request may leave it out for system, strip_audio_silence for
+// false, hide_dotfiles for true and audio_trim_db for -40. All are present in answers.
 type Settings struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`
@@ -232,6 +233,7 @@ type Settings struct {
 	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
 	// HideDotfiles leaves dotfiles and dot-directories out of the index.
 	HideDotfiles bool `json:"hide_dotfiles"`
+	AudioTrimDB  int  `json:"audio_trim_db,omitempty"`
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer: what the index holds

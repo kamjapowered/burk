@@ -9,8 +9,6 @@ import (
 )
 
 const (
-	// silence is -50 dB of full scale: a sample at or below it is silent.
-	silence = 0.0031622777
 	// paddingMS is how much is kept on each side of the sound, so that its
 	// attack and decay are not clipped.
 	paddingMS = 5
@@ -42,12 +40,12 @@ type wav struct {
 }
 
 // trimWAV returns the wav in with its silence cut.
-func trimWAV(in []byte) ([]byte, error) {
+func trimWAV(in []byte, silence float64) ([]byte, error) {
 	w, err := parseWAV(in)
 	if err != nil {
 		return nil, err
 	}
-	from, to, ok := w.sound()
+	from, to, ok := w.sound(silence)
 	if !ok || from == 0 && to == len(w.data)/w.align {
 		return in, nil
 	}
@@ -126,16 +124,16 @@ func (w *wav) readFormat(format []byte) error {
 
 // sound returns the frames to keep, from up to but not including to: the
 // first loud one to the last and their padding; false when none is loud.
-func (w wav) sound() (from, to int, ok bool) {
+func (w wav) sound(silence float64) (from, to int, ok bool) {
 	frames := len(w.data) / w.align
-	for from < frames && !w.loud(from) {
+	for from < frames && !w.loud(from, silence) {
 		from++
 	}
 	if from == frames {
 		return 0, 0, false
 	}
 	to = frames
-	for !w.loud(to - 1) {
+	for !w.loud(to-1, silence) {
 		to--
 	}
 	padding := int(int64(w.rate) * paddingMS / 1000)
@@ -143,7 +141,7 @@ func (w wav) sound() (from, to int, ok bool) {
 }
 
 // loud says whether any channel of frame is above silence.
-func (w wav) loud(frame int) bool {
+func (w wav) loud(frame int, silence float64) bool {
 	b := w.data[frame*w.align : (frame+1)*w.align]
 	for ; len(b) > 0; b = b[w.width:] {
 		if math.Abs(w.sample(b)) > silence {

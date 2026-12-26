@@ -16,7 +16,7 @@ import (
 // copyNew copies each new step's asset from its pack into game, and returns
 // the sum of each file it wrote, by file, those before a failure included.
 // each pack is opened once.
-func (x *Index) copyNew(roots []model.Root, game port.Game, steps []Step) (map[string]model.FileSum, error) {
+func (x *Index) copyNew(roots []model.Root, game port.Game, steps []Step, db int) (map[string]model.FileSum, error) {
 	written := map[string]model.FileSum{}
 	if !slices.ContainsFunc(steps, func(s Step) bool { return s.Outcome == OutcomeNew }) {
 		return written, nil
@@ -30,7 +30,7 @@ func (x *Index) copyNew(roots []model.Root, game port.Game, steps []Step) (map[s
 		if s.Outcome != OutcomeNew {
 			continue
 		}
-		sum, err := x.copyStep(src, game, s)
+		sum, err := x.copyStep(src, game, s, db)
 		if err != nil {
 			return written, fmt.Errorf("export %s to %s: %w", s.Asset.Locator, s.File, err)
 		}

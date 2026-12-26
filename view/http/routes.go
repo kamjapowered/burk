@@ -189,11 +189,28 @@ func (s *server) raw(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Errorf("no asset %q", id))
 		return
 	}
-	read := s.x.RawAsset
-	if r.URL.Query().Get("trim") == "1" {
-		read = s.x.TrimmedRaw
+	query := r.URL.Query()
+	db := 0
+	if query.Has("db") {
+		db, err = strconv.Atoi(query.Get("db"))
+		if err != nil || model.CheckAudioTrimDB(db) != nil {
+			writeError(w, http.StatusBadRequest, fmt.Errorf("db %q: choose -50, -40, -36 or -30", query.Get("db")))
+			return
+		}
 	}
-	raw, err := read(s.roots, a)
+	var raw service.Raw
+	if query.Get("trim") == "1" {
+		if db == 0 {
+			db, err = s.audioTrimDB()
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, err)
+				return
+			}
+		}
+		raw, err = s.x.TrimmedRaw(s.roots, a, db)
+	} else {
+		raw, err = s.x.RawAsset(s.roots, a)
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

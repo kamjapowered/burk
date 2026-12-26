@@ -1,5 +1,6 @@
 import { clearThumbs, putSettings, rebuildIndex, settings, type Settings } from "./api";
 import { h } from "./dom";
+import { DEFAULT_TRIM_DB, trimThreshold } from "./trim_default";
 
 // applyTheme selects an explicit theme or follows the system.
 export function applyTheme(theme: string): void {
@@ -9,7 +10,7 @@ export function applyTheme(theme: string): void {
 
 // createSettingsView edits the saved settings and runs cache actions.
 export function createSettingsView(saved: (s: Settings) => void, failed: (text: string) => void): { panel: HTMLElement; side: HTMLElement; load: () => void } {
-  let value: Settings = { roots: [], games: "", theme: "system", hide_dotfiles: false };
+  let value: Settings = { roots: [], games: "", theme: "system", hide_dotfiles: true, audio_trim_db: DEFAULT_TRIM_DB };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
   const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
@@ -34,14 +35,15 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
   function drawStrip(): void {
     strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
   }
+  const threshold = trimThreshold(DEFAULT_TRIM_DB, (db) => { value.audio_trim_db = db; });
   const hideDotfiles = h("button", {
     type: "button", class: "frame", onclick: () => {
-      value.hide_dotfiles = !value.hide_dotfiles;
+      value.hide_dotfiles = !(value.hide_dotfiles ?? true);
       drawHideDotfiles();
     },
   }, "hide dotfiles");
   function drawHideDotfiles(): void {
-    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? false));
+    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? true));
   }
   function drawTheme(): void {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
@@ -74,7 +76,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
     h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
       h("div", { class: "settings-add" }, addInput, add),
       h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group,
-      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, hideDotfiles)),
+      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, threshold.element, hideDotfiles)),
     h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
@@ -109,6 +111,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
       drawRoots();
       drawTheme();
       drawStrip();
+      threshold.value = String(s.audio_trim_db ?? DEFAULT_TRIM_DB);
       drawHideDotfiles();
       save.disabled = false;
     }).catch((e: unknown) => { if (current === generation) failed(e instanceof Error ? e.message : String(e)); });
