@@ -826,8 +826,8 @@ async function readAsset(id, hint, packOf) {
 
 // view/ui/src/tags.ts
 var KIND_SET = new Set(KINDS);
-function tagHref(word, derived) {
-  if (derived && KIND_SET.has(word))
+function tagHref(word) {
+  if (KIND_SET.has(word))
     return urlOfQuery({ q: "", kind: word });
   return urlOfQuery({ q: "", tags: [word] });
 }
@@ -866,7 +866,7 @@ function renderTags(words, opts) {
       } else if (from !== undefined) {
         attrs.title = `a tag of the pack ${from}`;
       }
-      const mark = h("span", attrs, appLink(tagHref(word, Boolean(derived)), { class: "tag-search" }, opts.follow, word));
+      const mark = h("span", attrs, appLink(tagHref(word), { class: "tag-search" }, opts.follow, word));
       if (!derived && from === undefined) {
         mark.append(h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${word}`, onclick: () => edit([word], true) }, icon("remove")));
       }
@@ -1454,10 +1454,10 @@ function createSearchPanel(grid, go) {
     const next = active.includes(tag) ? active.filter((t) => t !== tag) : [...active, tag];
     go({ ...q, tag: undefined, tags: next.length > 0 ? next : undefined });
   }
-  function drawChrome(q, counts, tagCounts, total) {
+  function drawChrome(q, counts, tagCounts, total, allCount) {
     shown = q;
-    const allCount = q.kind === undefined ? total : undefined;
-    tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind }), allCount));
+    const all = allCount ?? (q.kind === undefined ? total : undefined);
+    tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind }), all));
     count.replaceChildren(headingText(q, total));
     head.replaceChildren(count, renderTagStrip(tagCounts, tagsOfQuery(q), (tag) => toggleTag(q, tag)));
   }
@@ -1467,11 +1467,11 @@ function createSearchPanel(grid, go) {
     counted(total) {
       count.replaceChildren(headingText(shown, total));
     },
-    showCounts(q, counts, tagCounts, total) {
-      drawChrome(q, counts, tagCounts, total);
+    showCounts(q, counts, tagCounts, total, allCount) {
+      drawChrome(q, counts, tagCounts, total, allCount);
     },
-    showResults(q, counts, tagCounts, total) {
-      drawChrome(q, counts, tagCounts, total);
+    showResults(q, counts, tagCounts, total, allCount) {
+      drawChrome(q, counts, tagCounts, total, allCount);
       const tags = tagsOfQuery(q);
       const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || tags.join(" "));
       panel.replaceChildren(head, total === 0 ? h("p", { class: "nothing" }, nothing) : grid);
@@ -2531,6 +2531,8 @@ function boot() {
   let gridCounts = {};
   let gridTagCounts = {};
   let gridTotal = 0;
+  const baseKey = (q) => urlOfQuery({ ...q, kind: undefined });
+  const allTotals = new Map;
   function follow(path) {
     history.pushState({ followed: true }, "", path);
     route(true);
@@ -2589,8 +2591,11 @@ function boot() {
     bar.showTokens(tokens);
   }
   function refreshCounts() {
-    if (location.pathname !== "/")
+    allTotals.clear();
+    if (location.pathname !== "/") {
+      gridPage = "";
       return;
+    }
     const mine = shown;
     const q = queryOfURL(location.search);
     search({ ...q, limit: 1 }).then((r) => {
@@ -2599,7 +2604,10 @@ function boot() {
       gridCounts = r.counts;
       gridTagCounts = r.tag_counts ?? {};
       gridTotal = r.total;
-      results.showCounts(q, gridCounts, gridTagCounts, gridTotal);
+      if (q.kind === undefined)
+        allTotals.set(baseKey(q), r.total);
+      const allCount = q.kind === undefined ? r.total : allTotals.get(baseKey(q));
+      results.showCounts(q, gridCounts, gridTagCounts, gridTotal, allCount);
     }).catch(() => {
       return;
     });
@@ -2614,7 +2622,10 @@ function boot() {
     gridCounts = first.counts;
     gridTagCounts = first.tag_counts ?? {};
     gridTotal = first.total;
-    results.showResults(q, first.counts, first.tag_counts, first.total);
+    if (q.kind === undefined)
+      allTotals.set(baseKey(q), first.total);
+    const allCount = q.kind === undefined ? first.total : allTotals.get(baseKey(q));
+    results.showResults(q, first.counts, first.tag_counts, first.total, allCount);
     await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
   function showSearch(fresh, mine) {
@@ -2624,7 +2635,8 @@ function boot() {
       bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
     if (!fresh && gridPage !== "" && gridPage === here()) {
-      results.showResults(q, gridCounts, gridTagCounts, gridTotal);
+      const allCount = q.kind === undefined ? gridTotal : allTotals.get(baseKey(q));
+      results.showResults(q, gridCounts, gridTagCounts, gridTotal, allCount);
       side.choose(grid.selectedAsset);
       spots.back(gridPage).catch(say);
       return;
@@ -2663,7 +2675,12 @@ function boot() {
     const from = gridOfState(history.state);
     const q = queryOfURL(from.slice(from.indexOf("?") + 1));
     const slot = tabsSlot();
-    const draw = (counts, total) => slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })), q.kind === undefined ? total : undefined));
+    const draw = (counts, total) => {
+      if (q.kind === undefined && total !== undefined)
+        allTotals.set(baseKey(q), total);
+      const allCount = q.kind === undefined ? total : allTotals.get(baseKey(q));
+      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })), allCount));
+    };
     if (from !== "" && from === gridPage)
       draw(gridCounts, gridTotal);
     else

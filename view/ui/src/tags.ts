@@ -27,8 +27,8 @@ export interface TagsOptions {
   follow: (path: string) => void;
 }
 
-function tagHref(word: string, derived: boolean): string {
-  if (derived && KIND_SET.has(word)) return urlOfQuery({ q: "", kind: word });
+function tagHref(word: string): string {
+  if (KIND_SET.has(word)) return urlOfQuery({ q: "", kind: word });
   return urlOfQuery({ q: "", tags: [word] });
 }
 
@@ -72,7 +72,7 @@ export function renderTags(words: TagWord[], opts: TagsOptions): HTMLElement {
       } else if (from !== undefined) {
         attrs.title = `a tag of the pack ${from}`;
       }
-      const mark = h("span", attrs, appLink(tagHref(word, Boolean(derived)), { class: "tag-search" }, opts.follow, word));
+      const mark = h("span", attrs, appLink(tagHref(word), { class: "tag-search" }, opts.follow, word));
       if (!derived && from === undefined) {
         mark.append(h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${word}`, onclick: () => edit([word], true) }, icon("remove")));
       }

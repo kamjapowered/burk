@@ -72,10 +72,14 @@ function boot(): void {
   let shown = 0;
   // gridPage is the page (pathname and search) the grid holds the hits of,
   // "" when it holds none, gridCounts, gridTagCounts and gridTotal its counts.
+  // allTotals caches the distinct all-tab total per base query (without kind)
+  // so switching to a kind tab never double-counts multi-kind assets.
   let gridPage = "";
   let gridCounts: Record<string, number> = {};
   let gridTagCounts: Record<string, number> = {};
   let gridTotal = 0;
+  const baseKey = (q: SearchQuery) => urlOfQuery({ ...q, kind: undefined });
+  const allTotals = new Map<string, number>();
 
   // follow shows the app's page at path, a new history entry; its state
   // says it was reached in the app, so collapse may go back to where it was.
@@ -145,7 +149,11 @@ function boot(): void {
   }
 
   function refreshCounts(): void {
-    if (location.pathname !== "/") return;
+    allTotals.clear();
+    if (location.pathname !== "/") {
+      gridPage = "";
+      return;
+    }
     const mine = shown;
     const q = queryOfURL(location.search);
     void search({ ...q, limit: 1 }).then((r) => {
@@ -153,7 +161,9 @@ function boot(): void {
       gridCounts = r.counts;
       gridTagCounts = r.tag_counts ?? {};
       gridTotal = r.total;
-      results.showCounts(q, gridCounts, gridTagCounts, gridTotal);
+      if (q.kind === undefined) allTotals.set(baseKey(q), r.total);
+      const allCount = q.kind === undefined ? r.total : allTotals.get(baseKey(q));
+      results.showCounts(q, gridCounts, gridTagCounts, gridTotal, allCount);
     }).catch(() => undefined);
   }
 
@@ -166,7 +176,9 @@ function boot(): void {
     gridCounts = first.counts;
     gridTagCounts = first.tag_counts ?? {};
     gridTotal = first.total;
-    results.showResults(q, first.counts, first.tag_counts, first.total);
+    if (q.kind === undefined) allTotals.set(baseKey(q), first.total);
+    const allCount = q.kind === undefined ? first.total : allTotals.get(baseKey(q));
+    results.showResults(q, first.counts, first.tag_counts, first.total, allCount);
     await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
 
@@ -176,7 +188,8 @@ function boot(): void {
     if (bar.words.value !== q.q) bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
     if (!fresh && gridPage !== "" && gridPage === here()) {
-      results.showResults(q, gridCounts, gridTagCounts, gridTotal);
+      const allCount = q.kind === undefined ? gridTotal : allTotals.get(baseKey(q));
+      results.showResults(q, gridCounts, gridTagCounts, gridTotal, allCount);
       side.choose(grid.selectedAsset);
       spots.back(gridPage).catch(say);
       return;
@@ -212,8 +225,11 @@ function boot(): void {
     const from = gridOfState(history.state);
     const q = queryOfURL(from.slice(from.indexOf("?") + 1));
     const slot = tabsSlot();
-    const draw = (counts: Record<string, number>, total?: number) =>
-      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))), q.kind === undefined ? total : undefined));
+    const draw = (counts: Record<string, number>, total?: number) => {
+      if (q.kind === undefined && total !== undefined) allTotals.set(baseKey(q), total);
+      const allCount = q.kind === undefined ? total : allTotals.get(baseKey(q));
+      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))), allCount));
+    };
     if (from !== "" && from === gridPage) draw(gridCounts, gridTotal);
     else search({ ...q, limit: 1 }).then((r) => draw(r.counts, r.total)).catch((e: unknown) => {
       if (mine === shown) say(e);

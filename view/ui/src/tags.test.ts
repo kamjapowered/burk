@@ -46,6 +46,7 @@ describe("renderTags", () => {
       renderTags(
         [
           { word: "cozy" },
+          { word: "image" },
           { word: "horror", from: "assets/sfx.zip" },
           { word: "audio", derived: true },
           { word: "sfx", derived: true },
@@ -58,22 +59,24 @@ describe("renderTags", () => {
       ),
     );
     const marks = tagMarks(root);
-    expect(marks.map((m) => m.getAttribute("data-tag"))).toEqual(["cozy", "horror", "audio", "sfx"]);
-    expect(marks.map((m) => m.getAttribute("data-derived"))).toEqual([null, null, "true", "true"]);
-    expect(marks[2].getAttribute("title")).toBe("derived tag");
+    expect(marks.map((m) => m.getAttribute("data-tag"))).toEqual(["cozy", "image", "horror", "audio", "sfx"]);
+    expect(marks.map((m) => m.getAttribute("data-derived"))).toEqual([null, null, null, "true", "true"]);
     expect(marks[3].getAttribute("title")).toBe("derived tag");
-    expect(classes(marks[2]).includes("tag-derived")).toBe(true);
-    // only own tag ("cozy") has a remove button; pack-inherited and derived do not.
+    expect(marks[4].getAttribute("title")).toBe("derived tag");
+    expect(classes(marks[3]).includes("tag-derived")).toBe(true);
+    // only own tags ("cozy", "image") have a remove button; pack-inherited and derived do not.
     const removes = (m: FakeElement) => elements(m).filter((e) => e.tagName === "button" && classes(e).includes("tag-remove"));
     expect(removes(marks[0])).toHaveLength(1);
-    expect(removes(marks[1])).toHaveLength(0);
+    expect(removes(marks[1])).toHaveLength(1);
     expect(removes(marks[2])).toHaveLength(0);
     expect(removes(marks[3])).toHaveLength(0);
-    // derived kind tag links to ?kind=audio; derived content tag links to ?tag=sfx.
+    expect(removes(marks[4])).toHaveLength(0);
+    // kind-name tags (owner or derived) link to ?kind=<kind>; other tags link to ?tag=<word>.
     const linkOf = (m: FakeElement) => elements(m).find((e) => e.tagName === "a")!;
     expect(linkOf(marks[0]).getAttribute("href")).toBe("/?q=&tag=cozy");
-    expect(linkOf(marks[2]).getAttribute("href")).toBe("/?q=&kind=audio");
-    expect(linkOf(marks[3]).getAttribute("href")).toBe("/?q=&tag=sfx");
+    expect(linkOf(marks[1]).getAttribute("href")).toBe("/?q=&kind=image");
+    expect(linkOf(marks[3]).getAttribute("href")).toBe("/?q=&kind=audio");
+    expect(linkOf(marks[4]).getAttribute("href")).toBe("/?q=&tag=sfx");
     expect(followed).toEqual([]);
   });
 
