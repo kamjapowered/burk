@@ -44,16 +44,7 @@ done: `milestones/m23.1.md` (unified tags in index, cli, and api), `milestones/m
 
 ### m24: audio silence trimming & grid waveforms (`issues/0010`, `issues/0015`, `decisions/0035`)
 
-done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli, `decisions/0035`).
-
-#### m24.2: silence-strip toggle in `burk serve` preview, export, and settings (`issues/0010`, `decisions/0035`)
-- [x] audio preview `[trim]` button (`audio_viewer.ts`, `viewer.ts`, `inspector.ts`): enabled (`aria-pressed`), initialized from `settings.strip_audio_silence`, reloads `<audio src>` and waveform peaks from `/raw/<id>?trim=1` (vs `/raw/<id>`) with abort/cleanup of in-flight fetches, and updates displayed duration from the loaded audio
-- [x] `bag` (`selected`) export toggle (`bag_selected.ts`, `tray_plan.ts`, `export.css`): `strip silence` toggle in the export sidebar (initialized from `settings.strip_audio_silence`), passes `trim` in both dry-run planning and execution `POST /api/export` calls, re-plans on toggle, and shows a clear conflict reason on mode mismatch
-- [x] `settings` default (`settings_view.ts`, `main.ts`): `defaults` → `strip audio silence` toggle wired to `GET/PUT /api/settings` (`strip_audio_silence`), propagating updated defaults to subsequent audio previews and `bag` export defaults
-- [x] `docs/design.md` updated, `docs/issues/0010-strip-audio-silence.md` closed (`status: done in m24.2`), `app.js` rebuilt via `just js`, and preview trim, export trim, and settings persistence covered by TS unit tests and Chromium E2E
-- [ ] `just check` green and `just real` green
-- [ ] the reviewer has no findings left
-- [ ] this entry says what was built, decided and deferred
+done: `milestones/m24.1.md` (leading/trailing silence trimming in backend + cli, `decisions/0035`), `milestones/m24.2.md` (silence-strip toggle in `burk serve` preview, export, and settings, closes `issues/0010`).
 
 slices remaining:
 - `m24.3`: render waveforms on audio grid tiles instead of the generic speaker icon (`issues/0015`)

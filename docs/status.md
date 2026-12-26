@@ -1,6 +1,6 @@
 # status
 
-active: `m24.2` (silence-strip toggle in `burk serve` preview, export, and settings, `issues/0010`, `decisions/0035`) — promises frozen in `docs/roadmap.md`, builder running.
+active: none — `m24.2` (silence-strip toggle in `burk serve` preview, export, and settings, `issues/0010`) is closed (`milestones/m24.2.md`). next: `m24.3` (render waveforms on audio grid tiles, `issues/0015`).
 
 ## where things are
 
@@ -14,9 +14,10 @@ active: `m24.2` (silence-strip toggle in `burk serve` preview, export, and setti
 - `m23.2` is closed (`milestones/m23.2.md`, `issues/0009`): repeatable `tag=` URL/tokens, tag-backed `assets` tabs with distinct `all` count, browsable `tag_counts` filter strip, and read-only `derived_tags` in sidebar; `just check` green (325 TS tests, 110 e2e in 21.99 s) and `just real` green on 2026-12-26.
 - `m23.3` is closed (`milestones/m23.3.md`, `issues/0018`): fixed-position non-shifting error toast stack in `burk serve` (`role="alert"`, manual `×` dismiss, 6 s auto-dismiss, dedupe, 3-toast cap), removing inline `.message` elements while keeping unreadable-pack row errors and inline status lines intact; `just check` green (328 TS tests, 111 e2e in 20.78 s) and `just real` green on 2026-12-26.
 - `m24.1` is closed (`milestones/m24.1.md`, `decisions/0035`): pure-Go PCM `.wav` + optional `ffmpeg` `.ogg`/`.mp3`/`.flac` leading/trailing silence trimming (`-50 dB`, `5 ms` pad), `burk export --trim`, `strip_audio_silence` in `config.json`/`/api/settings`, `GET /raw/{id}?trim=1`, and `POST /api/export` `trim`; `just untouched aafdfbb` clean, `just check` green (328 TS tests, 111 e2e in 20.45 s), and `just real` green on 2026-12-26.
+- `m24.2` is closed (`milestones/m24.2.md`, `issues/0010`): `[trim]` toggle in audio preview, `strip silence` toggle + mode-conflict message in `bag` export, and `strip audio silence` default in `settings`; `just check` green (336 TS tests, 114 e2e in 20.69 s), `just real` green, and reviewer `NO FINDINGS` on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
 ## open issues
 
-`0004`, `0005`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0018` closed in `m23.3`.)
+`0004`, `0005`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0018` closed in `m23.3`.)
