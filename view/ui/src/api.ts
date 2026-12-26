@@ -313,8 +313,8 @@ async function putPack(url: string, body: Licence | PackTagEdit): Promise<PackIn
 }
 
 // Settings is config.json as written: GET /api/settings's answer, and PUT
-// /api/settings's request and answer. strip_audio_silence is in every answer;
-// a request that leaves it out saves false.
+// /api/settings's request and answer. Both booleans are in every answer;
+// a request that leaves either out saves false.
 export interface Settings {
   roots: string[];
   games: string;

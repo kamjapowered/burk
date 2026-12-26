@@ -222,8 +222,8 @@ type ShortlistDecision struct {
 
 // Settings is config.json as written: GET /api/settings's answer, and PUT
 // /api/settings's request and answer. theme is system, dark or light in an
-// answer; a request may leave it out for system, and strip_audio_silence for
-// false, which an answer always holds (MarshalJSON).
+// answer; a request may leave it out for system, and either boolean for
+// false. Both booleans are present in every answer.
 type Settings struct {
 	Roots []string `json:"roots"`
 	Games string   `json:"games"`

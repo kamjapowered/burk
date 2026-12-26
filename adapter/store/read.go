@@ -98,6 +98,9 @@ func (s *Store) Paths(pack string) ([]string, error) {
 // and loose packs.
 func (s *Store) Stamps() (port.Stored, error) {
 	st := port.Stored{Packs: map[string]port.Stamp{}, Files: map[string]map[string]port.StoredFile{}}
+	if err := s.db.QueryRow(`SELECT hide_dotfiles FROM index_settings`).Scan(&st.HideDotfiles); err != nil {
+		return st, fmt.Errorf("read the indexing settings: %w", err)
+	}
 	rows, err := s.db.Query(`SELECT key, size, mtime FROM packs`)
 	if err != nil {
 		return st, fmt.Errorf("read the stamps: %w", err)

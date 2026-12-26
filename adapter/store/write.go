@@ -22,9 +22,6 @@ func (s *Store) ReplacePack(p model.Pack, assets []model.Asset) error {
 // run stopped after this write leaves none behind.
 func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	p := st.Pack
-	if st.ModTimes != nil && len(st.ModTimes) != len(st.Assets) {
-		return fmt.Errorf("index %s: %d mtimes for %d assets", p.Key, len(st.ModTimes), len(st.Assets))
-	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
@@ -42,6 +39,24 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 			return err
 		}
 	}
+	if err := insertPack(tx, st); err != nil {
+		return err
+	}
+	if err := bumpGeneration(tx); err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("index %s: commit: %w", p.Key, err)
+	}
+	return nil
+}
+
+// insertPack writes a pack into a transaction that holds no row for its key.
+func insertPack(tx *sql.Tx, st port.Stamped) error {
+	p := st.Pack
+	if st.ModTimes != nil && len(st.ModTimes) != len(st.Assets) {
+		return fmt.Errorf("index %s: %d mtimes for %d assets", p.Key, len(st.ModTimes), len(st.Assets))
+	}
 	if _, err := tx.Exec(`INSERT INTO packs (key, name, kind, path, size, mtime, assets, tags_fingerprint, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.Key, p.Name, string(p.Kind), p.Path, p.Size, unixNano(st.ModTime), len(st.Assets), st.Tags.Fingerprint, p.Error); err != nil {
 		return fmt.Errorf("index %s: %w", p.Key, err)
@@ -51,12 +66,6 @@ func (s *Store) ReplaceStamped(st port.Stamped) (err error) {
 	}
 	if _, err := tx.Exec(`INSERT INTO pack_kinds (pack, kind, assets) SELECT pack, kind, count(*) FROM assets WHERE pack = ? GROUP BY kind`, p.Key); err != nil {
 		return fmt.Errorf("index %s: count its kinds: %w", p.Key, err)
-	}
-	if err := bumpGeneration(tx); err != nil {
-		return fmt.Errorf("index %s: %w", p.Key, err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("index %s: commit: %w", p.Key, err)
 	}
 	return nil
 }

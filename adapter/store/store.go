@@ -18,14 +18,15 @@ import (
 
 // Version is the schema's version, kept in PRAGMA user_version. a db with
 // another version is rebuilt (decisions/0002).
-const Version = 12
+const Version = 13
 
 //go:embed schema.sql
 var schema string
 
 // Store is an open index.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 var _ port.Index = (*Store)(nil)
@@ -37,7 +38,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	if err := s.build(false); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open index %s: %w", path, err)

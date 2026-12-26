@@ -61,7 +61,7 @@ checks drive:
 | `burk serve --addr 127.0.0.1:<port>` | another port; `:0` picks a free one. any other host, `[::1]` and `0.0.0.0` included, is refused |
 | `burk serve --root <path>` | as for `burk packs` |
 | `burk index` | refreshes the index and prints `indexed <n> packs, <n> assets in <time>` (what the index holds), then one line per pack: `new  <key>`, `changed  <key>`, `removed  <key>`. a first index prints only the counts. on stderr, `kept <n> files without metadata: the probe could not read them` when the run read files it could not probe. zips nested in zips are packs of their own; `.rar`, `.7z`, `.unitypackage` are listed as `archive`, never opened |
-| `burk index --full` | empties the index first and reads every pack again |
+| `burk index --full` | reads every pack again and replaces the index in one transaction |
 | `burk index --root <path>` | indexes that folder instead of the configured roots. the index mirrors the roots of the run, so the configured roots' packs are removed until the next run without `--root` |
 
 errors go to stderr with exit 1, and say what to run next (`burk packs`,
@@ -73,7 +73,7 @@ configured roots and the configured games folder.
 
 `~/.config/burk/config.json` (or under `$XDG_CONFIG_HOME`), edited by hand or in settings:
 
-    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games", "theme": "system", "strip_audio_silence": false}
+    {"roots": ["~/piwa/kamjapowered/assets"], "games": "~/piwa/kamjapowered/games", "theme": "system", "strip_audio_silence": false, "hide_dotfiles": false}
 
 `~` is expanded and relative paths resolve against the working folder. two roots
 with the same folder name are refused. under a root, every zip at any depth is a
@@ -81,6 +81,7 @@ pack, every top-level folder is a pack of its other files, and the loose files a
 the top form a pack named after the root.
 `theme` is `system` (the default), `dark` or `light`; root and games changes need a serve restart.
 `strip_audio_silence` (default `false`) makes `burk export` trim audio unless `--trim=false` is given.
+`hide_dotfiles` (default `false`) excludes files and directories with any dot-prefixed path segment inside roots and zips, including nested zips. a change rebuilds the index on the next command, including with `--root`. saving it in settings rebuilds the running index immediately.
 
 ## licences
 
@@ -150,7 +151,7 @@ of its locator (`<pack key>!/<path inside>`).
 
 click-driven, at 1440 × 900 first (`decisions/0033`). every view has the same toolbar, an inventory and a sidebar, always at the same place, and a title naming what it shows.
 
-- toolbar: the logo; the search, its pack and tag filters as tokens a click removes, and its scope; and four slots: assets, packs, the bag (its count, capped at `99+`) and settings. settings saves roots, games and theme, and offers index rebuild and thumbnail cache clearing. root and games changes take effect after restarting serve.
+- toolbar: the logo; the search, its pack and tag filters as tokens a click removes, and its scope; and four slots: assets, packs, the bag (its count, capped at `99+`) and settings. settings saves roots, games, theme, and the strip audio silence and hide dotfiles defaults, and offers index rebuild and thumbnail cache clearing. root and games changes take effect after restarting serve.
 - search: follows the typing, about 150 ms after the last key; enter searches at once, and a burst of typing is one history entry. `this view` searches within the kind, pack and tag shown, or the packs listed; `all` searches every asset. it lives in the url (`/?q=&kind=&pack=&tag=`).
 - assets (`/`): kind tabs with counts over a grid of every match, by page as it scrolls. each tab keeps its scroll and selection while the words, pack and tag stay the same. a click selects a slot, a double click expands it; ctrl, cmd or middle click opens it in a new tab.
 - its sidebar: the preview; under it, its controls; the file's name, its pack (a click filters by it), its dimensions, length, extension or clips, its size, its licence and its tags (a click filters by one, × removes it, + adds words, enter sends them); then put in bag or take out, and copy, which puts the `burk export <game> <id>` line on the clipboard (the bag's game and folder, else `<game>`, `<folder>`). a file not indexed has no tags and no actions.
@@ -162,7 +163,7 @@ click-driven, at 1440 × 900 first (`decisions/0033`). every view has the same t
 
 ## serve
 
-`GET /api/settings` reads roots, games, theme and `strip_audio_silence`; `PUT /api/settings` writes them.
+`GET /api/settings` reads roots, games, theme, `strip_audio_silence` and `hide_dotfiles`. `PUT /api/settings` writes them and rebuilds the live index when `hide_dotfiles` changes.
 `POST /api/cache/rebuild` forces a full index scan and answers pack and asset counts;
 `POST /api/cache/thumbs/clear` removes cached png thumbnails and answers the number removed.
 

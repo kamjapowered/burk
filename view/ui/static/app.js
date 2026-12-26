@@ -2456,6 +2456,17 @@ function createSettingsView(saved, failed) {
   function drawStrip() {
     strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
   }
+  const hideDotfiles = h("button", {
+    type: "button",
+    class: "frame",
+    onclick: () => {
+      value.hide_dotfiles = !value.hide_dotfiles;
+      drawHideDotfiles();
+    }
+  }, "hide dotfiles");
+  function drawHideDotfiles() {
+    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? false));
+  }
   function drawTheme() {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
   }
@@ -2484,7 +2495,7 @@ function createSettingsView(saved, failed) {
       failed(e instanceof Error ? e.message : String(e));
     });
   } }, "save");
-  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip)), h("div", { class: "settings-bottom" }, save, status));
+  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, hideDotfiles)), h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
     rebuildIndex().then((r) => {
@@ -2517,6 +2528,7 @@ function createSettingsView(saved, failed) {
       drawRoots();
       drawTheme();
       drawStrip();
+      drawHideDotfiles();
       save.disabled = false;
     }).catch((e) => {
       if (current === generation)
@@ -2754,9 +2766,17 @@ function boot() {
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
   const trim = createTrimDefault();
+  let savedHideDotfiles;
   const remember = (s) => {
     savedTheme = s.theme;
     trim.set(s.strip_audio_silence ?? false);
+    const hide = s.hide_dotfiles ?? false;
+    if (savedHideDotfiles !== undefined && savedHideDotfiles !== hide) {
+      forgetIndexedViews();
+      if (location.pathname !== "/settings")
+        route(true);
+    }
+    savedHideDotfiles = hide;
   };
   const settingsView = createSettingsView(remember, toaster.error);
   settings().then((s) => {
@@ -2804,6 +2824,18 @@ function boot() {
   let gridTotal = 0;
   const baseKey = (q) => urlOfQuery({ ...q, kind: undefined });
   const allTotals = new Map;
+  function forgetIndexedViews() {
+    gridPage = "";
+    allTotals.clear();
+    const empty = { total: 0, counts: {}, hits: [] };
+    grid.show(empty, async () => empty);
+    results.showResults({ q: "" }, {}, {}, 0);
+    listed = [];
+    packsView.show([], queryOfPacks(""));
+    listing = packs();
+    listing.catch(say);
+    side.forgetPacks();
+  }
   function follow(path) {
     history.pushState({ followed: true }, "", path);
     route(true);
@@ -3031,7 +3063,10 @@ function boot() {
   route(true);
   if (location.pathname === "/")
     bar.words.focus();
-  listing.then((p) => {
+  const asked = listing;
+  asked.then((p) => {
+    if (asked !== listing)
+      return;
     listed = p;
     showTokens();
   }).catch(say);

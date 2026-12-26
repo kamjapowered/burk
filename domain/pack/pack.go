@@ -47,12 +47,23 @@ func Find(root model.Root, fsys fs.FS) ([]model.Pack, error) {
 // the loose pack. a folder or a root with no file but zips has no pack of its
 // own.
 func Scan(root model.Root, fsys fs.FS) ([]Found, error) {
+	return ScanWith(root, fsys, Options{})
+}
+
+// ScanWith is Scan under o.
+func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
 	var found []Found
 	loose := map[string]*Found{} // top-level folder ("" for the root) → its pack
 	var order []string
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if o.HideDotfiles && p != "." && IsDotPath(p) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if d.IsDir() || !d.Type().IsRegular() {
 			return nil
@@ -108,9 +119,9 @@ type Options struct {
 	HideDotfiles bool // every path with a segment starting with "."
 }
 
-// ScanWith is Scan under o.
-func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
-	return Scan(root, fsys)
+// IsDotPath reports whether any slash-separated segment starts with a dot.
+func IsDotPath(p string) bool {
+	return strings.HasPrefix(p, ".") || strings.Contains(p, "/.")
 }
 
 // IsZip says whether the file at p is a zip, whatever the case of .zip.

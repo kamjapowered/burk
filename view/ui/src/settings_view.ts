@@ -34,6 +34,15 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
   function drawStrip(): void {
     strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
   }
+  const hideDotfiles = h("button", {
+    type: "button", class: "frame", onclick: () => {
+      value.hide_dotfiles = !value.hide_dotfiles;
+      drawHideDotfiles();
+    },
+  }, "hide dotfiles");
+  function drawHideDotfiles(): void {
+    hideDotfiles.setAttribute("aria-pressed", String(value.hide_dotfiles ?? false));
+  }
   function drawTheme(): void {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
   }
@@ -65,7 +74,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
     h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
       h("div", { class: "settings-add" }, addInput, add),
       h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group,
-      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip)),
+      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, hideDotfiles)),
     h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
@@ -100,6 +109,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
       drawRoots();
       drawTheme();
       drawStrip();
+      drawHideDotfiles();
       save.disabled = false;
     }).catch((e: unknown) => { if (current === generation) failed(e instanceof Error ? e.message : String(e)); });
   }

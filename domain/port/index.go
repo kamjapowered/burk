@@ -9,6 +9,10 @@ import (
 // Index is the store of packs and their assets, and of the stamps a refresh
 // compares: a file's size and mtime.
 type Index interface {
+	// LockRefresh serializes refreshes of the same index, including their scans.
+	LockRefresh() (unlock func() error, err error)
+	// Rebuild replaces the entire index and its filtering state in one transaction.
+	Rebuild(packs []Stamped, hideDotfiles bool) error
 	// ReplaceStamped replaces the pack's row, its stamps and all its assets,
 	// in one transaction. an id already held by another locator fails it,
 	// naming both.
@@ -38,8 +42,6 @@ type Index interface {
 	Samples(key string, n int) ([]model.Asset, error)
 	// Counts returns how many packs and assets the index holds.
 	Counts() (packs, assets int, err error)
-	// Clear empties the index.
-	Clear() error
 	// TagFingerprints returns every pack's key and the fingerprint of the
 	// tags its search terms hold: "" for none.
 	TagFingerprints() (map[string]string, error)
@@ -68,8 +70,9 @@ type Stamped struct {
 
 // Stored is what the index holds of the last refresh.
 type Stored struct {
-	Packs map[string]Stamp                 // every pack by key; a nested zip's mtime is zero
-	Files map[string]map[string]StoredFile // folder and loose packs by key, their files by path
+	HideDotfiles bool
+	Packs        map[string]Stamp                 // every pack by key; a nested zip's mtime is zero
+	Files        map[string]map[string]StoredFile // folder and loose packs by key, their files by path
 }
 
 // Stamp is what a refresh compares to tell a file changed.

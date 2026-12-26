@@ -18,7 +18,7 @@ func newIndex() *cobra.Command {
 		Args:  cobra.NoArgs,
 	}
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
-	full := c.Flags().Bool("full", false, "empty the index first and read every pack again")
+	full := c.Flags().Bool("full", false, "read every pack again and replace the index")
 	c.RunE = func(c *cobra.Command, _ []string) error {
 		start := time.Now()
 		paths, err := rootPaths(*root)

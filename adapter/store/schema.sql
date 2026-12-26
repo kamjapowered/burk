@@ -73,6 +73,11 @@ CREATE TABLE pack_tags (
 -- so a page's cursor knows whether the order it came from still holds.
 CREATE TABLE generation (n INTEGER NOT NULL);
 
+-- the filter used for the last complete index: a different setting requires
+-- reading all packs again, even if their stamps have not changed.
+CREATE TABLE index_settings (hide_dotfiles INTEGER NOT NULL);
+INSERT INTO index_settings (hide_dotfiles) VALUES (0);
+
 -- search: the file's name, its folders, its pack's name, the unified tags
 -- (derived + owner, decisions/0034), and the text of its embedded tags. the
 -- default unicode61 tokenizer splits words at _ and -. content = '' with

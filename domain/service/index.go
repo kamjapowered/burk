@@ -19,9 +19,10 @@ import (
 // Index keeps the index in step with the packs under the roots, nested zips
 // included (decisions/0004).
 type Index struct {
-	open  port.Opener
-	index port.Index
-	probe port.Prober // nil reads no metadata
+	open         port.Opener
+	index        port.Index
+	probe        port.Prober // nil reads no metadata
+	hideDotfiles bool
 	// licences holds the owner's confirmations: Info, Confirm and
 	// Unlicensed read it, so they need WithLicences.
 	licences port.Licences
@@ -51,6 +52,12 @@ func NewIndex(open port.Opener, index port.Index) *Index {
 // packs it reads, with probe.
 func (x *Index) WithProber(probe port.Prober) *Index {
 	x.probe = probe
+	return x
+}
+
+// WithHideDotfiles sets the filter to use on the next refresh.
+func (x *Index) WithHideDotfiles(hide bool) *Index {
+	x.hideDotfiles = hide
 	return x
 }
 
@@ -90,13 +97,13 @@ func (r Indexed) Wrote() bool {
 // is removed, so the index mirrors the roots of this run. a pack written
 // gets the owner's tags with it; then those of the packs it kept are
 // rewritten where tags.json changed.
-// full empties the index first.
-func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
-	if full {
-		if err := x.index.Clear(); err != nil {
-			return Indexed{}, err
-		}
+// full or a changed filter replaces the entire index atomically.
+func (x *Index) Run(roots []model.Root, full bool) (_ Indexed, err error) {
+	unlock, err := x.index.LockRefresh()
+	if err != nil {
+		return Indexed{}, err
 	}
+	defer func() { err = errors.Join(err, unlock()) }()
 	stored, err := x.index.Stamps()
 	if err != nil {
 		return Indexed{}, err
@@ -105,10 +112,15 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 	if err != nil {
 		return Indexed{}, err
 	}
-	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, tags: tags, live: map[string]bool{}}
+	full = full || stored.HideDotfiles != x.hideDotfiles
+	if full {
+		stored = port.Stored{}
+	}
+	r := &refresh{open: x.open, index: x.index, probe: x.probe, stored: stored, tags: tags,
+		live: map[string]bool{}, hideDotfiles: x.hideDotfiles, full: full}
 	r.done.First = len(stored.Packs) == 0
 	err = eachRoot(x.open, roots, func(root model.Root, fsys port.FS) error {
-		found, err := pack.Scan(root, fsys)
+		found, err := pack.ScanWith(root, fsys, pack.Options{HideDotfiles: x.hideDotfiles})
 		if err != nil {
 			return err
 		}
@@ -128,11 +140,17 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 		}
 	}
 	slices.Sort(r.done.Removed)
-	if err := x.index.RemovePacks(r.done.Removed); err != nil {
-		return Indexed{}, err
-	}
-	if err := x.retag(tags); err != nil {
-		return Indexed{}, err
+	if full {
+		if err := x.index.Rebuild(r.packs, x.hideDotfiles); err != nil {
+			return Indexed{}, err
+		}
+	} else {
+		if err := x.index.RemovePacks(r.done.Removed); err != nil {
+			return Indexed{}, err
+		}
+		if err := x.retag(tags); err != nil {
+			return Indexed{}, err
+		}
 	}
 	slices.Sort(r.done.New)
 	slices.Sort(r.done.Changed)
@@ -144,13 +162,16 @@ func (x *Index) Run(roots []model.Root, full bool) (Indexed, error) {
 // refresh is one run: what the index held before it, and the keys of the
 // packs it found.
 type refresh struct {
-	open   port.Opener
-	index  port.Index
-	probe  port.Prober
-	stored port.Stored
-	tags   map[string][]string // the owner's, written with each pack
-	live   map[string]bool
-	done   Indexed
+	open         port.Opener
+	index        port.Index
+	probe        port.Prober
+	stored       port.Stored
+	tags         map[string][]string // the owner's, written with each pack
+	live         map[string]bool
+	done         Indexed
+	hideDotfiles bool
+	full         bool
+	packs        []port.Stamped
 }
 
 // pack indexes f again when it changed, and keeps it when it did not.
@@ -246,72 +267,13 @@ func checksum(fsys fs.FS, name string) (uint32, error) {
 	return h.Sum32(), nil
 }
 
-// zip writes each zip the zip p, called name in fsys, holds as a pack of its
-// own, then p itself. mtime is the zip's on disk, zero for a nested one. p's
-// stamp is committed last: a run stopped halfway leaves the old stamp, so the
-// next run reads the zip again instead of keeping stale nested packs. a zip
-// that cannot be read is written as unreadable (decisions/0029).
-func (r *refresh) zip(fsys fs.FS, name string, p model.Pack, mtime time.Time) error {
-	z, err := r.open.OpenZip(fsys, name)
-	if err != nil {
-		return r.unreadable(p, mtime, err)
-	}
-	defer z.Close()
-	entries, err := z.Entries()
-	if err != nil {
-		return r.unreadable(p, mtime, err)
-	}
-	var assets []model.Asset
-	var nested []port.Entry
-	for _, e := range entries {
-		if pack.IsZip(e.Path) {
-			nested = append(nested, e)
-			continue
-		}
-		a := model.NewAsset(p.Key, e.Path, e.Size)
-		a.CRC32, a.HasCRC32 = e.CRC32, true
-		assets = append(assets, a)
-	}
-	for _, e := range nested {
-		inner := model.Pack{
-			Key:  p.Key + "!/" + e.Path,
-			Name: pack.ZipName(e.Path),
-			Kind: model.PackZip,
-			Path: p.Path + "!/" + e.Path,
-			Size: e.Size,
-		}
-		if err := r.zip(z, e.Path, inner, time.Time{}); err != nil {
-			return err
-		}
-	}
-	r.done.Unprobed += probeAll(r.probe, z, assets)
-	return r.write(port.Stamped{Pack: p, ModTime: mtime, Assets: assets})
-}
-
-// unreadable writes p with no assets and why it could not be read, when err
-// is a port.BadZip. any other error (permissions, the disk) stops the run:
-// its end changes neither size nor mtime, so the zip would never be tried
-// again.
-func (r *refresh) unreadable(p model.Pack, mtime time.Time, err error) error {
-	var bad *port.BadZip
-	if !errors.As(err, &bad) {
-		return fmt.Errorf("index %s: %w", p.Key, err)
-	}
-	// the opener's wrapping names the file, which p's key already does.
-	why := bad.Err
-	if cause := errors.Unwrap(why); cause != nil {
-		why = cause
-	}
-	p.Error = why.Error()
-	r.done.Unreadable = append(r.done.Unreadable, p)
-	return r.write(port.Stamped{Pack: p, ModTime: mtime})
-}
-
 // write replaces the pack in the index, with the tags that apply to it, and
 // records it as new or changed.
 func (r *refresh) write(s port.Stamped) error {
 	s.Tags = stampedTags(r.tags, s)
-	if err := r.index.ReplaceStamped(s); err != nil {
+	if r.full {
+		r.packs = append(r.packs, s)
+	} else if err := r.index.ReplaceStamped(s); err != nil {
 		return err
 	}
 	key := s.Pack.Key

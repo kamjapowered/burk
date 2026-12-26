@@ -38,9 +38,16 @@ function boot(): void {
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
   const trim = createTrimDefault();
+  let savedHideDotfiles: boolean | undefined;
   const remember = (s: Settings) => {
     savedTheme = s.theme;
     trim.set(s.strip_audio_silence ?? false);
+    const hide = s.hide_dotfiles ?? false;
+    if (savedHideDotfiles !== undefined && savedHideDotfiles !== hide) {
+      forgetIndexedViews();
+      if (location.pathname !== "/settings") route(true);
+    }
+    savedHideDotfiles = hide;
   };
   const settingsView = createSettingsView(remember, toaster.error);
   void settings().then((s) => { remember(s); if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
@@ -89,6 +96,21 @@ function boot(): void {
   let gridTotal = 0;
   const baseKey = (q: SearchQuery) => urlOfQuery({ ...q, kind: undefined });
   const allTotals = new Map<string, number>();
+
+  // A filter rebuild invalidates cached counts, hits and packs, including
+  // the grid a back navigation could otherwise restore.
+  function forgetIndexedViews(): void {
+    gridPage = "";
+    allTotals.clear();
+    const empty = { total: 0, counts: {}, hits: [] };
+    grid.show(empty, async () => empty);
+    results.showResults({ q: "" }, {}, {}, 0);
+    listed = [];
+    packsView.show([], queryOfPacks(""));
+    listing = packs();
+    void listing.catch(say);
+    side.forgetPacks();
+  }
 
   // follow shows the app's page at path, a new history entry; its state
   // says it was reached in the app, so collapse may go back to where it was.
@@ -315,7 +337,9 @@ function boot(): void {
   bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/") bar.words.focus();
-  listing.then((p) => {
+  const asked = listing;
+  asked.then((p) => {
+    if (asked !== listing) return;
     listed = p;
     showTokens();
   }).catch(say);

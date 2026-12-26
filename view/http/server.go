@@ -158,11 +158,13 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, fmt.Errorf("the app's index.html: %w", err))
 		return
 	}
+	s.refreshing.RLock()
 	if s.settings != nil {
 		if v, err := s.settings.Read(); err == nil && (v.Theme == "dark" || v.Theme == "light") {
 			b = bytes.Replace(b, []byte("<html lang=\"en\">"), []byte("<html lang=\"en\" data-theme=\""+v.Theme+"\">"), 1)
 		}
 	}
+	s.refreshing.RUnlock()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Write(b)
 }

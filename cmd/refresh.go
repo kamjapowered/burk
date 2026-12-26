@@ -15,7 +15,7 @@ import (
 )
 
 // refreshIndex opens the index and brings it in step with the packs under
-// roots (decisions/0004), emptying it first when full.
+// roots (decisions/0004), replacing it whole when full.
 func refreshIndex(roots []model.Root, full bool) (done service.Indexed, err error) {
 	err = withIndex(roots, func(x *service.Index) error {
 		done, err = x.Run(roots, full)
@@ -53,7 +53,16 @@ func withIndexOver(open port.Opener, roots []model.Root, fn func(*service.Index)
 	if err != nil {
 		return err
 	}
-	return fn(newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags).WithShortlists(shortlists))
+	config, err := configFile()
+	if err != nil {
+		return err
+	}
+	settings, err := settingsFile(config).Read()
+	if err != nil {
+		return err
+	}
+	x := newIndexServiceOver(open, st).WithLicences(licences).WithTags(tags).WithShortlists(shortlists)
+	return fn(x.WithHideDotfiles(settings.HideDotfiles))
 }
 
 // refreshThen refreshes the index from the roots of flagRoot, calls fn with
