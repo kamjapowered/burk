@@ -1,6 +1,6 @@
 # status
 
-active: none — `m23` (`m23.1`–`m23.3`) is closed (`milestones/m23.3.md`). next: `m24.1` (leading/trailing silence trimming in backend + cli, `issues/0010`).
+active: `m24.1` (leading/trailing silence trimming in backend + cli, `issues/0010`, `decisions/0035`) — promises frozen in `docs/roadmap.md`, tester running.
 
 ## where things are
 
