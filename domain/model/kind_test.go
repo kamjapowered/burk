@@ -3,6 +3,9 @@ package model
 import "testing"
 
 func TestKindOf(t *testing.T) {
+	if KindVideo != "video" {
+		t.Errorf("KindVideo = %q, want video", KindVideo)
+	}
 	cases := []struct {
 		name string
 		file string
@@ -16,6 +19,12 @@ func TestKindOf(t *testing.T) {
 		{"ogg_is_audio", "a.ogg", "audio"},
 		{"mp3_is_audio", "a.mp3", "audio"},
 		{"flac_is_audio", "a.flac", "audio"},
+		{"mp4_is_video_0", "a.mp4", KindVideo},
+		{"webm_is_video_1", "a.webm", KindVideo},
+		{"mov_is_video_2", "a.mov", KindVideo},
+		{"MP4_is_video_3", "a.MP4", KindVideo},
+		{"WebM_is_video_4", "a.WebM", KindVideo},
+		{"MoV_is_video_5", "a.MoV", KindVideo},
 		{"ttf_is_a_font", "a.ttf", "font"},
 		{"otf_is_a_font", "a.otf", "font"},
 		{"glb_is_a_model", "a.glb", "model"},

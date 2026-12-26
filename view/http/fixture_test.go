@@ -103,6 +103,11 @@ func (o countingOpener) OpenZip(fsys fs.FS, name string) (port.Zip, error) {
 func newServed(t *testing.T, static fs.FS) served {
 	t.Helper()
 	root, files := writeServeRoot(t, t.TempDir())
+	return serveRoot(t, root, files, static)
+}
+
+func serveRoot(t *testing.T, root string, files map[string][]byte, static fs.FS) served {
+	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "index.db"))
 	if err != nil {
 		t.Fatalf("open the index: %v", err)

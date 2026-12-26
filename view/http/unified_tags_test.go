@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"burk/adapter/conf"
-	"burk/domain/model"
 	httpview "burk/view/http"
 )
 
@@ -84,8 +83,8 @@ func TestUnifiedTags(t *testing.T) {
 		if res.TagCounts["sfx"] != 4 {
 			t.Errorf("tag_counts[sfx] = %d, want 4 (full: %v)", res.TagCounts["sfx"], res.TagCounts)
 		}
-		for _, k := range model.Kinds() {
-			if n, ok := res.TagCounts[string(k)]; ok {
+		for _, k := range []string{"image", "audio", "video", "model", "animation", "font", "other"} {
+			if n, ok := res.TagCounts[k]; ok {
 				t.Errorf("tag_counts included kind tag %q = %d", k, n)
 			}
 		}

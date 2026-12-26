@@ -24,7 +24,7 @@ function json(body: unknown, status = 200): Response {
 
 const page: SearchResult = {
   total: 3,
-  counts: { image: 2, audio: 1, font: 0, model: 0, archive: 0, other: 0 },
+  counts: { image: 2, audio: 1, font: 0, model: 0, animation: 0, video: 0, other: 0 },
   hits: [
     { id: "a1b2c3d4e5", kind: "image", pack: "assets/kenney.zip", pack_name: "kenney", path: "Sprites/door_open.png", size: 120, width: 8, height: 8 },
     { id: "f6g7h8j9k0", kind: "audio", pack: "assets/kenney.zip", pack_name: "kenney", path: "Audio/door_open.ogg", size: 900, duration_ms: 500 },

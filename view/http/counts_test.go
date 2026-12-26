@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"testing"
 
-	"burk/domain/model"
 	httpview "burk/view/http"
 )
 
@@ -38,17 +37,17 @@ func TestSearchCountsRoute(t *testing.T) {
 		want  map[string]int
 	}{
 		{"counts_hold_every_kind_zeros_included", "q=door",
-			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "archive": 0, "other": 0}},
+			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "video": 0, "animation": 0, "other": 0}},
 		{"counts_ignore_kind", "q=door&kind=audio",
-			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "archive": 0, "other": 0}},
+			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "video": 0, "animation": 0, "other": 0}},
 		{"counts_with_a_kind_none_matched_still_count_the_others", "q=door&kind=font",
-			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "archive": 0, "other": 0}},
+			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "video": 0, "animation": 0, "other": 0}},
 		{"counts_hold_past_the_limit", "q=door&limit=1",
-			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "archive": 0, "other": 0}},
+			map[string]int{"image": 2, "audio": 1, "font": 0, "model": 0, "video": 0, "animation": 0, "other": 0}},
 		{"counts_keep_the_pack", "pack=" + url.QueryEscape(kenneyKey) + "&kind=image",
-			map[string]int{"image": 3, "audio": 3, "font": 1, "model": 0, "archive": 0, "other": 1}}, // extra.zip nested in it
+			map[string]int{"image": 3, "audio": 3, "font": 1, "model": 0, "video": 0, "animation": 0, "other": 1}}, // extra.zip nested in it
 		{"no_match_counts_every_kind_0", "q=dragon",
-			map[string]int{"image": 0, "audio": 0, "font": 0, "model": 0, "archive": 0, "other": 0}},
+			map[string]int{"image": 0, "audio": 0, "font": 0, "model": 0, "video": 0, "animation": 0, "other": 0}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -56,8 +55,8 @@ func TestSearchCountsRoute(t *testing.T) {
 			if !maps.Equal(page.Counts, c.want) {
 				t.Errorf("/api/search?%s counted %v, want %v", c.query, page.Counts, c.want)
 			}
-			if len(c.want) != len(model.Kinds()) {
-				t.Fatalf("the case wants %d kinds, not every one of %v", len(c.want), model.Kinds())
+			if len(c.want) != 7 {
+				t.Fatalf("the case wants %d tab tags, want 7", len(c.want))
 			}
 		})
 	}
@@ -67,7 +66,7 @@ func TestSearchCountsRoute(t *testing.T) {
 			t.Fatalf("/api/search?q=door&limit=1 has no next page")
 		}
 		next := searchOf(t, get(t, s.h, "/api/search?q=door&limit=1&after="+url.QueryEscape(first.Next)))
-		if !maps.Equal(next.Counts, first.Counts) || len(next.Counts) != len(model.Kinds()) {
+		if !maps.Equal(next.Counts, first.Counts) || len(next.Counts) != 7 {
 			t.Errorf("the next page counted %v, want the first's %v", next.Counts, first.Counts)
 		}
 	})

@@ -1,7 +1,7 @@
 // the search screen's bar and panel: the search in the url, its words, the
 // kind tabs and the pack filter, against the fake document (testdata/fake_document.ts).
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { KINDS, type Pack, type SearchQuery } from "./api";
+import { type SearchQuery } from "./api";
 import { foundText, headingText, nothingText, numberText, queryOfURL, renderTabs, urlOfQuery } from "./bar";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
@@ -95,7 +95,8 @@ describe("the words of the search screen", () => {
 });
 
 describe("the kind tabs", () => {
-  const counts = { image: 19, audio: 5, font: 1, model: 1, archive: 1, other: 1 };
+  const counts = { image: 19, audio: 5, video: 3, model: 1, animation: 2, font: 1, other: 4 };
+  const tabNames = ["all", "image", "audio", "video", "model", "animation", "font", "other"];
 
   function tabs(root: FakeElement): FakeElement[] {
     return elements(root).filter((e) => e.tagName === "button" && classes(e).includes("tab"));
@@ -110,27 +111,27 @@ describe("the kind tabs", () => {
     expect(root.getAttribute("role")).toBe("tablist");
     expect(classes(root).includes("tabs")).toBe(true);
     const got = tabs(root);
-    expect(got.map((t) => t.getAttribute("data-kind"))).toEqual(["all", ...KINDS]);
-    expect(got.map((t) => part(t, "tab-label"))).toEqual(["all", ...KINDS]);
+    expect(got.map((t) => t.getAttribute("data-kind"))).toEqual(tabNames);
+    expect(got.map((t) => part(t, "tab-label"))).toEqual(tabNames);
     expect(got.map((t) => t.getAttribute("role"))).toEqual(got.map(() => "tab"));
     expect(got.every((t) => classes(t).includes("frame"))).toBe(true);
   });
 
   test("each tab shows its kind's count; all their sum, or allCount when given (no double-counting)", () => {
     const got = tabs(fake(renderTabs(counts, "audio", () => {})));
-    expect(got.map((t) => part(t, "tab-count"))).toEqual(["28", "19", "5", "1", "1", "1", "1"]);
-    const noDouble = tabs(fake(renderTabs(counts, undefined, () => {}, 27)));
-    expect(noDouble.map((t) => part(t, "tab-count"))).toEqual(["27", "19", "5", "1", "1", "1", "1"]);
+    expect(got.map((t) => part(t, "tab-count"))).toEqual(["35", "19", "5", "3", "1", "2", "1", "4"]);
+    const noDouble = tabs(fake(renderTabs(counts, undefined, () => {}, 34)));
+    expect(noDouble.map((t) => part(t, "tab-count"))).toEqual(["34", "19", "5", "3", "1", "2", "1", "4"]);
   });
 
   test("a kind the counts leave out counts 0", () => {
     const got = tabs(fake(renderTabs({}, undefined, () => {})));
-    expect(got.map((t) => part(t, "tab-count"))).toEqual(["0", "0", "0", "0", "0", "0", "0"]);
+    expect(got.map((t) => part(t, "tab-count"))).toEqual(["0", "0", "0", "0", "0", "0", "0", "0"]);
   });
 
   test("no kind: the all tab is selected and on, only it", () => {
     const got = tabs(fake(renderTabs(counts, undefined, () => {})));
-    expect(got.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false", "false", "false", "false"]);
+    expect(got.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false", "false", "false", "false", "false"]);
     expect(got.filter((t) => classes(t).includes("tab-on")).map((t) => t.getAttribute("data-kind"))).toEqual(["all"]);
   });
 
@@ -143,7 +144,7 @@ describe("the kind tabs", () => {
   test("a click on a kind's tab picks it", () => {
     const picked: (string | undefined)[] = [];
     const got = tabs(fake(renderTabs(counts, undefined, (k) => picked.push(k))));
-    fire(got[1 + KINDS.indexOf("audio")], "click");
+    fire(got.find((t) => t.getAttribute("data-kind") === "audio")!, "click");
     expect(picked).toEqual(["audio"]);
   });
 

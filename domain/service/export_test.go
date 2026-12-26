@@ -156,3 +156,16 @@ func TestPlanKeepsTheAsset(t *testing.T) {
 		}
 	})
 }
+
+func TestVideoExportFolder(t *testing.T) {
+	if got := KindFolder(model.KindVideo); got != "videos" {
+		t.Errorf("KindFolder(video) = %q, want videos", got)
+	}
+	for _, path := range []string{"preview.mp4", "preview.webm", "preview.mov"} {
+		a := planAsset("assets/pack.zip", "Media/"+path, 1, 10)
+		steps := Plan([]model.Asset{a}, "", model.Manifest{}, nil)
+		if len(steps) != 1 || steps[0].File != "videos/"+path {
+			t.Errorf("Plan(%s) = %+v, want videos/%s", path, steps, path)
+		}
+	}
+}

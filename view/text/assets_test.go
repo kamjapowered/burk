@@ -89,7 +89,7 @@ func TestSearchAndInfo(t *testing.T) {
 	}{
 		{"search_prints_one_line_per_hit_id_kind_meta_pack_name_path_then_how_many_more",
 			func(b *bytes.Buffer) error { return Search(b, samplePage) }, "search.txt"},
-		{"search_json_is_one_document_with_the_total_the_counts_of_every_kind_and_the_hits",
+		{"search_json_is_one_document_with_the_total_the_counts_of_every_tab_and_the_hits",
 			func(b *bytes.Buffer) error { return SearchJSON(b, samplePage) }, "search.json"},
 		{"info_of_an_image_prints_one_fact_per_line_crc32_and_size_in_pixels_included",
 			func(b *bytes.Buffer) error { return Asset(b, model.AssetInfo{Asset: sampleImage}) }, "info_image.txt"},
@@ -159,7 +159,7 @@ func TestSearchEmpty(t *testing.T) {
 			t.Errorf("SearchJSON of no hits printed %q, want \"total\": 0 and \"hits\": []", got.String())
 		}
 	})
-	t.Run("no_hits_in_json_counts_every_kind_0_not_null", func(t *testing.T) {
+	t.Run("no_hits_in_json_counts_every_tab_0_not_null", func(t *testing.T) {
 		var got bytes.Buffer
 		if err := SearchJSON(&got, model.Page{}); err != nil {
 			t.Fatalf("SearchJSON: %v", err)
@@ -170,10 +170,10 @@ func TestSearchEmpty(t *testing.T) {
 		if err := json.Unmarshal(got.Bytes(), &doc); err != nil {
 			t.Fatalf("SearchJSON of no hits printed %q: %v", got.String(), err)
 		}
-		if len(doc.Counts) != len(model.Kinds()) {
-			t.Errorf("SearchJSON of no hits printed %q, want \"counts\" holding the %d kinds", got.String(), len(model.Kinds()))
+		if len(doc.Counts) != 7 {
+			t.Errorf("SearchJSON of no hits printed %q, want \"counts\" holding seven tab tags", got.String())
 		}
-		for _, k := range model.Kinds() {
+		for _, k := range []model.Kind{"image", "audio", "video", "model", "animation", "font", "other"} {
 			if n := doc.Counts[string(k)]; n == nil || *n != 0 {
 				t.Errorf("SearchJSON of no hits printed %q, want \"counts\" with %q: 0", got.String(), k)
 			}

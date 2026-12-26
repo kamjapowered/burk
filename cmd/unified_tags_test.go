@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"burk/adapter/conf"
-	"burk/domain/model"
 	"burk/testkit"
 )
 
@@ -102,8 +101,8 @@ func TestUnifiedTags(t *testing.T) {
 		if doc.TagCounts["ui"] != 2 || doc.TagCounts["sfx"] != 1 || doc.TagCounts["medieval"] != 1 {
 			t.Errorf("burk search --json tag_counts = %v, want ui=2 sfx=1 medieval=1", doc.TagCounts)
 		}
-		for _, k := range model.Kinds() {
-			if n, ok := doc.TagCounts[string(k)]; ok {
+		for _, k := range []string{"image", "audio", "video", "model", "animation", "font", "other"} {
+			if n, ok := doc.TagCounts[k]; ok {
 				t.Errorf("burk search --json tag_counts included kind tag %q = %d", k, n)
 			}
 		}

@@ -204,8 +204,8 @@ func TestUnifiedTags(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Search all: %v", err)
 		}
-		for _, k := range model.Kinds() {
-			if n, ok := all.TagCounts[string(k)]; ok {
+		for _, k := range []string{"image", "audio", "video", "model", "animation", "font", "other"} {
+			if n, ok := all.TagCounts[k]; ok {
 				t.Errorf("TagCounts included kind tag %q = %d, want only non-kind tags", k, n)
 			}
 		}

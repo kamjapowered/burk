@@ -104,14 +104,14 @@ async function serverURL(stdout: ReadableStream<Uint8Array>): Promise<string> {
 
 // serve builds burk, writes gen's root to a temp folder and serves it, its
 // home a temp folder too: nothing of the owner's config or cache is read.
-export async function serve(): Promise<Served> {
+export async function serve(categories = false): Promise<Served> {
   const chrome = chromeBinary();
   const tmp = mkdtempSync(join(tmpdir(), "burk-e2e-"));
   const shots = mkdtempSync(join(tmpdir(), "burk-e2e-shots-"));
   const bin = join(tmp, "burk");
   const root = join(tmp, "assets");
   run(["go", "build", "-o", bin, "."]);
-  run(["go", "run", "./e2e/gen", root]);
+  run(["go", "run", "./e2e/gen", root, ...(categories ? ["--categories"] : [])]);
   const home = join(tmp, "home");
   const games = join(tmp, "games");
   for (const game of ["demo", "other"]) mkdirSync(join(games, game), { recursive: true });

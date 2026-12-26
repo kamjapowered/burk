@@ -27,8 +27,8 @@ func (fatal) Helper() {}
 func (fatal) Fatalf(format string, args ...any) { log.Fatalf("gen: "+format, args...) }
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: go run ./e2e/gen <dir>")
+	if len(os.Args) != 2 && !(len(os.Args) == 3 && os.Args[2] == "--categories") {
+		fmt.Fprintln(os.Stderr, "usage: go run ./e2e/gen <dir> [--categories]")
 		os.Exit(2)
 	}
 	dir := os.Args[1]
@@ -36,6 +36,9 @@ func main() {
 		log.Fatalf("gen: %s exists: give a folder that does not", dir)
 	}
 	write(fatal{}, dir)
+	if len(os.Args) == 3 {
+		testkit.WriteZip(fatal{}, filepath.Join(dir, "categories.zip"), testkit.Categories(fatal{})...)
+	}
 }
 
 // write builds the root at dir:
@@ -69,7 +72,7 @@ func main() {
 //	             then 1,500 wav (0.05 s), then 500 ttf, numbered on
 //
 // "pickup" finds pickup.zip's 10 (its name matches License.txt too): 4
-// image, 1 each of audio, font, model and archive, 2 other. "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
+// image, 1 each of audio, font and model, 3 other (one archive). "door" finds door_open.png, door_open.ogg and door.svg; "blip" the nested
 // zip's blip.wav; "stone" the two textures; "cell" grid.zip's 10,000,
 // "wav" its 1,500 and 4 more; "roof" kenney's and the town pack's.
 func write(t testing.TB, dir string) {

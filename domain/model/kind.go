@@ -14,6 +14,7 @@ type Kind string
 const (
 	KindImage   Kind = "image"
 	KindAudio   Kind = "audio"
+	KindVideo   Kind = "video"
 	KindFont    Kind = "font"
 	KindModel   Kind = "model"
 	KindArchive Kind = "archive"

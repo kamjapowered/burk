@@ -31,7 +31,7 @@ func (d everyJSON) ids() []string {
 }
 
 // everyCounts is writeSearchRoot's assets by kind, every kind present.
-var everyCounts = map[string]int{"image": 5, "audio": 7, "font": 1, "model": 1, "archive": 0, "other": 0}
+var everyCounts = map[string]int{"image": 5, "audio": 7, "font": 1, "model": 1, "animation": 0, "video": 0, "other": 0}
 
 // TestSearchEvery: burk search with no terms and no filter lists every
 // asset, by pack key, then path, paged like any search.

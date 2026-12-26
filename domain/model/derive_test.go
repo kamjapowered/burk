@@ -49,11 +49,11 @@ func TestDeriveTags(t *testing.T) {
 			want:      []string{"model"},
 		},
 		{
-			name:      "archive_gets_its_file_type_tag",
+			name:      "unitypackage_gets_other_archive_and_project",
 			kind:      model.KindArchive,
 			packName:  "bundle",
 			assetPath: "Extra/pack.unitypackage",
-			want:      []string{"archive"},
+			want:      []string{"archive", "other", "project"},
 		},
 		{
 			name:      "other_file_gets_its_file_type_tag",
@@ -65,22 +65,22 @@ func TestDeriveTags(t *testing.T) {
 
 		// 3D embedded metadata precedence
 		{
-			name:      "animation_only_model_with_clips_and_no_meshes_gets_animations_and_model",
+			name:      "animation_only_model_with_clips_and_no_meshes_gets_animation",
 			kind:      model.KindModel,
 			packName:  "mixamo",
 			assetPath: "Clips/walk.fbx",
 			duration:  1200 * time.Millisecond,
 			meta:      map[string]string{"clips": "Walk, Run"},
-			want:      []string{"animations", "model"},
+			want:      []string{"animation"},
 		},
 		{
-			name:      "rigged_animated_model_with_meshes_clips_and_rig_gets_animations_characters_and_model",
+			name:      "rigged_animated_model_with_meshes_clips_and_rig_gets_animation_and_characters",
 			kind:      model.KindModel,
 			packName:  "kaykit",
 			assetPath: "Models/knight.glb",
 			duration:  2 * time.Second,
 			meta:      map[string]string{"clips": "Idle, Attack", "meshes": "3", "rig": "Armature", "bones": "24"},
-			want:      []string{"animations", "characters", "model"},
+			want:      []string{"animation", "characters"},
 		},
 
 		// Audio embedded metadata and duration precedence
@@ -247,6 +247,71 @@ func TestDeriveTags(t *testing.T) {
 			if !slices.Equal(got, c.want) {
 				t.Errorf("DeriveTags(%q, %q, %q, %v, %v) = %q, want %q",
 					c.kind, c.packName, c.assetPath, c.duration, c.meta, got, c.want)
+			}
+		})
+	}
+}
+
+func TestModelTabTags(t *testing.T) {
+	cases := []struct {
+		name     string
+		duration time.Duration
+		meta     map[string]string
+		want     []string
+	}{
+		{"clips_without_duration", 0, map[string]string{"clips": "Walk"}, []string{"animation"}},
+		{"duration_without_clips", time.Millisecond, nil, []string{"animation"}},
+		{"empty_clips_and_no_duration", 0, map[string]string{"clips": "", "meshes": "1"}, []string{"model"}},
+		{"static_rigged_model", 0, map[string]string{"rig": "Armature", "bones": "2"}, []string{"characters", "model"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := model.DeriveTags(model.KindModel, "bundle", "thing.glb", c.duration, c.meta)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("derived tags = %q, want %q", got, c.want)
+			}
+		})
+	}
+	t.Run("an_animated_model_in_an_animations_folder_has_no_redundant_content_tag", func(t *testing.T) {
+		got := model.DeriveTags(model.KindModel, "Animations", "Animations/walk.glb", time.Second, map[string]string{"clips": "Walk", "meshes": "1"})
+		if !slices.Equal(got, []string{"animation"}) {
+			t.Errorf("derived tags = %q, want [animation]", got)
+		}
+	})
+}
+
+func TestArchiveAndProjectTags(t *testing.T) {
+	for _, ext := range []string{".rar", ".7z", ".unitypackage"} {
+		t.Run(ext, func(t *testing.T) {
+			path := "bundle" + strings.ToUpper(ext)
+			want := []string{"archive", "other"}
+			if ext == ".unitypackage" {
+				want = append(want, "project")
+			}
+			if got := model.DeriveTags(model.KindOf(path), "bundle", path, 0, nil); !slices.Equal(got, want) {
+				t.Errorf("derived tags for %s = %q, want %q", path, got, want)
+			}
+		})
+	}
+	for _, ext := range []string{".blend", ".psd", ".ase", ".aseprite", ".xcf", ".uasset", ".umap", ".tscn", ".tres", ".flp", ".als", ".c4d", ".max", ".mb", ".ma", ".spp", ".sbs", ".sbsar"} {
+		t.Run(ext, func(t *testing.T) {
+			path := "source" + strings.ToUpper(ext)
+			kind := model.KindOf(path)
+			if kind != model.KindOther {
+				t.Errorf("KindOf(%s) = %q, want other", path, kind)
+			}
+			if got := model.DeriveTags(kind, "bundle", path, 0, nil); !slices.Equal(got, []string{"other", "project"}) {
+				t.Errorf("derived tags for %s = %q, want [other project]", path, got)
+			}
+		})
+	}
+}
+
+func TestVideoTabTag(t *testing.T) {
+	for _, ext := range []string{".mp4", ".webm", ".mov"} {
+		t.Run(ext, func(t *testing.T) {
+			if got := model.DeriveTags(model.KindOf("sample"+ext), "bundle", "sample"+ext, 0, nil); !slices.Equal(got, []string{"video"}) {
+				t.Errorf("derived tags = %q, want [video]", got)
 			}
 		})
 	}

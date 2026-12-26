@@ -134,10 +134,10 @@ func TestSearchCounts(t *testing.T) {
 			if err := json.Unmarshal([]byte(out), &doc); err != nil {
 				t.Fatalf("burk %s printed %q: %v", strings.Join(args, " "), out, err)
 			}
-			if len(doc.Counts) != len(model.Kinds()) {
-				t.Errorf("burk %s printed %q, want counts of exactly the %d kinds", strings.Join(args, " "), out, len(model.Kinds()))
+			if len(doc.Counts) != 7 {
+				t.Errorf("burk %s printed %q, want counts of exactly seven tab tags", strings.Join(args, " "), out)
 			}
-			for _, k := range model.Kinds() {
+			for _, k := range []model.Kind{"image", "audio", "video", "model", "animation", "font", "other"} {
 				if n := doc.Counts[string(k)]; n == nil || *n != c.want[k] {
 					t.Errorf("burk %s printed\n%s\nwant counts %q: %d", strings.Join(args, " "), out, k, c.want[k])
 				}

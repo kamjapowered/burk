@@ -173,10 +173,10 @@ func TestSearchCounts(t *testing.T) {
 // sameCounts is whether got and want hold the same counts, a kind absent
 // from one being 0 in it.
 func sameCounts(got, want map[model.Kind]int) bool {
-	for _, k := range model.Kinds() {
+	for _, k := range []model.Kind{"image", "audio", "video", "model", "animation", "font", "other"} {
 		if got[k] != want[k] {
 			return false
 		}
 	}
-	return len(got) <= len(model.Kinds())
+	return len(got) <= 7
 }

@@ -263,7 +263,7 @@ func TestSearchErrors(t *testing.T) {
 		{"an_unknown_pack_says_to_run_burk_packs",
 			[]string{"click", "--pack", "dragons"}, []string{"dragons", "burk packs"}},
 		{"an_unknown_type_lists_the_kinds",
-			[]string{"click", "--type", "sound"}, []string{"sound", "image", "audio", "font", "model", "archive", "other"}},
+			[]string{"click", "--type", "sound"}, []string{"sound", "image", "audio", "video", "font", "model", "animation", "archive", "other"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
