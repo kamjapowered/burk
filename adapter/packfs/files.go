@@ -94,8 +94,9 @@ func addZip(z port.Zip, prefix string, out *[]port.Entry) error {
 }
 
 // addNested appends the files of the zip called name in fsys. it says false,
-// appending nothing, for a zip that cannot be read: the caller then compares
-// it as one file, so one broken zip does not stop a comparison.
+// appending nothing, for a zip that holds no file or cannot be read: the
+// caller then compares it as one file, so that adding or removing an empty zip
+// shows, and one broken zip does not stop a comparison.
 func addNested(fsys fs.FS, name, prefix string, out *[]port.Entry) (bool, error) {
 	z, err := (Opener{}).OpenZip(fsys, name)
 	var bad *port.BadZip
@@ -106,7 +107,9 @@ func addNested(fsys fs.FS, name, prefix string, out *[]port.Entry) (bool, error)
 		return false, err
 	}
 	defer z.Close()
-	return true, addZip(z, prefix, out)
+	before := len(*out)
+	err = addZip(z, prefix, out)
+	return len(*out) > before, err
 }
 
 // addFile appends the loose file called name in fsys, or what it holds when

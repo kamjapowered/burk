@@ -74,9 +74,9 @@ a shortlist is a named, ordered list of candidate assets for the owner to auditi
 
 ## pack diff and pack-rename
 
-- `burk diff` compares two packs by path, size and crc32, nested zips' files as `<inner.zip>!/<path>`; a nested zip that cannot be read is compared as one file. it writes nothing to the packs.
+- `burk diff` compares two packs by path, size and crc32, nested zips' files as `<inner.zip>!/<path>`; a nested zip that holds no file or cannot be read is compared as one file. it writes nothing to the packs.
 - an argument is a zip or folder on disk, which needs no config or index, or else a pack's key or name. an indexed folder or loose pack is only the files the index gives it, without its zips.
-- `burk pack-rename` moves `<old-key>` and `<old-key>!/...` in `licences.json` and `tags.json`, and `<old-key>!/...` items in `shortlists.json`, to the new key. a new key already in the first two refuses it all.
+- `burk pack-rename` moves `<old-key>` and `<old-key>!/...` in `licences.json` and `tags.json`, and `<old-key>!/...` items in `shortlists.json`, to the new key. it is all refused when one of the first two has entries to move and already holds the new key; a file with nothing to move is not checked, so a run that failed halfway can be run again. a shortlist then holding a file twice keeps it once, with its decision.
 
 ## browser state
 
