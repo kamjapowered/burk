@@ -73,3 +73,65 @@ test("least recently used face is deleted on eviction", async () => {
   expect(asked).toEqual(["burk-a", "burk-b", "burk-c"]);
   expect(deleted).toEqual(["burk-b"]);
 });
+
+test("viewer loads oversized fonts and clears a tile failure", async () => {
+  const { asked, answers } = setup();
+  const q = createFontQueue();
+  const errors: unknown[] = [];
+  const big = asset("big", FONT_MAX + 1);
+  q.want(big, place(), (error) => errors.push(error));
+  const unpin = q.pin(big.id);
+  q.want(big, place(), (error) => errors.push(error), true);
+  await settle();
+  expect(asked).toEqual(["burk-big"]);
+  answers.get("burk-big")!.resolve();
+  await settle();
+  q.want(big, place(), (error) => errors.push(error));
+  expect(Boolean(errors[0])).toBe(true);
+  expect(errors.slice(1)).toEqual([undefined, undefined]);
+  unpin();
+});
+
+test("viewer retries a failed tile and clears its failure", async () => {
+  const { asked, answers } = setup();
+  const q = createFontQueue(1);
+  q.want(asset("bad"), place(), () => undefined);
+  await settle();
+  answers.get("burk-bad")!.reject();
+  await settle();
+  q.want(asset("bad"), place(), () => undefined, true);
+  await settle();
+  expect(asked).toEqual(["burk-bad", "burk-bad"]);
+  answers.get("burk-bad")!.resolve();
+  await settle();
+  q.want(asset("other"), place(), () => undefined);
+  await settle();
+  answers.get("burk-other")!.resolve();
+  await settle();
+  q.want(asset("bad"), place(), () => undefined);
+  await settle();
+  expect(asked).toEqual(["burk-bad", "burk-bad", "burk-other", "burk-bad"]);
+});
+
+test("pins are reference counted and protect faces until released", async () => {
+  const { answers, deleted } = setup();
+  const q = createFontQueue(1);
+  const first = q.pin("a");
+  const second = q.pin("a");
+  q.want(asset("a"), place(), () => undefined, true);
+  await settle();
+  answers.get("burk-a")!.resolve();
+  await settle();
+  first(); first();
+  q.want(asset("b"), place(), () => undefined);
+  await settle();
+  answers.get("burk-b")!.resolve();
+  await settle();
+  expect(deleted).toEqual(["burk-b"]);
+  second();
+  q.want(asset("c"), place(), () => undefined);
+  await settle();
+  answers.get("burk-c")!.resolve();
+  await settle();
+  expect(deleted).toEqual(["burk-b", "burk-a"]);
+});

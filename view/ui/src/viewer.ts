@@ -28,8 +28,8 @@ export interface ViewerHooks {
 
 // Viewer is a viewer's element, .viewer.frame.<image|audio|font|model|none>,
 // its controls (null when nothing previews), and what leaving the page
-// undoes: the sound stops, the font's face, the image's observer and the
-// model's scene go.
+// undoes: the sound stops, the font's pin is released, the image's
+// observer disconnects and the model's scene goes.
 export interface Viewer {
   element: HTMLElement;
   controls: HTMLElement | null;
@@ -104,7 +104,7 @@ function imageViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   return { element: viewer, controls: h("div", { class: "viewer-controls" }, scale), leave: () => { left = true; observer?.disconnect(); } };
 }
 
-// fontViewer is, once the font loads from raw, the sample typed in its
+// fontViewer is, once the shared queue loads the font, the sample typed in its
 // control over FONT_LINES; a font that does not load says so to failed.
 function fontViewer(a: Asset, hooks: ViewerHooks): Viewer {
   const family = `burk-${a.id}`;
@@ -123,17 +123,19 @@ function fontViewer(a: Asset, hooks: ViewerHooks): Viewer {
   });
   const element = h("div", { class: "viewer frame font" });
   let left = false;
-  (hooks.fonts ?? createFontQueue()).want(a, element, (error) => {
+  const fonts = hooks.fonts ?? createFontQueue();
+  const unpin = fonts.pin(a.id);
+  fonts.want(a, element, (error) => {
     if (left) return;
     if (error !== undefined) {
       hooks.failed?.(`the font did not load: ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
     element.replaceChildren(sample, ...FONT_LINES.map(line));
-  });
+  }, true);
   return {
     element,
     controls: h("div", { class: "viewer-controls" }, h("span", { class: "field frame" }, input)),
-    leave: () => { left = true; },
+    leave: () => { left = true; unpin(); },
   };
 }

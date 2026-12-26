@@ -814,11 +814,36 @@ var CAPACITY = 128;
 var FONT_MAX = 32 * 1024 * 1024;
 function createFontQueue(capacity = CAPACITY) {
   const kept = new Map;
+  const pins = new Map;
   const failed = new Map;
   const jobs = new Map;
   const waiting = [];
   let running = 0;
-  function want(asset, place, done) {
+  function evict() {
+    while (kept.size > capacity) {
+      const id = [...kept.keys()].find((key) => !pins.has(key));
+      if (id === undefined)
+        return;
+      document.fonts.delete(kept.get(id));
+      kept.delete(id);
+    }
+  }
+  function pin(id) {
+    pins.set(id, (pins.get(id) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released)
+        return;
+      released = true;
+      const count = pins.get(id) - 1;
+      if (count === 0)
+        pins.delete(id);
+      else
+        pins.set(id, count);
+      evict();
+    };
+  }
+  function want(asset, place, done, viewer = false) {
     const face = kept.get(asset.id);
     if (face !== undefined) {
       kept.delete(asset.id);
@@ -826,9 +851,9 @@ function createFontQueue(capacity = CAPACITY) {
       done();
       return;
     }
-    if (failed.has(asset.id))
+    if (!viewer && failed.has(asset.id))
       return done(failed.get(asset.id));
-    if (asset.size > FONT_MAX) {
+    if (!viewer && asset.size > FONT_MAX) {
       const error = new Error("font exceeds 32 MiB");
       failed.set(asset.id, error);
       done(error);
@@ -836,10 +861,11 @@ function createFontQueue(capacity = CAPACITY) {
     }
     let job = jobs.get(asset.id);
     if (job === undefined) {
-      job = { asset, places: new Map };
+      job = { asset, places: new Map, tile: false };
       jobs.set(asset.id, job);
       waiting.push(job);
     }
+    job.tile ||= !viewer;
     job.places.set(place, done);
     queueMicrotask(next);
   }
@@ -857,17 +883,15 @@ function createFontQueue(capacity = CAPACITY) {
       const face = new FontFace(`burk-${id}`, `url(/raw/${encodeURIComponent(id)})`);
       face.load().then(() => {
         document.fonts.add(face);
+        failed.delete(id);
         kept.set(id, face);
-        if (kept.size > capacity) {
-          const oldest = kept.keys().next().value;
-          document.fonts.delete(kept.get(oldest));
-          kept.delete(oldest);
-        }
+        evict();
         for (const [place, done] of job.places)
           if (place.isConnected)
             done();
       }, (error) => {
-        failed.set(id, error);
+        if (job.tile)
+          failed.set(id, error);
         for (const [place, done] of job.places)
           if (place.isConnected)
             done(error);
@@ -878,7 +902,7 @@ function createFontQueue(capacity = CAPACITY) {
       });
     }
   }
-  return { want };
+  return { want, pin };
 }
 
 // view/ui/src/viewer.ts
@@ -952,7 +976,9 @@ function fontViewer(a, hooks) {
   });
   const element = h("div", { class: "viewer frame font" });
   let left = false;
-  (hooks.fonts ?? createFontQueue()).want(a, element, (error) => {
+  const fonts = hooks.fonts ?? createFontQueue();
+  const unpin = fonts.pin(a.id);
+  fonts.want(a, element, (error) => {
     if (left)
       return;
     if (error !== undefined) {
@@ -960,12 +986,13 @@ function fontViewer(a, hooks) {
       return;
     }
     element.replaceChildren(sample, ...FONT_LINES.map(line));
-  });
+  }, true);
   return {
     element,
     controls: h("div", { class: "viewer-controls" }, h("span", { class: "field frame" }, input)),
     leave: () => {
       left = true;
+      unpin();
     }
   };
 }

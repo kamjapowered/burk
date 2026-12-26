@@ -11,7 +11,7 @@ const font = { id: "abc", kind: "font", path: "font.ttf", size: 10 } as Asset;
 test("a font tile keeps fallback until loaded; compact slots stay generic", () => {
   let done: (error?: unknown) => void = () => undefined;
   let requests = 0;
-  const fonts: FontQueue = { want: (_asset, _place, callback) => { requests++; done = callback; } };
+  const fonts: FontQueue = { pin: () => () => undefined, want: (_asset, _place, callback) => { requests++; done = callback; } };
   const tile = renderTile(font, 0, false, undefined, undefined, fonts);
   const face = (fake(tile).childNodes[0] as ReturnType<typeof fake>).childNodes[0] as ReturnType<typeof fake>;
   expect(face.textContent).toBe("Aa");

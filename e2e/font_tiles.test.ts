@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); await served?.stop(); });
 
 test("font tiles load their own faces, share them with the viewer, and invalid tiles stay quiet", async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const requests: string[] = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/raw/")) requests.push(request.url()); });
   await page.goto(`${served.url}/?q=blocky`);
@@ -32,6 +32,13 @@ test("font tiles load their own faces, share them with the viewer, and invalid t
   }
   await tile.click();
   await page.locator(".viewer.font .font-sample").first().waitFor();
+  await page.getByRole("button", { name: "expand", exact: true }).click();
+  await page.locator("section.asset .viewer.font .font-sample").first().waitFor();
+  await page.getByRole("button", { name: "collapse", exact: true }).click();
+  await page.locator(".viewer.font .font-sample").first().waitFor();
+  await page.locator('header.bar nav').getByRole("link", { name: "bag", exact: true }).click();
+  await page.locator(".tray-item").count();
+  expect(await page.evaluate((id) => document.fonts.check(`28px "burk-${id}"`), id)).toBe(true);
   expect(requests.filter((url) => url.endsWith(`/raw/${id}`))).toHaveLength(1);
   await page.goto(`${served.url}/shortlists`);
   const review = page.locator('.tile[data-kind="font"]');
@@ -39,15 +46,36 @@ test("font tiles load their own faces, share them with the viewer, and invalid t
   const reviewID = (await review.getAttribute("data-id"))!;
   await page.waitForFunction((id) => document.querySelector<HTMLElement>('.face-font')?.style.fontFamily.includes(`burk-${id}`), reviewID);
   expect(await page.evaluate((id) => document.fonts.check(`28px "burk-${id}"`), reviewID)).toBe(true);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: "/tmp/burk-m27.2/mobile.png" });
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${served.url}/?q=cell&kind=font`);
-  await page.locator('.tile[data-kind="font"]').first().waitFor();
-  await page.waitForTimeout(1000);
+  const broken = page.locator('.tile[data-kind="font"]').first();
+  await broken.waitFor();
+  const brokenID = (await broken.getAttribute("data-id"))!;
+  await page.waitForFunction((id) => performance.getEntriesByType("resource").some((entry) => new URL(entry.name).pathname === `/raw/${id}`), brokenID);
+  await page.locator(".grid").evaluate((grid) => { grid.scrollTop = grid.scrollHeight; });
+  await page.waitForTimeout(300);
+  await broken.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  expect(requests.filter((url) => url.endsWith(`/raw/${brokenID}`))).toHaveLength(1);
   expect(await page.locator('.face-font[style*="font-family"]').count()).toBe(0);
   expect(await page.locator('[role="alert"]').count()).toBe(0);
   await page.locator('.tile[data-kind="font"]').first().click();
   await page.getByRole("alert").filter({ hasText: "the font did not load:" }).waitFor();
+  await page.close();
+}, 60_000);
+
+
+test("selected bag font slots do not request font files", async () => {
+  const res = await fetch(`${served.url}/api/search?q=pickup_pixel`);
+  const hits = (await res.json()) as { hits: { id: string; path: string }[] };
+  const id = hits.hits.find((hit) => hit.path === "Fonts/pickup_pixel.ttf")!.id;
+  const page = await browser.newPage();
+  const requests: string[] = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname === `/raw/${id}`) requests.push(request.url()); });
+  await page.goto(`${served.url}/?q=no-such-font`);
+  await page.evaluate((id) => sessionStorage.setItem("burk.selection", JSON.stringify([id])), id);
+  await page.goto(`${served.url}/bag`);
+  await page.locator(`.tray-item[data-id="${id}"]`).waitFor();
+  await page.waitForTimeout(500);
+  expect(requests).toHaveLength(0);
   await page.close();
 }, 60_000);

@@ -1,6 +1,6 @@
 # status
 
-active: none — `m27.1` (hide dotfiles and dot-directories, `issues/0013`) is closed (`milestones/m27.1.md`). next: `m27.2` (render font grid tiles' `"Aa"` preview in each asset's own typeface, `issues/0014`).
+active: `m27.2` review fixes applied: viewer font loads bypass the tile size cap and retry failures; pinned faces survive cache eviction. targeted checks pass; next: review and close the milestone.
 
 ## where things are
 
