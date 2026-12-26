@@ -1,6 +1,6 @@
 # status
 
-active: none — `m24.1` (leading/trailing silence trimming in backend + cli, `decisions/0035`) is closed (`milestones/m24.1.md`). next: `m24.2` (silence-strip toggle in `burk serve` preview and export, `issues/0010`).
+active: `m24.2` (silence-strip toggle in `burk serve` preview, export, and settings, `issues/0010`, `decisions/0035`) — promises frozen in `docs/roadmap.md`, builder running.
 
 ## where things are
 
