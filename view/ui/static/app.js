@@ -579,8 +579,15 @@ async function refusal(res) {
   const body = await res.json().catch(() => null);
   return body?.error ?? `${res.status} ${res.statusText}`;
 }
+var tooLarge = (size) => size > DECODE_MAX;
+async function askRefusal(url, signal) {
+  const res = await fetch(url, { signal, cache: "no-store" });
+  if (!res.ok)
+    throw new SoundRefused(await refusal(res));
+  await res.body?.cancel();
+}
 async function loadPeaks(raw, size, signal) {
-  if (size > DECODE_MAX)
+  if (tooLarge(size))
     return null;
   const res = await fetch(raw, { signal, cache: "no-store" });
   if (!res.ok)
@@ -687,6 +694,15 @@ function audioViewer(a, raw, hooks) {
     if (progress.hasPointerCapture(e.pointerId))
       seek(e);
   });
+  const refused = (signal) => (e) => {
+    if (!signal.aborted && trimmed && e instanceof SoundRefused)
+      hooks.failed?.(e.message);
+  };
+  audio.addEventListener("error", () => {
+    const { signal } = loading;
+    if (trimmed && tooLarge(a.size))
+      askRefusal(source(), signal).catch(refused(signal));
+  });
   let observer = null;
   const shape = () => {
     const { signal } = loading;
@@ -697,10 +713,7 @@ function audioViewer(a, raw, hooks) {
         wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
-    }).catch((e) => {
-      if (!signal.aborted && trimmed && e instanceof SoundRefused)
-        hooks.failed?.(e.message);
-    });
+    }).catch(refused(signal));
   };
   const drop = () => {
     loading.abort();

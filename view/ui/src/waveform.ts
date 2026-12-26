@@ -21,10 +21,21 @@ async function refusal(res: Response): Promise<string> {
   return body?.error ?? `${res.status} ${res.statusText}`;
 }
 
+// tooLarge says a sound of size bytes is not decoded: loadPeaks never asks
+// for it, so it hears no refusal.
+export const tooLarge = (size: number) => size > DECODE_MAX;
+
+// askRefusal fails with SoundRefused when the server refuses the sound at url.
+export async function askRefusal(url: string, signal: AbortSignal): Promise<void> {
+  const res = await fetch(url, { signal, cache: "no-store" });
+  if (!res.ok) throw new SoundRefused(await refusal(res));
+  await res.body?.cancel();
+}
+
 // loadPeaks is the peaks of the sound of size bytes at raw, 0 to 1, the
 // loudest 1; null for one too large to decode.
 export async function loadPeaks(raw: string, size: number, signal: AbortSignal): Promise<number[] | null> {
-  if (size > DECODE_MAX) return null;
+  if (tooLarge(size)) return null;
   // the <audio> is reading the same url: no-store keeps the two apart.
   const res = await fetch(raw, { signal, cache: "no-store" });
   if (!res.ok) throw new SoundRefused(await refusal(res));

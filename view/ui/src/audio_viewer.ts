@@ -6,7 +6,7 @@ import { iconButton, pixelIcon } from "./components";
 import { h } from "./dom";
 import type { Viewer, ViewerHooks } from "./viewer";
 import { loopButton, playButton } from "./viewer_controls";
-import { barsPath, loadPeaks, SoundRefused } from "./waveform";
+import { askRefusal, barsPath, loadPeaks, SoundRefused, tooLarge } from "./waveform";
 
 // clockText is a moment of a sound as its controls write it: 0:01, 10:00.
 export function clockText(seconds: number): string {
@@ -84,6 +84,17 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
     if (progress.hasPointerCapture(e.pointerId)) seek(e);
   });
 
+  // only a refusal to trim is news: an undecodable sound may still play.
+  const refused = (signal: AbortSignal) => (e: unknown) => {
+    if (!signal.aborted && trimmed && e instanceof SoundRefused) hooks.failed?.(e.message);
+  };
+  // the <audio> does not say why it failed: for a sound whose peaks are never
+  // asked for, the server is asked.
+  audio.addEventListener("error", () => {
+    const { signal } = loading;
+    if (trimmed && tooLarge(a.size)) askRefusal(source(), signal).catch(refused(signal));
+  });
+
   let observer: ResizeObserver | null = null;
   const shape = () => {
     const { signal } = loading;
@@ -93,10 +104,7 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
         wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
       });
       observer.observe(wave);
-    }).catch((e: unknown) => {
-      // only a refusal to trim is news: an undecodable sound may still play.
-      if (!signal.aborted && trimmed && e instanceof SoundRefused) hooks.failed?.(e.message);
-    });
+    }).catch(refused(signal));
   };
   const drop = () => {
     loading.abort();

@@ -72,33 +72,38 @@ test("a disconnected viewer stops scheduling animation frames", () => {
 
 // trimmable is a viewer of a 9 s sound whose peaks are never decoded, and
 // every peaks fetch it asked for.
-function trimmable(initial: boolean) {
+function trimmable(initial: boolean, size = 100, answer?: () => Response) {
+  const failed: string[] = [];
+  let pauses = 0;
   const asked: { url: string; signal: AbortSignal }[] = [];
   const real = globalThis.fetch;
   globalThis.fetch = ((url: string, init?: RequestInit) => {
     asked.push({ url, signal: init!.signal! });
-    return new Promise<Response>(() => undefined);
+    return answer ? Promise.resolve(answer()) : new Promise<Response>(() => undefined);
   }) as unknown as typeof fetch;
   const trim = createTrimDefault();
   trim.set(initial);
-  const viewer = audioViewer({ duration_ms: 9000, size: 100 } as Asset, "/sound", { trim });
+  const viewer = audioViewer({ duration_ms: 9000, size } as Asset, "/sound", { trim, failed: (m: string) => void failed.push(m) });
   const nodes = elements(fake(viewer.element));
   const audio = nodes.find((e) => e.tagName === "audio")!;
-  Object.assign(audio, { paused: true, currentTime: 0, duration: NaN, pause: () => undefined });
+  Object.assign(audio, { paused: false, currentTime: 4, duration: NaN, pause: () => void pauses++ });
   const wave = nodes.find((e) => classes(e).includes("wave"))!;
   Object.defineProperty(wave.style, "setProperty", { value: () => undefined });
   const controls = elements(fake(viewer.controls!));
   const button = controls.find((e) => classes(e).includes("trim"))!;
   const time = () => fake(controls.find((e) => classes(e).includes("time")) as never).textContent;
-  return { asked, audio, button, trim, viewer, time, done: () => void (globalThis.fetch = real) };
+  return { asked, failed, pauses: () => pauses, audio, button, trim, viewer, time, done: () => void (globalThis.fetch = real) };
 }
 
 test("trim starts from the saved default and reloads the sound and its peaks, dropping the fetch before", () => {
-  const { asked, audio, button, viewer, time, done } = trimmable(false);
+  const { asked, pauses, audio, button, viewer, time, done } = trimmable(false);
   expect(button.getAttribute("aria-pressed")).toBe("false");
   expect(audio.getAttribute("src")).toBe("/sound");
   expect(time()).toBe("0:00 / 0:09");
+  expect(pauses()).toBe(0);
   fire(button, "click");
+  expect(pauses()).toBe(1);
+  expect(Reflect.get(audio, "currentTime")).toBe(0);
   expect(button.getAttribute("aria-pressed")).toBe("true");
   expect(audio.getAttribute("src")).toBe("/sound?trim=1");
   // the index's duration is not the trimmed sound's.
@@ -120,5 +125,27 @@ test("a default arriving after the viewer is drawn trims it, until the viewer is
   viewer.leave();
   trim.set(false);
   expect(audio.getAttribute("src")).toBe("/sound?trim=1");
+  done();
+});
+
+const refuse = () => Response.json({ error: "ffmpeg is missing" }, { status: 500 });
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("a refusal to trim reaches failed once, from the peaks' fetch", async () => {
+  const { audio, failed, done } = trimmable(true, 100, refuse);
+  fire(audio, "error");
+  await settle();
+  expect(failed).toEqual(["ffmpeg is missing"]);
+  done();
+});
+
+test("a sound too large to decode asks for the refusal when the <audio> fails", async () => {
+  const { asked, audio, failed, done } = trimmable(true, 49 * 1024 * 1024, refuse);
+  await settle();
+  expect(asked).toEqual([]);
+  fire(audio, "error");
+  await settle();
+  expect(asked.map((f) => f.url)).toEqual(["/sound?trim=1"]);
+  expect(failed).toEqual(["ffmpeg is missing"]);
   done();
 });
