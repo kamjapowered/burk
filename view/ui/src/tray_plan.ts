@@ -5,9 +5,10 @@ import { numberText } from "./bar";
 import type { ExportPlan, ExportRequest, ExportStep } from "./api";
 
 // exportRequestOf is POST /api/export's request for ids into game, in
-// their order, each with folder as its to; "" leaves to out.
-export function exportRequestOf(game: string, ids: string[], folder: string, dryRun: boolean): ExportRequest {
-  return { game, items: ids.map((id) => (folder === "" ? { id } : { id, to: folder })), dry_run: dryRun };
+// their order, each with folder as its to; "" leaves to out. trim cuts the
+// audio's silence.
+export function exportRequestOf(game: string, ids: string[], folder: string, dryRun: boolean, trim: boolean): ExportRequest {
+  return { game, items: ids.map((id) => (folder === "" ? { id } : { id, to: folder })), dry_run: dryRun, trim };
 }
 
 // outcomeText is a step's mark: new, in game or conflict.
@@ -15,10 +16,17 @@ export function outcomeText(s: ExportStep): string {
   return s.outcome === "already there" ? "in game" : s.outcome;
 }
 
+// otherMode says whether s conflicts with its own export in the other trim
+// mode: the manifest gives the file to the very asset.
+export function otherMode(s: ExportStep): boolean {
+  return s.outcome === "conflict" && s.owner === `${s.pack}!/${s.path}`;
+}
+
 // ownerText is what a row says beside a conflict's target: whom the file
 // belongs to; "" for a step that is no conflict.
 export function ownerText(s: ExportStep): string {
   if (s.outcome !== "conflict") return "";
+  if (otherMode(s)) return "different trim mode";
   return s.owner === undefined || s.owner === "" ? "not exported by burk" : `owned by ${s.owner}`;
 }
 
@@ -42,6 +50,10 @@ export function planCounts(plan: ExportPlan): PlanCounts {
 
 // CONFLICT_LINE is the sidebar's line while a conflict stops the export.
 export const CONFLICT_LINE = "a conflict stops the export: change the folder, or remove that file.";
+
+// MODE_LINE is the line while a file in the game was exported in the other
+// trim mode: no folder moves it.
+export const MODE_LINE = "a conflict stops the export: switch strip silence back, or delete that file from the game.";
 
 // CHOOSE_LINE is the sidebar's line while no game is chosen.
 export const CHOOSE_LINE = "choose a game";

@@ -26,6 +26,7 @@ import { createSide, sidebar } from "./side";
 import { settings, type Settings } from "./api";
 import { applyTheme, createSettingsView } from "./settings_view";
 import { createThumbQueue } from "./thumb_queue";
+import { createTrimDefault } from "./trim_default";
 import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
 import { createToaster } from "./toast";
@@ -35,15 +36,20 @@ function boot(): void {
   const toaster = createToaster();
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
-  const settingsView = createSettingsView((s: Settings) => { savedTheme = s.theme; }, toaster.error);
-  void settings().then((s) => { savedTheme = s.theme; if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
+  const trim = createTrimDefault();
+  const remember = (s: Settings) => {
+    savedTheme = s.theme;
+    trim.set(s.strip_audio_silence ?? false);
+  };
+  const settingsView = createSettingsView(remember, toaster.error);
+  void settings().then((s) => { remember(s); if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   // assetPage is the asset expanded, null on any other view.
   let assetPage: AssetPage | null = null;
   const thumbs = createThumbQueue();
   const inBag = (id: string) => bag.has(id);
-  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {

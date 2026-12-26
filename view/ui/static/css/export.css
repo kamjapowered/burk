@@ -150,6 +150,20 @@
   color: var(--muted);
 }
 
+/* strip silence, pressed as a preview's loop is */
+.tray-trim.button.frame {
+  flex: none;
+  height: 34px;
+  margin-top: 12px;
+  background: var(--tile);
+  cursor: pointer;
+}
+
+.tray-trim.button.frame[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .tray-facts {
   flex: none;
   padding-top: 12px;

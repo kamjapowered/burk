@@ -25,6 +25,15 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
     },
   }, name));
   group.append(...buttons);
+  const strip = h("button", {
+    type: "button", class: "frame", onclick: () => {
+      value.strip_audio_silence = !value.strip_audio_silence;
+      drawStrip();
+    },
+  }, "strip audio silence");
+  function drawStrip(): void {
+    strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
+  }
   function drawTheme(): void {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
   }
@@ -55,7 +64,8 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
   const panel = h("div", { class: "panel frame settings-panel" },
     h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
       h("div", { class: "settings-add" }, addInput, add),
-      h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group),
+      h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group,
+      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip)),
     h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
@@ -89,6 +99,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
       games.value = s.games;
       drawRoots();
       drawTheme();
+      drawStrip();
       save.disabled = false;
     }).catch((e: unknown) => { if (current === generation) failed(e instanceof Error ? e.message : String(e)); });
   }

@@ -572,12 +572,19 @@ var DECODE_MAX = 48 * 1024 * 1024;
 var PEAKS = 1024;
 var BAR = 4;
 var GAP = 2;
+
+class SoundRefused extends Error {
+}
+async function refusal(res) {
+  const body = await res.json().catch(() => null);
+  return body?.error ?? `${res.status} ${res.statusText}`;
+}
 async function loadPeaks(raw, size, signal) {
   if (size > DECODE_MAX)
     return null;
   const res = await fetch(raw, { signal, cache: "no-store" });
   if (!res.ok)
-    throw new Error(`${res.status} ${res.statusText}`);
+    throw new SoundRefused(await refusal(res));
   const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await res.arrayBuffer());
   return peaksOf(sound.getChannelData(0), PEAKS);
 }
@@ -609,12 +616,15 @@ function clockText(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 function audioViewer(a, raw, hooks) {
-  const audio = h("audio", { src: raw, preload: "metadata" });
-  const left = new AbortController;
+  let trimmed = hooks.trim?.on() ?? false;
+  const source = () => trimmed ? `${raw}?trim=1` : raw;
+  const audio = h("audio", { src: source(), preload: "metadata" });
+  let loading = new AbortController;
   const wave = h("div", { class: "wave" });
   const played = h("div", { class: "played" });
   const progress = h("div", { class: "progress", role: "slider", "aria-label": "seek", "aria-valuemin": "0", "aria-valuenow": "0" }, wave, played);
-  const length = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (a.duration_ms ?? 0) / 1000;
+  const indexed = () => trimmed ? 0 : (a.duration_ms ?? 0) / 1000;
+  const length = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : indexed();
   const time = h("span", { class: "time" });
   const play = playButton(() => {
     if (audio.paused)
@@ -658,7 +668,7 @@ function audioViewer(a, raw, hooks) {
   });
   for (const type of ["pause", "ended", "emptied"])
     audio.addEventListener(type, stop);
-  say(0, (a.duration_ms ?? 0) / 1000);
+  say(0, indexed());
   for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended", "emptied"])
     audio.addEventListener(type, draw);
   const seek = (e) => {
@@ -678,26 +688,50 @@ function audioViewer(a, raw, hooks) {
       seek(e);
   });
   let observer = null;
-  loadPeaks(raw, a.size, left.signal).then((peaks) => {
-    if (peaks === null || left.signal.aborted)
-      return;
-    observer = new ResizeObserver(() => {
-      wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+  const shape = () => {
+    const { signal } = loading;
+    loadPeaks(source(), a.size, signal).then((peaks) => {
+      if (peaks === null || signal.aborted)
+        return;
+      observer = new ResizeObserver(() => {
+        wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+      });
+      observer.observe(wave);
+    }).catch((e) => {
+      if (!signal.aborted && trimmed && e instanceof SoundRefused)
+        hooks.failed?.(e.message);
     });
-    observer.observe(wave);
-  }).catch(() => {
-    return;
-  });
-  const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => {
-    return;
-  });
-  trim.setAttribute("disabled", "");
+  };
+  const drop = () => {
+    loading.abort();
+    observer?.disconnect();
+    observer = null;
+  };
+  shape();
+  const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => use(!trimmed));
+  trim.setAttribute("aria-pressed", String(trimmed));
+  const use = (on) => {
+    if (on === trimmed)
+      return;
+    trimmed = on;
+    trim.setAttribute("aria-pressed", String(on));
+    drop();
+    stop();
+    audio.pause();
+    audio.setAttribute("src", source());
+    audio.currentTime = 0;
+    wave.style.clipPath = "";
+    draw();
+    loading = new AbortController;
+    shape();
+  };
+  const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
     controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trim, time),
     leave() {
-      left.abort();
-      observer?.disconnect();
+      unwatch?.();
+      drop();
       stop();
       audio.pause();
     }
@@ -893,15 +927,20 @@ function renderTags(words, opts) {
 }
 
 // view/ui/src/tray_plan.ts
-function exportRequestOf(game, ids, folder, dryRun) {
-  return { game, items: ids.map((id) => folder === "" ? { id } : { id, to: folder }), dry_run: dryRun };
+function exportRequestOf(game, ids, folder, dryRun, trim) {
+  return { game, items: ids.map((id) => folder === "" ? { id } : { id, to: folder }), dry_run: dryRun, trim };
 }
 function outcomeText(s) {
   return s.outcome === "already there" ? "in game" : s.outcome;
 }
+function otherMode(s) {
+  return s.outcome === "conflict" && s.owner === `${s.pack}!/${s.path}`;
+}
 function ownerText(s) {
   if (s.outcome !== "conflict")
     return "";
+  if (otherMode(s))
+    return "different trim mode";
   return s.owner === undefined || s.owner === "" ? "not exported by burk" : `owned by ${s.owner}`;
 }
 function planCounts(plan) {
@@ -917,6 +956,7 @@ function planCounts(plan) {
   return n;
 }
 var CONFLICT_LINE = "a conflict stops the export: change the folder, or remove that file.";
+var MODE_LINE = "a conflict stops the export: switch strip silence back, or delete that file from the game.";
 var CHOOSE_LINE = "choose a game";
 function doneText(n, game) {
   return `exported ${numberText(n)} ${n === 1 ? "file" : "files"} into ${game}, listed in assets/burk.json.`;
@@ -998,6 +1038,7 @@ function createInspector(a, p, opts, expanded) {
   const shapes = previewed(a) ? [shape] : [];
   const hooks = {
     thumbs: opts.thumbs,
+    trim: opts.trim,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`)
   };
@@ -1279,6 +1320,11 @@ function createSelected(opts) {
   const picker = h("select", { "aria-label": "game" });
   const gamePath = h("p", { class: "tray-path" });
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
+  let trimming = opts.inspecting.trim?.on() ?? false;
+  const strip = button("tray-trim", "strip silence", () => {
+    useTrim(!trimming);
+  });
+  strip.setAttribute("aria-pressed", String(trimming));
   const facts = h("dl", { class: "tray-facts" });
   const message = h("p", { class: "tray-message" });
   const run = button("export-run primary", "export", exportNow);
@@ -1290,7 +1336,7 @@ function createSelected(opts) {
     plan();
   });
   const side = sidebar();
-  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), facts, message, h("div", { class: "tray-actions" }, run, empty)));
+  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
   const rows = new Map;
   let held = null;
   let game = "";
@@ -1298,6 +1344,15 @@ function createSelected(opts) {
   let showing = 0;
   let planning = 0;
   let exporting = false;
+  function useTrim(on) {
+    if (on === trimming)
+      return;
+    trimming = on;
+    strip.setAttribute("aria-pressed", String(on));
+    draw(null);
+    plan();
+  }
+  opts.inspecting.trim?.watch(useTrim);
   function say(text, cls = "") {
     message.replaceChildren(text);
     message.setAttribute("class", `tray-message ${cls}`.trim());
@@ -1352,12 +1407,12 @@ function createSelected(opts) {
         say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
-    exportPlan(exportRequestOf(game, ids, bagFolder(store), true)).then((p) => {
+    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming)).then((p) => {
       if (mine !== planning)
         return;
       draw(p);
       if (planCounts(p).conflict > 0)
-        say(CONFLICT_LINE, "conflict");
+        say(p.steps.some(otherMode) ? MODE_LINE : CONFLICT_LINE, "conflict");
       else
         say(note, cls);
     }, (e) => {
@@ -1372,7 +1427,7 @@ function createSelected(opts) {
     run.disabled = true;
     exporting = true;
     planning++;
-    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false)).then((p) => {
+    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming)).then((p) => {
       exporting = false;
       plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");
     }, (e) => {
@@ -2328,6 +2383,17 @@ function createSettingsView(saved, failed) {
     }
   }, name));
   group.append(...buttons);
+  const strip = h("button", {
+    type: "button",
+    class: "frame",
+    onclick: () => {
+      value.strip_audio_silence = !value.strip_audio_silence;
+      drawStrip();
+    }
+  }, "strip audio silence");
+  function drawStrip() {
+    strip.setAttribute("aria-pressed", String(value.strip_audio_silence ?? false));
+  }
   function drawTheme() {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(["system", "dark", "light"][i] === value.theme)));
   }
@@ -2356,7 +2422,7 @@ function createSettingsView(saved, failed) {
       failed(e instanceof Error ? e.message : String(e));
     });
   } }, "save");
-  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group), h("div", { class: "settings-bottom" }, save, status));
+  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip)), h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
     rebuildIndex().then((r) => {
@@ -2388,6 +2454,7 @@ function createSettingsView(saved, failed) {
       games.value = s.games;
       drawRoots();
       drawTheme();
+      drawStrip();
       save.disabled = false;
     }).catch((e) => {
       if (current === generation)
@@ -2466,6 +2533,26 @@ function base64Of(blob) {
   });
 }
 
+// view/ui/src/trim_default.ts
+function createTrimDefault() {
+  let value = false;
+  const watchers = new Set;
+  return {
+    on: () => value,
+    set(on) {
+      if (on === value)
+        return;
+      value = on;
+      for (const changed of watchers)
+        changed(on);
+    },
+    watch(changed) {
+      watchers.add(changed);
+      return () => void watchers.delete(changed);
+    }
+  };
+}
+
 // view/ui/src/title.ts
 var APP = "burk";
 function titled(name) {
@@ -2534,11 +2621,14 @@ function boot() {
   const toaster = createToaster();
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
-  const settingsView = createSettingsView((s) => {
+  const trim = createTrimDefault();
+  const remember = (s) => {
     savedTheme = s.theme;
-  }, toaster.error);
+    trim.set(s.strip_audio_silence ?? false);
+  };
+  const settingsView = createSettingsView(remember, toaster.error);
   settings().then((s) => {
-    savedTheme = s.theme;
+    remember(s);
     if (location.pathname !== "/settings")
       applyTheme(savedTheme);
   }).catch(() => {
@@ -2549,7 +2639,7 @@ function boot() {
   let assetPage = null;
   const thumbs = createThumbQueue();
   const inBag = (id) => bag.has(id);
-  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
+  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, trim, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {

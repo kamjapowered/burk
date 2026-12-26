@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Asset } from "./api";
 import { audioViewer } from "./audio_viewer";
+import { createTrimDefault } from "./trim_default";
 import { classes, elements, fake, fakeDocument, FakeElement, fire } from "../testdata/fake_document";
 
 let frames: Map<number, FrameRequestCallback>;
@@ -67,4 +68,57 @@ test("a disconnected viewer stops scheduling animation frames", () => {
   root.remove();
   frame();
   expect(frames.size).toBe(0);
+});
+
+// trimmable is a viewer of a 9 s sound whose peaks are never decoded, and
+// every peaks fetch it asked for.
+function trimmable(initial: boolean) {
+  const asked: { url: string; signal: AbortSignal }[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    asked.push({ url, signal: init!.signal! });
+    return new Promise<Response>(() => undefined);
+  }) as unknown as typeof fetch;
+  const trim = createTrimDefault();
+  trim.set(initial);
+  const viewer = audioViewer({ duration_ms: 9000, size: 100 } as Asset, "/sound", { trim });
+  const nodes = elements(fake(viewer.element));
+  const audio = nodes.find((e) => e.tagName === "audio")!;
+  Object.assign(audio, { paused: true, currentTime: 0, duration: NaN, pause: () => undefined });
+  const wave = nodes.find((e) => classes(e).includes("wave"))!;
+  Object.defineProperty(wave.style, "setProperty", { value: () => undefined });
+  const controls = elements(fake(viewer.controls!));
+  const button = controls.find((e) => classes(e).includes("trim"))!;
+  const time = () => fake(controls.find((e) => classes(e).includes("time")) as never).textContent;
+  return { asked, audio, button, trim, viewer, time, done: () => void (globalThis.fetch = real) };
+}
+
+test("trim starts from the saved default and reloads the sound and its peaks, dropping the fetch before", () => {
+  const { asked, audio, button, viewer, time, done } = trimmable(false);
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(audio.getAttribute("src")).toBe("/sound");
+  expect(time()).toBe("0:00 / 0:09");
+  fire(button, "click");
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(audio.getAttribute("src")).toBe("/sound?trim=1");
+  // the index's duration is not the trimmed sound's.
+  expect(time()).toBe("0:00 / 0:00");
+  expect(asked.map((f) => [f.url, f.signal.aborted])).toEqual([["/sound", true], ["/sound?trim=1", false]]);
+  Reflect.set(audio, "duration", 3);
+  fire(audio, "loadedmetadata");
+  expect(time()).toBe("0:00 / 0:03");
+  viewer.leave();
+  expect(asked[1]!.signal.aborted).toBe(true);
+  done();
+});
+
+test("a default arriving after the viewer is drawn trims it, until the viewer is left", () => {
+  const { audio, button, trim, viewer, done } = trimmable(false);
+  trim.set(true);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(audio.getAttribute("src")).toBe("/sound?trim=1");
+  viewer.leave();
+  trim.set(false);
+  expect(audio.getAttribute("src")).toBe("/sound?trim=1");
+  done();
 });

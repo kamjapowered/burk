@@ -6,7 +6,7 @@ import { iconButton, pixelIcon } from "./components";
 import { h } from "./dom";
 import type { Viewer, ViewerHooks } from "./viewer";
 import { loopButton, playButton } from "./viewer_controls";
-import { barsPath, loadPeaks } from "./waveform";
+import { barsPath, loadPeaks, SoundRefused } from "./waveform";
 
 // clockText is a moment of a sound as its controls write it: 0:01, 10:00.
 export function clockText(seconds: number): string {
@@ -14,16 +14,21 @@ export function clockText(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// audioViewer plays raw; a sound that does not play says so to failed. the
+// audioViewer plays raw, or with trim pressed raw?trim=1; a sound that does not play says so to failed. the
 // bars are a flat line until the sound is decoded, and stay so when it
 // cannot be: it may still play.
 export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
-  const audio = h("audio", { src: raw, preload: "metadata" });
-  const left = new AbortController();
+  let trimmed = hooks.trim?.on() ?? false;
+  const source = () => (trimmed ? `${raw}?trim=1` : raw);
+  const audio = h("audio", { src: source(), preload: "metadata" });
+  // loading is the peaks' fetch of the source now played.
+  let loading = new AbortController();
   const wave = h("div", { class: "wave" });
   const played = h("div", { class: "played" });
   const progress = h("div", { class: "progress", role: "slider", "aria-label": "seek", "aria-valuemin": "0", "aria-valuenow": "0" }, wave, played);
-  const length = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (a.duration_ms ?? 0) / 1000);
+  // the index's duration is the untrimmed sound's.
+  const indexed = () => (trimmed ? 0 : (a.duration_ms ?? 0) / 1000);
+  const length = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : indexed());
   const time = h("span", { class: "time" });
   const play = playButton(() => {
     // a pause before the sound starts cuts its play short: not an error.
@@ -62,7 +67,7 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
     if (frame === null && !audio.paused && !audio.ended) frame = requestAnimationFrame(tick);
   });
   for (const type of ["pause", "ended", "emptied"]) audio.addEventListener(type, stop);
-  say(0, (a.duration_ms ?? 0) / 1000);
+  say(0, indexed());
   for (const type of ["loadedmetadata", "play", "pause", "timeupdate", "seeking", "seeked", "ended", "emptied"]) audio.addEventListener(type, draw);
 
   const seek = (e: PointerEvent) => {
@@ -80,22 +85,49 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   });
 
   let observer: ResizeObserver | null = null;
-  loadPeaks(raw, a.size, left.signal).then((peaks) => {
-    if (peaks === null || left.signal.aborted) return;
-    observer = new ResizeObserver(() => {
-      wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+  const shape = () => {
+    const { signal } = loading;
+    loadPeaks(source(), a.size, signal).then((peaks) => {
+      if (peaks === null || signal.aborted) return;
+      observer = new ResizeObserver(() => {
+        wave.style.clipPath = barsPath(peaks, wave.clientWidth, wave.clientHeight);
+      });
+      observer.observe(wave);
+    }).catch((e: unknown) => {
+      // only a refusal to trim is news: an undecodable sound may still play.
+      if (!signal.aborted && trimmed && e instanceof SoundRefused) hooks.failed?.(e.message);
     });
-    observer.observe(wave);
-  }).catch(() => undefined);
+  };
+  const drop = () => {
+    loading.abort();
+    observer?.disconnect();
+    observer = null;
+  };
+  shape();
 
-  const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => undefined);
-  trim.setAttribute("disabled", "");
+  const trim = iconButton("trim", "trim silence", pixelIcon("trim"), () => use(!trimmed));
+  trim.setAttribute("aria-pressed", String(trimmed));
+  const use = (on: boolean) => {
+    if (on === trimmed) return;
+    trimmed = on;
+    trim.setAttribute("aria-pressed", String(on));
+    drop();
+    stop();
+    audio.pause();
+    audio.setAttribute("src", source());
+    audio.currentTime = 0;
+    wave.style.clipPath = "";
+    draw();
+    loading = new AbortController();
+    shape();
+  };
+  const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
     controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trim, time),
     leave(): void {
-      left.abort();
-      observer?.disconnect();
+      unwatch?.();
+      drop();
       stop();
       // an <audio> taken out of the page plays on.
       audio.pause();

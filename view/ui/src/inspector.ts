@@ -10,6 +10,7 @@ import { licenceLook, licenceText, shapeText, sizeText } from "./detail";
 import { h } from "./dom";
 import { renderTags, type TagWord } from "./tags";
 import type { ThumbQueue } from "./thumb_queue";
+import type { TrimDefault } from "./trim_default";
 import { baseName } from "./tile";
 import { bagFolder, bagVerb, GAME_KEY } from "./tray";
 import { previewed, viewerOf, type ViewerHooks } from "./viewer";
@@ -21,6 +22,7 @@ export interface InspectorOptions {
   follow: (path: string) => void; // an in-app link
   store: Pick<Storage, "getItem">; // sessionStorage: the game chosen and the folder, for copy
   thumbs: ThumbQueue; // keeps a model's thumbnail
+  trim?: TrimDefault; // the saved strip_audio_silence
   expand: (a: Asset) => void;
   decide?: (id: string, which: "pick" | "reject") => void; // a shortlist's item: its actions are pick and reject
   failed: (text: string) => void;
@@ -65,6 +67,7 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
   const shapes = previewed(a) ? [shape] : [];
   const hooks: ViewerHooks = {
     thumbs: opts.thumbs,
+    trim: opts.trim,
     failed: fail,
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`),
   };

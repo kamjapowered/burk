@@ -12,13 +12,22 @@ const PEAKS = 1024;
 const BAR = 4;
 const GAP = 2;
 
+// SoundRefused is the server refusing a sound, in its own words.
+export class SoundRefused extends Error {}
+
+// refusal is a non-ok answer's error body, or else its status.
+async function refusal(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return body?.error ?? `${res.status} ${res.statusText}`;
+}
+
 // loadPeaks is the peaks of the sound of size bytes at raw, 0 to 1, the
 // loudest 1; null for one too large to decode.
 export async function loadPeaks(raw: string, size: number, signal: AbortSignal): Promise<number[] | null> {
   if (size > DECODE_MAX) return null;
   // the <audio> is reading the same url: no-store keeps the two apart.
   const res = await fetch(raw, { signal, cache: "no-store" });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) throw new SoundRefused(await refusal(res));
   const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await res.arrayBuffer());
   return peaksOf(sound.getChannelData(0), PEAKS);
 }

@@ -10,14 +10,16 @@ import { h } from "./dom";
 import { sidebar } from "./side";
 import { RESULTS_ID } from "./tabs";
 import { bagFolder, chooseGame, chosenGame, emptySelection, removeFromSelection, selectedIDs, setBagFolder, type SelectionStore } from "./tray";
-import { canExport, CHOOSE_LINE, CONFLICT_LINE, doneText, exportRequestOf, planCounts } from "./tray_plan";
+import { canExport, CHOOSE_LINE, CONFLICT_LINE, doneText, exportRequestOf, MODE_LINE, otherMode, planCounts } from "./tray_plan";
 import { trayRow, type TrayItem, type TrayRow } from "./tray_row";
+import type { TrimDefault } from "./trim_default";
 
 // SelectedOptions are what the tab reads and calls out to.
 export interface SelectedOptions {
   store: SelectionStore; // sessionStorage: the selection, folder and game
   changed: (ids: string[]) => void; // the selection after a row is removed
-  inspecting: { follow: (path: string) => void; failed: (text: string) => void }; // an in-app link
+  // an in-app link, a failure, and the saved strip_audio_silence
+  inspecting: { follow: (path: string) => void; failed: (text: string) => void; trim?: TrimDefault };
 }
 
 // Selected is the tab's zones; show reads the bag and the games again.
@@ -42,6 +44,12 @@ export function createSelected(opts: SelectedOptions): Selected {
   const picker = h("select", { "aria-label": "game" });
   const gamePath = h("p", { class: "tray-path" });
   const folder = h("input", { type: "text", "aria-label": "folder", placeholder: "by kind" });
+  // trimming is strip silence: the saved default until pressed here.
+  let trimming = opts.inspecting.trim?.on() ?? false;
+  const strip = button("tray-trim", "strip silence", () => {
+    useTrim(!trimming);
+  });
+  strip.setAttribute("aria-pressed", String(trimming));
   const facts = h("dl", { class: "tray-facts" });
   const message = h("p", { class: "tray-message" });
   const run = button("export-run primary", "export", exportNow);
@@ -57,6 +65,7 @@ export function createSelected(opts: SelectedOptions): Selected {
     h("label", { class: "tray-field" }, h("span", {}, "game"), selectField(picker)),
     gamePath,
     h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)),
+    strip,
     facts,
     message,
     h("div", { class: "tray-actions" }, run, empty),
@@ -75,6 +84,16 @@ export function createSelected(opts: SelectedOptions): Selected {
   // the store and planned once it answers, so its answer is never dropped
   // and export stays disabled until then.
   let exporting = false;
+
+  function useTrim(on: boolean): void {
+    if (on === trimming) return;
+    trimming = on;
+    strip.setAttribute("aria-pressed", String(on));
+    // the marks are of the other mode.
+    draw(null);
+    plan();
+  }
+  opts.inspecting.trim?.watch(useTrim);
 
   function say(text: string, cls = ""): void {
     message.replaceChildren(text);
@@ -134,11 +153,11 @@ export function createSelected(opts: SelectedOptions): Selected {
       else say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
     }
-    exportPlan(exportRequestOf(game, ids, bagFolder(store), true)).then(
+    exportPlan(exportRequestOf(game, ids, bagFolder(store), true, trimming)).then(
       (p) => {
         if (mine !== planning) return;
         draw(p);
-        if (planCounts(p).conflict > 0) say(CONFLICT_LINE, "conflict");
+        if (planCounts(p).conflict > 0) say(p.steps.some(otherMode) ? MODE_LINE : CONFLICT_LINE, "conflict");
         else say(note, cls);
       },
       (e: unknown) => {
@@ -155,7 +174,7 @@ export function createSelected(opts: SelectedOptions): Selected {
     exporting = true;
     // a dry run still out is dropped: it would turn export back on.
     planning++;
-    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false)).then(
+    exportPlan(exportRequestOf(game, selectedIDs(store), bagFolder(store), false, trimming)).then(
       (p) => {
         exporting = false;
         plan(doneText(p.steps.filter((st) => st.outcome === "new").length, p.game), "done");

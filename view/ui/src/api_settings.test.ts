@@ -54,6 +54,15 @@ describe("the settings fetches", () => {
     expect(JSON.parse(calls[0].body)).toEqual(saved);
   });
 
+  test("putSettings() puts strip_audio_silence, and settings() answers it", async () => {
+    const stripping = { ...saved, strip_audio_silence: true };
+    answer = json(stripping);
+    expect(await putSettings(stripping)).toEqual(stripping);
+    expect(JSON.parse(calls[0].body).strip_audio_silence).toBe(true);
+    answer = json(stripping);
+    expect((await settings()).strip_audio_silence).toBe(true);
+  });
+
   test("rebuildIndex() posts json to /api/cache/rebuild and answers the counts", async () => {
     answer = json({ packs: 2, assets: 9 });
     expect(await rebuildIndex()).toEqual({ packs: 2, assets: 9 });
