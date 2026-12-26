@@ -94,16 +94,23 @@ export async function openScene(
   stage.append(renderer.domElement);
   const { scene, camera } = lit(object);
   const controls = new OrbitControls(camera, renderer.domElement);
+  let sized = [0, 0];
+  // resize says whether it gave the canvas a new size, which clears it: the
+  // observer's first notice has the size already set.
   const resize = () => {
     const [width, height] = [stage.clientWidth, stage.clientHeight];
-    if (width === 0 || height === 0) return;
+    if (width === 0 || height === 0 || (width === sized[0] && height === sized[1])) return false;
+    sized = [width, height];
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    return true;
   };
   resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(stage);
+  // drawn again at once: the next frame is after this one is painted.
+  const observer = new ResizeObserver(() => {
+    if (resize()) redraw();
+  });
 
   const mixer = new AnimationMixer(object);
   let action: AnimationAction | null = null;
@@ -155,16 +162,19 @@ export async function openScene(
       pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
     }
   };
-  const tick = () => {
-    request = requestAnimationFrame(tick);
+  const redraw = () => {
     try {
-      timer.update();
-      if (playing) mixer.update(timer.getDelta());
       draw();
     } catch (e) {
       dispose();
       failed(e);
     }
+  };
+  const tick = () => {
+    request = requestAnimationFrame(tick);
+    timer.update();
+    if (playing) mixer.update(timer.getDelta());
+    redraw();
   };
   // at once, not on the next frame: the caller takes its stand-in away as soon
   // as this resolves.
@@ -174,6 +184,7 @@ export async function openScene(
     dispose();
     throw e;
   }
+  observer.observe(stage);
   request = requestAnimationFrame(tick);
 
   return {

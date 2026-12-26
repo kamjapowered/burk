@@ -153,7 +153,7 @@ test("while a model loads its cached thumbnail, or nothing on a 404, stands with
   const all = scenario<Waiting[]>("loading");
   expect(all).toHaveLength(8);
   for (const { drawn, ...w } of all) {
-    expect(w).toEqual({ view: w.view, theme: w.theme, cached: w.cached, poster: w.cached, broken: 0, loading: true, busy: "true", left: 0 });
+    expect(w).toEqual({ view: w.view, theme: w.theme, cached: w.cached, poster: w.cached, broken: 0, loading: true, busy: "true", left: 0, resized: 0 });
     expect(drawn).toBeGreaterThan(0.02);
   }
 }, 60_000);

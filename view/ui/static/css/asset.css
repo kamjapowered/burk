@@ -120,8 +120,6 @@ section.asset > .panel.frame {
   left: var(--space-s);
   bottom: var(--space-s);
   z-index: 1;
-  font: var(--ui);
-  color: var(--muted);
 }
 
 /* a font: the sample, the capitals, the digits; larger where there is room */

@@ -92,6 +92,7 @@ export interface Waiting {
   busy: string | null;
   drawn: number; // the share of the canvas filled as the loading word went
   left: number; // posters and loading words after
+  resized: number; // times the canvas was resized, and so cleared, after
 }
 
 export interface Report {
@@ -363,7 +364,8 @@ async function thumbnail(page: Page, id: string): Promise<void> {
 }
 
 // watchSwap records, as window.burkDrawn, how much of the canvas is filled
-// in the very task that takes the loading word away.
+// in the very task that takes the loading word away, and counts, as
+// window.burkResized, the canvas sizes set from then on.
 async function watchSwap(page: Page): Promise<void> {
   await page.addInitScript(() => {
     let waiting = false;
@@ -381,6 +383,10 @@ async function watchSwap(page: Page): Promise<void> {
       let filled = 0;
       for (let i = 3; i < px.length; i += 4) if (px[i]! > 0) filled++;
       Reflect.set(window, "burkDrawn", filled / (px.length / 4));
+      Reflect.set(window, "burkResized", 0);
+      new MutationObserver((sets) => {
+        Reflect.set(window, "burkResized", (Reflect.get(window, "burkResized") as number) + sets.length);
+      }).observe(canvas, { attributeFilter: ["width", "height"] });
     }).observe(document, { childList: true, subtree: true });
   });
 }
@@ -415,9 +421,12 @@ async function waitingOn(page: Page, view: Waiting["view"], theme: "dark" | "lig
   release();
   await page.waitForSelector(`${stage} .model-loading`, { state: "detached" });
   const drawnShare = await page.evaluate(() => (Reflect.get(window, "burkDrawn") as number | undefined) ?? 0);
+  // the size observer's first notice comes with the next frames.
+  await page.waitForTimeout(200);
+  const resized = await page.evaluate(() => Reflect.get(window, "burkResized") as number);
   const left = await page.locator(`${stage} :is(.model-poster, .model-loading)`).count();
   await page.unrouteAll();
-  return { view, theme, cached, ...before, drawn: drawnShare, left };
+  return { view, theme, cached, ...before, drawn: drawnShare, left, resized };
 }
 
 async function loading(page: Page): Promise<Waiting[]> {
