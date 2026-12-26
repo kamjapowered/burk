@@ -42,8 +42,15 @@ done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `deci
 
 done: `milestones/m23.1.md` (unified tags in index, cli, and api), `milestones/m23.2.md` (unified tags ui in `burk serve`, closes `issues/0009`).
 
-slices remaining:
-- `m23.3`: audit all error displays in `burk serve` and unify error messages into non-shifting toast notifications (`issues/0018`)
+#### m23.3: unified error toasts in `burk serve` (`issues/0018`)
+- [ ] a single fixed-position toast stack (`view/ui/src/toast.ts`, `view/ui/static/css/toast.css`) mounts on `body` (bottom-right, above content via `z-index`, CSS custom properties only, dark + light themes), uses `role="alert"`, supports manual `×` dismiss, auto-dismisses after a short timeout, and caps/deduplicates concurrent toasts
+- [ ] all transient fetch, action, clipboard, viewer (image/audio/font/3D), pack-sidebar, bag, and settings errors route to the unified toast instead of inline `.message` elements; unused inline `.message` containers and CSS rules are removed
+- [ ] persistent unreadable-pack row errors (`pack_row.ts` `.pack-error`) and non-error status messages (`bag_selected` done/choose, `settings` save/cache success) remain inline and unchanged
+- [ ] showing an error toast produces zero layout shift in the 3-zone shell (toolbar, inventory, and sidebar bounding rects unchanged), verified in Chromium E2E alongside updated existing error tests (`inspector`, `viewer3d`, `asset_copy`, `settings`, `bag_selected`)
+- [ ] `docs/design.md` documents the unified error toast behavior and `docs/issues/0018-error-messages-shift-layout.md` is closed
+- [ ] `just check` green and `just real` green
+- [ ] the reviewer has no findings left
+- [ ] this entry says what was built, decided and deferred
 
 ### m24: audio silence trimming & grid waveforms (`issues/0010`, `issues/0015`)
 slices (promises written when `m24` starts):

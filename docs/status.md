@@ -1,6 +1,6 @@
 # status
 
-active: none — `m23.2` (unified tags ui in `burk serve`, `issues/0009`, `decisions/0034`) is closed (`milestones/m23.2.md`). next: `m23.3` (unified error toasts in `burk serve`, `issues/0018`).
+active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, builder running.
 
 ## where things are
 
