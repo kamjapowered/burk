@@ -320,6 +320,7 @@ export interface Settings {
   games: string;
   theme: string; // system, dark or light
   strip_audio_silence?: boolean;
+  hide_dotfiles: boolean;
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer.

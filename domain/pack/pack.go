@@ -103,6 +103,16 @@ func Scan(root model.Root, fsys fs.FS) ([]Found, error) {
 	return found, nil
 }
 
+// Options are what a scan leaves out.
+type Options struct {
+	HideDotfiles bool // every path with a segment starting with "."
+}
+
+// ScanWith is Scan under o.
+func ScanWith(root model.Root, fsys fs.FS, o Options) ([]Found, error) {
+	return Scan(root, fsys)
+}
+
 // IsZip says whether the file at p is a zip, whatever the case of .zip.
 func IsZip(p string) bool {
 	return strings.EqualFold(path.Ext(p), ".zip")

@@ -230,6 +230,8 @@ type Settings struct {
 	Theme string   `json:"theme"`
 	// StripAudioSilence makes export trim audio unless told otherwise.
 	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
+	// HideDotfiles leaves dotfiles and dot-directories out of the index.
+	HideDotfiles bool `json:"hide_dotfiles"`
 }
 
 // CacheRebuild is POST /api/cache/rebuild's answer: what the index holds

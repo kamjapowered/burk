@@ -9,7 +9,7 @@ export function applyTheme(theme: string): void {
 
 // createSettingsView edits the saved settings and runs cache actions.
 export function createSettingsView(saved: (s: Settings) => void, failed: (text: string) => void): { panel: HTMLElement; side: HTMLElement; load: () => void } {
-  let value: Settings = { roots: [], games: "", theme: "system" };
+  let value: Settings = { roots: [], games: "", theme: "system", hide_dotfiles: false };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
   const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });

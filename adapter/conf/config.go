@@ -18,6 +18,8 @@ type Config struct {
 	Theme string   `json:"theme,omitempty"` // "", system, dark or light
 	// StripAudioSilence makes export trim audio unless told otherwise.
 	StripAudioSilence bool `json:"strip_audio_silence,omitempty"`
+	// HideDotfiles leaves dotfiles and dot-directories out of the index.
+	HideDotfiles bool `json:"hide_dotfiles,omitempty"`
 }
 
 // ReadConfig reads the config.json at path. a missing file wraps

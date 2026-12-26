@@ -29,7 +29,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-const saved: Settings = { roots: ["~/assets"], games: "~/games", theme: "light" };
+const saved: Settings = { roots: ["~/assets"], games: "~/games", theme: "light", hide_dotfiles: false };
 
 beforeEach(() => {
   calls = [];

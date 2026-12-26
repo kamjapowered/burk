@@ -2427,7 +2427,7 @@ function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
 }
 function createSettingsView(saved, failed) {
-  let value = { roots: [], games: "", theme: "system" };
+  let value = { roots: [], games: "", theme: "system", hide_dotfiles: false };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
   const addInput = h("input", { "aria-label": "add root", placeholder: "~/more-assets" });
