@@ -1,6 +1,6 @@
 # status
 
-active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, review fixes applied; targeted checks green (328 ui tests, 37 chromium e2e).
+active: none — `m23` (`m23.1`–`m23.3`) is closed (`milestones/m23.3.md`). next: `m24.1` (leading/trailing silence trimming in backend + cli, `issues/0010`).
 
 ## where things are
 
@@ -12,6 +12,7 @@ active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promis
 - `m21` (`m21.1`, `m21.2`) is closed (`milestones/m21.1.md`, `milestones/m21.2.md`): persistent `~/.config/burk/shortlists.json` + `burk shortlist` CLI + `/shortlists` and `/shortlists/<name>` audition screen in `burk serve`; `just check` green (264 e2e in 36.12 s), `just untouched f1a8f55` clean, and `just real` green on 2026-12-25.
 - `m23.1` is closed (`milestones/m23.1.md`, `decisions/0034`): unified derived + owner tags in SQLite (`asset_tags`, `pack_tags`, `assets_fts.tags`), repeatable `--tag` / `?tag=`, kind-tag sugar, `tag_counts`, and `derived_tags`; `just untouched 357b525` clean, `just check` green (107 e2e in 20.62 s), and `just real` green (211 packs, 132,535 assets: 9.21 s cold, 2 ms refresh) on 2026-12-26.
 - `m23.2` is closed (`milestones/m23.2.md`, `issues/0009`): repeatable `tag=` URL/tokens, tag-backed `assets` tabs with distinct `all` count, browsable `tag_counts` filter strip, and read-only `derived_tags` in sidebar; `just check` green (325 TS tests, 110 e2e in 21.99 s) and `just real` green on 2026-12-26.
+- `m23.3` is closed (`milestones/m23.3.md`, `issues/0018`): fixed-position non-shifting error toast stack in `burk serve` (`role="alert"`, manual `×` dismiss, 6 s auto-dismiss, dedupe, 3-toast cap), removing inline `.message` elements while keeping unreadable-pack row errors and inline status lines intact; `just check` green (328 TS tests, 111 e2e in 20.78 s) and `just real` green on 2026-12-26.
 - `just real` cold full index budget bumped to 10 s (real collection grew to 210 packs / 129,564 assets; 8.57 s cold, 2 ms refresh on 2026-12-24).
 - `assets/CuiGames_Accessory_Kit_Muzzles_Charms_FX.zip` in the collection is broken and listed as unreadable.
 
