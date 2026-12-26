@@ -38,10 +38,11 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 
 done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view), `milestones/m22.3.md` (unified `bag` = `selected` + `to review`, CC0 `monogram` pixel font), `milestones/m22.4.md` (`settings` view + theme persistence + cache actions), `milestones/m22.5.md` (smooth rAF audio cursor, smaller magnifier & toolbar icon scale, bundled asset credits, bottled-comet `[jar] burk` logo).
 
-### m23: asset categories (`issues/0009`)
+### m23: asset categories & unified error toasts (`issues/0009`, `issues/0018`)
 slices (promises written when `m23` starts):
 - `m23.1`: `(proposed)` decision settling the category model (derived from paths/metadata, built on `tags.json`, or dedicated facet), then index + cli filter support
 - `m23.2`: category browsing and filtering in `burk serve`
+- `m23.3`: audit all error displays in `burk serve` and unify error messages into non-shifting toast notifications (`issues/0018`)
 
 ### m24: strip audio silence (`issues/0010`)
 slices (promises written when `m24` starts):

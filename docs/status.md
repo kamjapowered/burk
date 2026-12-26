@@ -1,6 +1,6 @@
 # status
 
-active: none — `m22` (inventory ui cohesion, `issues/0006`–`0008`) is closed (`milestones/m22.1.md`–`milestones/m22.5.md`). next: `m23` (asset categories, `issues/0009`).
+active: none — `m22` (inventory ui cohesion, `issues/0006`–`0008`) is closed (`milestones/m22.1.md`–`milestones/m22.5.md`). next: `m23` (asset categories & unified error toasts, `issues/0009`, `issues/0018`).
 
 ## where things are
 
@@ -15,4 +15,4 @@ active: none — `m22` (inventory ui cohesion, `issues/0006`–`0008`) is closed
 
 ## open issues
 
-`0004`, `0005`, `0009`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
+`0004`, `0005`, `0009`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017`, `0018` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`.)
