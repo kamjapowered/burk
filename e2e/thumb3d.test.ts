@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drive, serve, type Served } from "./harness";
 import type { Report, Thumbs3d } from "./thumb3d_drive";
-import { fbx, glb, IDLE } from "./viewer3d_fixtures";
+import { fbx, glb, IDLE, obj } from "./viewer3d_fixtures";
 
 let served: Served | null = null;
 let report: Report | Error | null = null;
@@ -22,6 +22,9 @@ beforeAll(async () => {
   // a skeleton and its clips, no mesh.
   writeFileSync(join(dir, "good_bones.fbx"), fbx([IDLE], true));
   writeFileSync(join(dir, "good_bones.glb"), glb({ clips: [IDLE], rig: "skin" }));
+  writeFileSync(join(dir, "good_box.obj"), obj());
+  // the same skeleton with an exporter's placeholder mesh.
+  writeFileSync(join(dir, "good_placeholder.glb"), glb({ clips: [IDLE], rig: "skin", speck: true }));
   writeFileSync(join(dir, "good_static.fbx"), fbx());
   writeFileSync(join(dir, "good_static.glb"), glb({ texture: true }));
 }, 120_000);
@@ -44,13 +47,13 @@ function result(): Thumbs3d {
   return report.result!;
 }
 
-const GOOD = ["good_animated.glb", "good_bones.fbx", "good_bones.glb", "good_static.fbx", "good_static.glb"];
+const GOOD = ["good_animated.glb", "good_bones.fbx", "good_bones.glb", "good_box.obj", "good_placeholder.glb", "good_static.fbx", "good_static.glb"];
 
 test("a search with no 3d model never loads viewer3d.js", () => {
   expect(result().plainBundle).toBe(0);
 }, 45_000);
 
-test("a first visit loads viewer3d.js once and swaps each .glb and .fbx tile to its thumbnail", () => {
+test("a first visit loads viewer3d.js once and swaps each .glb, .fbx and .obj tile to its thumbnail", () => {
   const { first } = result();
   expect(first.bundle).toBe(1);
   expect(first.tiles.filter((t) => t.img !== "").map((t) => t.name)).toEqual(GOOD);
@@ -69,6 +72,11 @@ test("a first visit uploads one framed, non-blank png per good model and none fo
     expect(p.filled).toBeGreaterThan(0.02);
     expect(p.filled).toBeLessThan(0.95);
   }
+}, 45_000);
+
+test("a skeleton with a placeholder mesh has the thumbnail it has without one", () => {
+  const picture = (name: string) => result().first.pictures.find((p) => p.name === name)!.sha256;
+  expect(picture("good_placeholder.glb")).toBe(picture("good_bones.glb"));
 }, 45_000);
 
 test("a corrupt .glb is tried, stays on its extension tile and throws nothing", () => {

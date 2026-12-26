@@ -351,16 +351,16 @@ describe("renderTile", () => {
   });
 
   test("anything else shows its extension", () => {
-    const obj: Asset = { ...glb, path: "Models/tree.obj" };
-    expect(fake(renderTile(obj, 0)).textContent.includes("obj")).toBe(true);
+    const gltf: Asset = { ...glb, path: "Models/tree.gltf" };
+    expect(fake(renderTile(gltf, 0)).textContent.includes("gltf")).toBe(true);
     const pkg: Asset = { ...glb, kind: "archive", path: "Unity/kit.unitypackage" };
     expect(fake(renderTile(pkg, 0)).textContent.includes("unitypackage")).toBe(true);
   });
 
   test("a name is text, never html", () => {
-    const evil: Asset = { ...glb, path: `Models/<img src=x onerror="alert(1)">.obj` };
+    const evil: Asset = { ...glb, path: `Models/<img src=x onerror="alert(1)">.gltf` };
     const el = fake(renderTile(evil, 0));
-    expect(name(el)).toBe(`<img src=x onerror="alert(1)">.obj`);
+    expect(name(el)).toBe(`<img src=x onerror="alert(1)">.gltf`);
     expect(elements(el).some((e) => e.tagName === "img")).toBe(false);
   });
 });

@@ -79,7 +79,7 @@ export interface TagEdit {
 }
 
 // ThumbUpload is PUT /api/thumbs/<id>'s request: the thumbnail drawn of a
-// .glb or .fbx, a png as base64.
+// .glb, .fbx or .obj, a png as base64.
 export interface ThumbUpload {
   png: string;
 }

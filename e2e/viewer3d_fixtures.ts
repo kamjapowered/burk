@@ -1,5 +1,5 @@
 // viewer3d_fixtures.ts: the synthetic models viewer3d.test.ts writes into a
-// served root, a folder pack models3d/: binary gltf and ascii fbx built here,
+// served root, a folder pack models3d/: binary gltf, ascii fbx and obj built here,
 // never a file from a real pack. a model is a 2 × 1 × 0.5 box, so an orbit
 // or a turn changes its outline, or a person's bones with no mesh at all.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -96,6 +96,7 @@ export interface GLBOptions {
   center?: number; // where it sits, on every axis
   // no box but JOINTS: a skin's joints, which load as bones, or bare nodes.
   rig?: "skin" | "nodes";
+  speck?: boolean; // beside the rig, a mesh of one triangle a thousandth of a metre wide
 }
 
 // glb is a binary gltf 2.0 of the box, or of the bones alone.
@@ -144,6 +145,12 @@ export function glb(opts: GLBOptions = {}): Buffer {
       const children = JOINTS.flatMap(([, parent], j) => (parent === i ? [j] : []));
       return { name: `mixamorig:${name}`, translation, ...(children.length > 0 ? { children } : {}) };
     });
+    if (opts.speck === true) {
+      const position = floats([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0], "VEC3", 3);
+      json.meshes = [{ primitives: [{ attributes: { POSITION: position } }] }];
+      (json.nodes as unknown[]).push({ name: "_BindPoseRef", mesh: 0 });
+      json.scenes = [{ nodes: [0, JOINTS.length] }];
+    }
     if (opts.rig === "skin") json.skins = [{ joints: JOINTS.map((_, i) => i) }];
   }
   if (opts.texture === true) {
@@ -252,6 +259,14 @@ export function fbx(clips: Clip[] = [], rig = false): string {
   );
 }
 
+// obj is the box as text, as most are: a material whose .mtl is not there,
+// and no normals.
+export function obj(): string {
+  const { positions, indices } = box(1, 0);
+  const rows = (word: string, values: number[]) => Array.from({ length: values.length / 3 }, (_, i) => `${word} ${values.slice(i * 3, i * 3 + 3).join(" ")}\n`).join("");
+  return `mtllib box.mtl\no Box\n${rows("v", positions)}usemtl Grey\n${rows("f", indices.map((i) => i + 1))}`;
+}
+
 // models are the folder pack's files.
 export function models(): Record<string, Buffer | string> {
   return {
@@ -268,7 +283,8 @@ export function models(): Record<string, Buffer | string> {
     "nodes.glb": glb({ clips: [IDLE, WALK], rig: "nodes" }),
     "broken.glb": Buffer.from("glTF\x02\x00\x00\x00not a real model"),
     "broken.fbx": "not an fbx file\n",
-    "plain.obj": "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n",
+    "broken.obj": "not an obj file\n",
+    "static.obj": obj(),
     // the stepping scenario's, in this order by path.
     "step_1.glb": glb({ clips: [IDLE] }),
     "step_2.fbx": fbx([WALK]),

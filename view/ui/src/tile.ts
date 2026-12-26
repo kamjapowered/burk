@@ -3,6 +3,7 @@
 import type { Asset } from "./api";
 import { icon, kindIcon, sprite } from "./components";
 import { h } from "./dom";
+import type { ModelFormat } from "./model_load";
 import { modelFormat } from "./model_viewer";
 import { imageScale } from "./scale";
 import type { ThumbQueue } from "./thumb_queue";
@@ -55,7 +56,7 @@ export function thumbOf(a: Asset, name: string, box: number): HTMLElement {
 // modelThumbOf is an <img> of a model's /thumb. with none kept yet it gives
 // way to the extension, and the thumbnail is drawn (thumb_queue.ts) and put
 // in the extension's place; a model that gives none stays so.
-function modelThumbOf(a: Asset, name: string, format: "glb" | "fbx", thumbs?: ThumbQueue): HTMLElement {
+function modelThumbOf(a: Asset, name: string, format: ModelFormat, thumbs?: ThumbQueue): HTMLElement {
   const extension = () => document.createTextNode(extensionText(name, a.kind));
   // a render shrunk into the slot is smoothed, unlike a pack's pixel art.
   const image = (onerror: () => void) => {
@@ -102,7 +103,7 @@ export function fillFont(tile: HTMLElement, a: Asset, fonts?: FontQueue): void {
 }
 
 // faceOf is what a slot's face holds: an image its thumbnail on the
-// checkerboard, a .glb or .fbx its thumbnail, an audio its glyph (until
+// checkerboard, a .glb, .fbx or .obj its thumbnail, an audio its glyph (until
 // fillWave) and length, a font "Aa", anything else the file glyph and its extension.
 function faceOf(a: Asset, name: string, thumbs?: ThumbQueue): Node[] {
   switch (a.kind) {

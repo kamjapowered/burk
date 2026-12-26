@@ -2,8 +2,8 @@
 // the expanded one (decisions/0033): the preview alone, nothing over it,
 // and its controls, which the page puts under it. an image at a
 // whole-number scale on the checkerboard (an svg only ever in an <img>), a
-// sound's waveform (audio_viewer.ts), a font's specimen, a .glb's or .fbx's
-// orbit viewport (model_viewer.ts), or the file's extension.
+// sound's waveform (audio_viewer.ts), a font's specimen, a .glb's, .fbx's
+// or .obj's orbit viewport (model_viewer.ts), or the file's extension.
 import type { Asset } from "./api";
 import { audioViewer } from "./audio_viewer";
 import { icon } from "./components";

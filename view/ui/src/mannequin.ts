@@ -1,12 +1,13 @@
 // mannequin.ts: a body for a model that is only bones and clips, as an
-// animation pack's files are. its parts are children of the model's own
+// animation pack's files are, a placeholder mesh (placeholder.ts) aside. its parts are children of the model's own
 // bones, so whatever moves the bones moves it. part of the viewer3d.js
 // bundle (decisions/0031); app.js must not import it.
 import {
   Bone, Camera, LatheGeometry, Light, Matrix4, Mesh, MeshStandardMaterial, PropertyBinding, Quaternion, SphereGeometry, Vector2, Vector3,
   type AnimationClip, type BufferGeometry, type Object3D,
 } from "three";
-import { drawable } from "./model_load";
+import { drawable, NEUTRAL } from "./model_load";
+import { dropPlaceholders } from "./placeholder";
 
 type Role =
   | "finger" | "toe" | "foot" | "forearm" | "hand" | "shoulder" | "arm" | "thigh" | "shin" | "neck" | "head" | "hips" | "spine";
@@ -36,8 +37,7 @@ const THICK: Readonly<Record<Role, number>> = {
   thigh: 0.3, shin: 0.22, foot: 0.15, toe: 0.1,
 };
 
-// a mid grey body and slate joints stand out on a dark page and a light one.
-const BODY = 0xa3abb5;
+// slate joints stand out on the body, on a dark page and a light one.
 const JOINT = 0x56657a;
 
 function roleOf(node: Object3D): Role | null {
@@ -181,7 +181,7 @@ function shapesOf(): Shapes {
   return {
     ball: new SphereGeometry(1, 20, 14),
     limb: new LatheGeometry(profile, 16),
-    body: new MeshStandardMaterial({ color: BODY, roughness: 0.75, metalness: 0 }),
+    body: new MeshStandardMaterial({ color: NEUTRAL, roughness: 0.75, metalness: 0 }),
     joint: new MeshStandardMaterial({ color: JOINT, roughness: 0.75, metalness: 0 }),
   };
 }
@@ -246,9 +246,11 @@ function flesh(bones: Bones, shapes: Shapes, unit: number): void {
 
 // attachMannequin gives object a body on its own bones, or on the nodes
 // clips move when it has none, in the pose it is in. it says whether it did:
-// a model that already draws something, or has no skeleton, is left alone.
+// a model that already draws something but a placeholder, or has no
+// skeleton, is left alone.
 // the parts are freed with the object (model_load.ts).
 export function attachMannequin(object: Object3D, clips: readonly AnimationClip[]): boolean {
+  dropPlaceholders(object);
   if (drawable(object)) return false;
   const joints = jointsOf(object, clips);
   if (joints.size === 0) return false;

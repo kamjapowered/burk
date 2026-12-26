@@ -11,7 +11,7 @@
 pin `three` and `@types/three` in `package.json` / `bun.lock`, and build a second committed static bundle `view/ui/static/viewer3d.js` alongside `app.js`:
 
 - `just js` builds both `view/ui/static/app.js` and `view/ui/static/viewer3d.js`; `just js-check` verifies both are fresh.
-- `app.js` stays small and fast for search, images, audio and fonts; it dynamically loads `/static/viewer3d.js` only when a `.glb` or `.fbx` preview or thumbnail is needed.
+- `app.js` stays small and fast for search, images, audio and fonts; it dynamically loads `/static/viewer3d.js` only when a `.glb`, `.fbx` or `.obj` preview or thumbnail is needed.
 - the Go binary embeds both files, so `GOWORK=off go build .` still produces one standalone offline binary with no runtime Bun or network dependency.
 
 ## consequences

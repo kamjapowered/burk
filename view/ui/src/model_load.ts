@@ -1,19 +1,37 @@
-// model_load.ts: a .glb's or .fbx's bytes as a three.js object and its
+// model_load.ts: a .glb's, .fbx's or .obj's bytes as a three.js object and its
 // clips, and the release of what it holds. part of the viewer3d.js bundle
 // (decisions/0031). the page's policy refuses blob: and data: urls, which
-// both loaders make of embedded images, so those are decoded here from their
+// the .glb and .fbx loaders make of embedded images, so those are decoded here from their
 // bytes with createImageBitmap.
-import { Line, LoadingManager, Mesh, Points, SkinnedMesh, Texture, TextureLoader, type AnimationClip, type Object3D } from "three";
+import {
+  DoubleSide, Line, LineBasicMaterial, LoadingManager, Mesh, MeshStandardMaterial, Points, PointsMaterial, SkinnedMesh, Texture, TextureLoader,
+  type AnimationClip, type Material, type Object3D,
+} from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFLoader, type GLTFParser } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+
+// ModelFormat is a file viewer3d.js draws.
+export type ModelFormat = "glb" | "fbx" | "obj";
+
+// NEUTRAL is the colour of what a file gives none: a mid grey stands out on
+// a dark page and a light one.
+export const NEUTRAL = 0xa3abb5;
 
 export interface Model {
   object: Object3D;
   clips: AnimationClip[];
 }
 
-export function loadModel(data: ArrayBuffer, format: "glb" | "fbx"): Promise<Model> {
-  return format === "glb" ? loadGLB(data) : loadFBX(data);
+export async function loadModel(data: ArrayBuffer, format: ModelFormat): Promise<Model> {
+  switch (format) {
+    case "glb":
+      return loadGLB(data);
+    case "fbx":
+      return loadFBX(data);
+    case "obj":
+      return loadOBJ(data);
+  }
 }
 
 async function textureOf(blob: Blob): Promise<Texture> {
@@ -82,6 +100,35 @@ class FBXImages extends TextureLoader {
   }
 }
 
+const FBX_MAGIC = "Kaydara FBX Binary  \0";
+// FOOTER is a binary .fbx's shortest footer, FOOTER_MAX the longest that
+// FBXLoader takes for one.
+const FOOTER = 160;
+const FOOTER_MAX = 176;
+
+// trimFooter cuts a binary .fbx's footer down to FOOTER when it is over
+// FOOTER_MAX: FBXLoader tells the end of the records by the bytes left, and
+// would read a longer footer (mixamo ends some with a newline) as a record.
+// the end is where the format puts it, at the record whose end offset is 0.
+// any other file is returned as it is.
+export function trimFooter(data: ArrayBuffer): ArrayBuffer {
+  const view = new DataView(data);
+  if (data.byteLength < 27 || !Array.from(FBX_MAGIC).every((c, i) => view.getUint8(i) === c.charCodeAt(0))) return data;
+  // a record opens with three offsets, 8 bytes each from 7.5 on, and a name's length.
+  const wide = view.getUint32(23, true) >= 7500;
+  const head = wide ? 25 : 13;
+  for (let at = 27; at + head <= data.byteLength; ) {
+    const next = wide ? Number(view.getBigUint64(at, true)) : view.getUint32(at, true);
+    if (next === 0) {
+      const end = at + head;
+      return data.byteLength - end > FOOTER_MAX ? data.slice(0, end + FOOTER) : data;
+    }
+    if (next <= at) return data;
+    at = next;
+  }
+  return data;
+}
+
 async function loadFBX(data: ArrayBuffer): Promise<Model> {
   const manager = new LoadingManager();
   const images = new FBXImages(manager);
@@ -96,7 +143,7 @@ async function loadFBX(data: ArrayBuffer): Promise<Model> {
   };
   let object: Object3D;
   try {
-    object = new FBXLoader(manager).parse(data, "");
+    object = new FBXLoader(manager).parse(trimFooter(data), "");
   } finally {
     URL.createObjectURL = create;
     for (const url of images.blobs.keys()) URL.revokeObjectURL(url);
@@ -104,6 +151,34 @@ async function loadFBX(data: ArrayBuffer): Promise<Model> {
   await Promise.all(images.pending);
   dropTextures(object, images.failed);
   return { object, clips: object.animations };
+}
+
+// neutral stands in for a material of an .obj, whose .mtl is not read. both
+// sides are drawn: an .obj does not say which way its faces turn.
+function neutral(material: Material): Material {
+  const { name, vertexColors } = material;
+  const color = vertexColors ? 0xffffff : NEUTRAL;
+  if (material instanceof LineBasicMaterial) return new LineBasicMaterial({ name, vertexColors, color });
+  if (material instanceof PointsMaterial) return new PointsMaterial({ name, vertexColors, color, size: 3, sizeAttenuation: false });
+  const flatShading = "flatShading" in material && material.flatShading === true;
+  return new MeshStandardMaterial({ name, vertexColors, color, flatShading, roughness: 0.75, metalness: 0, side: DoubleSide });
+}
+
+function loadOBJ(data: ArrayBuffer): Model {
+  const object = new OBJLoader().parse(new TextDecoder().decode(data));
+  if (!drawable(object)) throw new Error("the .obj holds no vertices");
+  const made = new Map<Material, Material>();
+  const standIn = (material: Material): Material => {
+    const kept = made.get(material) ?? neutral(material);
+    made.set(material, kept);
+    return kept;
+  };
+  object.traverse((o) => {
+    if (!(o instanceof Mesh || o instanceof Line || o instanceof Points)) return;
+    o.material = Array.isArray(o.material) ? o.material.map(standIn) : standIn(o.material);
+    if (o instanceof Mesh && !o.geometry.hasAttribute("normal")) o.geometry.computeVertexNormals();
+  });
+  return { object, clips: [] };
 }
 
 // dropTextures takes textures off object's materials: an empty one draws black.

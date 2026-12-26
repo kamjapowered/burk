@@ -602,7 +602,7 @@ function standIn(stage, src) {
 }
 function modelFormat(path) {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  return ext === "glb" || ext === "fbx" ? ext : null;
+  return ext === "glb" || ext === "fbx" || ext === "obj" ? ext : null;
 }
 function fillControls(place, scene) {
   const play = playButton(() => {
@@ -869,6 +869,9 @@ function trimThreshold(db, changed) {
     onChange: (value) => changed(Number(value))
   });
 }
+function trimGroup(toggle, threshold) {
+  return h("div", { class: "trim-group" }, toggle, threshold.element);
+}
 function createTrimDefault() {
   let value = false;
   let threshold = DEFAULT_TRIM_DB;
@@ -1030,7 +1033,7 @@ function audioViewer(a, raw, hooks) {
   const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
-    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trim, threshold.element, time),
+    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => audio.loop = on), trimGroup(trim, threshold), time),
     leave() {
       unwatch?.();
       drop();
@@ -2845,7 +2848,7 @@ function createSettingsView(saved, failed) {
       failed(e instanceof Error ? e.message : String(e));
     });
   } }, "save");
-  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, threshold.element, hideDotfiles)), h("div", { class: "settings-bottom" }, save, status));
+  const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group, h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, trimGroup(strip, threshold), hideDotfiles)), h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";
     rebuildIndex().then((r) => {

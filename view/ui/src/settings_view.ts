@@ -1,6 +1,6 @@
 import { clearThumbs, putSettings, rebuildIndex, settings, type Settings } from "./api";
 import { h } from "./dom";
-import { DEFAULT_TRIM_DB, trimThreshold } from "./trim_default";
+import { DEFAULT_TRIM_DB, trimGroup, trimThreshold } from "./trim_default";
 
 // applyTheme selects an explicit theme or follows the system.
 export function applyTheme(theme: string): void {
@@ -76,7 +76,7 @@ export function createSettingsView(saved: (s: Settings) => void, failed: (text: 
     h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
       h("div", { class: "settings-add" }, addInput, add),
       h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group,
-      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, strip, threshold.element, hideDotfiles)),
+      h("h2", {}, "defaults"), h("div", { role: "group", "aria-label": "defaults", class: "settings-defaults" }, trimGroup(strip, threshold), hideDotfiles)),
     h("div", { class: "settings-bottom" }, save, status));
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     cacheStatus.textContent = "";

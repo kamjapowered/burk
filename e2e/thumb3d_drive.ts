@@ -21,6 +21,7 @@ export interface Picture {
   width: number;
   height: number;
   filled: number; // the share of pixels unlike the corner's
+  sha256: string; // of its file
 }
 
 export interface Visit {
@@ -122,7 +123,9 @@ async function thumbnailed(page: Page, n: number, ms: number): Promise<void> {
 async function pictureOf(page: Page, tile: Tile): Promise<Picture> {
   const got = await page.evaluate(async (path) => {
     const res = await fetch(path);
-    const image = await createImageBitmap(await res.blob());
+    const blob = await res.blob();
+    const sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].join();
+    const image = await createImageBitmap(blob);
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;
@@ -133,7 +136,7 @@ async function pictureOf(page: Page, tile: Tile): Promise<Picture> {
     for (let i = 0; i < px.length; i += 4) {
       if ([0, 1, 2, 3].reduce((sum, c) => sum + Math.abs(px[i + c] - px[c]), 0) > 30) filled++;
     }
-    return { type: res.headers.get("content-type") ?? "", width: image.width, height: image.height, filled: filled / (px.length / 4) };
+    return { type: res.headers.get("content-type") ?? "", width: image.width, height: image.height, filled: filled / (px.length / 4), sha256 };
   }, tile.img);
   return { name: tile.name, ...got };
 }
@@ -148,7 +151,7 @@ async function run(browser: Browser): Promise<Thumbs3d> {
   const one = await fresh(browser);
   await one.page.goto(`${url}/?q=thumbs3d`);
   await one.page.waitForSelector(".tile[data-id]");
-  await thumbnailed(one.page, 5, 10_000);
+  await thumbnailed(one.page, 7, 10_000);
   // the corrupt one has had its turn, and nothing more follows.
   await one.page.waitForLoadState("networkidle");
   await one.page.waitForTimeout(500);
@@ -160,7 +163,7 @@ async function run(browser: Browser): Promise<Thumbs3d> {
   const two = await fresh(browser);
   await two.page.goto(`${url}/?q=good`);
   await two.page.waitForSelector(".tile[data-id]");
-  await thumbnailed(two.page, 5, 3_000);
+  await thumbnailed(two.page, 7, 3_000);
   await two.page.waitForLoadState("networkidle");
   await two.page.waitForTimeout(300);
   await two.page.screenshot({ path: join(process.env.BURK_E2E_SHOTS!, "second.png") });

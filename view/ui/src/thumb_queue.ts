@@ -2,6 +2,7 @@
 // models in the grid, a few at a time, and puts them, and puts the ones the
 // asset page draws (decisions/0032).
 import { putThumb, type Asset } from "./api";
+import type { ModelFormat } from "./model_load";
 import { BUNDLE } from "./model_viewer";
 
 // AT_ONCE is how many models are fetched and drawn at once.
@@ -9,7 +10,7 @@ const AT_ONCE = 2;
 
 interface Job {
   asset: Asset;
-  format: "glb" | "fbx";
+  format: ModelFormat;
   places: Node[]; // who waits: with none left in the page, it is not drawn
   done: Promise<boolean>;
   finish: (made: boolean) => void;
@@ -19,7 +20,7 @@ interface Job {
 export interface ThumbQueue {
   // make draws and puts the thumbnail of a, shown at place, and says whether
   // burk serve now holds it.
-  make(a: Asset, format: "glb" | "fbx", place: Node): Promise<boolean>;
+  make(a: Asset, format: ModelFormat, place: Node): Promise<boolean>;
   // keep puts png, already drawn, as the thumbnail of the model with id.
   keep(id: string, png: Blob): Promise<void>;
 }
@@ -31,7 +32,7 @@ export function createThumbQueue(): ThumbQueue {
   const failed = new Set<string>();
   let running = 0;
 
-  function make(a: Asset, format: "glb" | "fbx", place: Node): Promise<boolean> {
+  function make(a: Asset, format: ModelFormat, place: Node): Promise<boolean> {
     if (failed.has(a.id)) return Promise.resolve(false);
     let job = jobs.get(a.id);
     if (job === undefined) {

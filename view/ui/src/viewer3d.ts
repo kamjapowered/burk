@@ -9,7 +9,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { attachMannequin } from "./mannequin";
-import { drawable, free, loadModel } from "./model_load";
+import { drawable, free, loadModel, type ModelFormat } from "./model_load";
 
 // ModelScene is a model on screen, its first clip playing over and over.
 // clips are its clips' names, none for a static one.
@@ -78,7 +78,7 @@ function squareOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
 export async function openScene(
   stage: HTMLElement,
   data: ArrayBuffer,
-  format: "glb" | "fbx",
+  format: ModelFormat,
   signal: AbortSignal,
   ended: () => void,
   failed: (e: unknown) => void,
@@ -226,7 +226,7 @@ function shooterOf(): WebGLRenderer {
 
 // snapshot is a png of the model of data, at the first frame of its first
 // clip. it rejects on a model that does not load or has nothing to draw.
-export async function snapshot(data: ArrayBuffer, format: "glb" | "fbx"): Promise<Blob> {
+export async function snapshot(data: ArrayBuffer, format: ModelFormat): Promise<Blob> {
   const { object, clips } = await loadModel(data, format);
   try {
     if (clips.length > 0) {
@@ -234,7 +234,8 @@ export async function snapshot(data: ArrayBuffer, format: "glb" | "fbx"): Promis
       mixer.clipAction(clips[0]!).play();
       mixer.update(0);
     }
-    if (!drawable(object) && !attachMannequin(object, clips)) throw new Error("the model has nothing to draw");
+    attachMannequin(object, clips);
+    if (!drawable(object)) throw new Error("the model has nothing to draw");
     const { scene, camera } = lit(object);
     camera.lookAt(frame(object, camera));
     const renderer = shooterOf();

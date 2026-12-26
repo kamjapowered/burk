@@ -4,7 +4,7 @@
 import type { Asset } from "./api";
 import { iconButton, pixelIcon } from "./components";
 import { h } from "./dom";
-import { DEFAULT_TRIM_DB, trimThreshold } from "./trim_default";
+import { DEFAULT_TRIM_DB, trimGroup, trimThreshold } from "./trim_default";
 import type { Viewer, ViewerHooks } from "./viewer";
 import { loopButton, playButton } from "./viewer_controls";
 import { askRefusal, barsPath, loadPeaks, SoundRefused, tooLarge } from "./waveform";
@@ -146,7 +146,7 @@ export function audioViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   const unwatch = hooks.trim?.watch(use);
   return {
     element: root,
-    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trim, threshold.element, time),
+    controls: h("div", { class: "viewer-controls audio-controls" }, play.element, loopButton(false, (on) => (audio.loop = on)), trimGroup(trim, threshold), time),
     leave(): void {
       unwatch?.();
       drop();

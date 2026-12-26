@@ -18,6 +18,16 @@ async function shoot(page: Page, name: string): Promise<void> {
   }
 }
 
+// joined checks the trim control in place is one: its button and its dropdown
+// as tall as each other, on one line, sharing the 2 px seam between them.
+async function joined(page: Page, place: string): Promise<void> {
+  const parts = page.locator(`${place} .trim-group > button`);
+  eq(await parts.count(), 2, `${place}: parts of the trim control`);
+  const [a, b] = [(await parts.nth(0).boundingBox())!, (await parts.nth(1).boundingBox())!];
+  eq([b.y, b.height], [a.y, a.height], `${place}: the parts' line and height`);
+  eq(Math.round(a.x + a.width - b.x), 2, `${place}: the seam`);
+}
+
 const bars = (page: Page) => page.locator(".wave").evaluate((e) => (e as HTMLElement).style.clipPath);
 
 // previews waits for the preview to be in the mode on: the button, the
@@ -38,14 +48,17 @@ async function preview(page: Page, url: string): Promise<void> {
   await trimButton(page).click();
   const cut = await previews(page, id, true);
   check(cut !== whole, "the waveform was not redrawn");
+  await joined(page, sidebar);
   await shoot(page, "preview-trim");
   await trimButton(page).click();
   eq(await previews(page, id, false), whole, "the untrimmed waveform");
   await page.locator(sidebar).getByRole("button", { name: "expand", exact: true }).click();
   await page.waitForSelector("section.asset");
   await previews(page, id, false);
+  await joined(page, "section.asset");
   await trimButton(page).click();
   await previews(page, id, true);
+  await shoot(page, "expanded-trim");
 }
 
 async function openBag(page: Page, url: string, id: string): Promise<void> {
@@ -109,6 +122,7 @@ async function settings(page: Page, url: string): Promise<void> {
   await page.goto(url + "/settings");
   await page.locator(".settings-save:enabled").waitFor();
   eq(await setting(page).getAttribute("aria-pressed"), "true", "the default after a reload");
+  await joined(page, ".settings-defaults");
   await shoot(page, "settings-defaults");
   await pick(page, url, "tone", id);
   await previews(page, id, true);

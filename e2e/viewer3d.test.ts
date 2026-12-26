@@ -24,7 +24,7 @@ async function cacheThumbs(url: string): Promise<void> {
   const res = await fetch(`${url}/api/search?pack=models3d&limit=200`);
   const { hits } = (await res.json()) as { hits: { id: string; path: string }[] };
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  for (const hit of hits.filter((h) => /\.(glb|fbx)$/.test(h.path))) {
+  for (const hit of hits.filter((h) => /\.(glb|fbx|obj)$/.test(h.path))) {
     await fetch(`${url}/api/thumbs/${hit.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ png }) });
   }
 }
@@ -77,13 +77,13 @@ test("three.js is bundled into static/viewer3d.js, never into app.js, and both r
   }
 });
 
-test("the search and image, audio, font and obj pages never load viewer3d.js; a .glb does", () => {
+test("the search and image, audio, font and other pages never load viewer3d.js; a .glb does", () => {
   const r = scenario<Lazy>("lazy");
   expect(r.before).toBe(0);
   expect(r.after).toBe(1);
 }, 30_000);
 
-test("a .glb and a .fbx are drawn on a canvas, framed to the model, with no error", () => {
+test("a .glb, a .fbx and an .obj are drawn on a canvas, framed to the model, with no error", () => {
   for (const s of scenario<Shown[]>("shown")) {
     expect({ name: s.name, noPreview: s.noPreview, message: s.message }).toEqual({ name: s.name, noPreview: 0, message: "" });
     expect(s.filled).toBeGreaterThan(0.02);
@@ -106,9 +106,9 @@ test("a drag orbits the model and the wheel zooms", () => {
   for (const o of scenario<Orbited[]>("orbit")) expect(o).toEqual({ name: o.name, dragged: true, wheeled: true });
 }, 30_000);
 
-test("a corrupt .glb or .fbx says so on the error line, with no uncaught error", () => {
+test("a corrupt .glb, .fbx or .obj says so on the error line, with no uncaught error", () => {
   const r = scenario<Broken[]>("broken");
-  expect(r.map((b) => b.name)).toEqual(["broken.glb", "broken.fbx"]);
+  expect(r.map((b) => b.name)).toEqual(["broken.glb", "broken.fbx", "broken.obj"]);
   for (const b of r) expect(b.message).not.toBe("");
 }, 30_000);
 

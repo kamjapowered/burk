@@ -1,4 +1,4 @@
-// model_viewer.ts: the viewer of a .glb or .fbx: the stage viewer3d.js
+// model_viewer.ts: the viewer of a .glb, .fbx or .obj: the stage viewer3d.js
 // draws into, the cached thumbnail that stands there until it does, and, for
 // a model with clips, its controls: play / pause, loop
 // and the clip's select. it never imports three.js: the bundle is fetched
@@ -6,6 +6,7 @@
 import type { Asset } from "./api";
 import { dropdown } from "./dropdown";
 import { h } from "./dom";
+import type { ModelFormat } from "./model_load";
 import type { Viewer, ViewerHooks } from "./viewer";
 import type { ModelScene } from "./viewer3d";
 import { loopButton, playButton, type Play } from "./viewer_controls";
@@ -37,9 +38,9 @@ function standIn(stage: HTMLElement, src: string): () => void {
 }
 
 // modelFormat is what viewer3d.js reads path as, null when it reads it not.
-export function modelFormat(path: string): "glb" | "fbx" | null {
+export function modelFormat(path: string): ModelFormat | null {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  return ext === "glb" || ext === "fbx" ? ext : null;
+  return ext === "glb" || ext === "fbx" || ext === "obj" ? ext : null;
 }
 
 // fillControls puts scene's controls in place and returns its play button.
@@ -62,7 +63,7 @@ function fillControls(place: HTMLElement, scene: ModelScene): Play {
 
 // modelViewer is a's orbit viewport of raw; a model that does not load or
 // draw says so to failed. its controls are filled once its clips are known.
-export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks: ViewerHooks, load: Loader = loadBundle): Viewer {
+export function modelViewer(a: Asset, format: ModelFormat, raw: string, hooks: ViewerHooks, load: Loader = loadBundle): Viewer {
   const stage = h("div", { class: "stage" });
   const thumb = `/thumb/${encodeURIComponent(a.id)}`;
   const loaded = standIn(stage, thumb);

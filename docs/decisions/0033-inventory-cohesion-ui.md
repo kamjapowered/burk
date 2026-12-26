@@ -54,7 +54,7 @@ identical vertical coordinates across all five asset types (`image`, `audio`, `f
    - `image`: checkerboard + pixel-scaled sprite.
    - `audio`: **seekable pixel waveform** — the waveform itself is the timeline (click/drag directly to seek; played bars `--accent`, unplayed `--edge`).
    - `font`: live specimen (`Aa Bb Cc`, uppercase, digits).
-   - `model`: live 3D orbit viewport (`.glb` / `.fbx`).
+   - `model`: live 3D orbit viewport (`.glb` / `.fbx` / `.obj`).
    - `other` / not indexed: `.ext` placeholder.
 2. **zone 2 — reserved preview toolbar (fixed `32 px` directly below preview on every type):**
    - `image`: scale (`×20`) + `[expand]`.

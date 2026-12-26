@@ -1,8 +1,8 @@
 // the mannequin a model of bones alone is given, on skeletons built here.
 import { expect, test } from "bun:test";
 import {
-  AnimationClip, AnimationMixer, Bone, Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Object3D, QuaternionKeyframeTrack, Vector3,
-  VectorKeyframeTrack,
+  AnimationClip, AnimationMixer, Bone, Box3, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Object3D,
+  QuaternionKeyframeTrack, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, VectorKeyframeTrack,
 } from "three";
 import { attachMannequin } from "./mannequin";
 import { drawable, free } from "./model_load";
@@ -145,6 +145,82 @@ test("a model with a mesh is left as it is", () => {
   root.add(mesh);
   expect(attachMannequin(root, [turning("mixamorigHips")])).toBe(false);
   expect(meshesOf(root)).toEqual([mesh]);
+});
+
+// skinned is a mesh of triangles, three corners each, that root's first bone
+// moves, as an exporter's placeholder is.
+function skinned(root: Object3D, corners: number[]): SkinnedMesh {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(corners, 3));
+  const count = corners.length / 3;
+  geometry.setAttribute("skinIndex", new Uint16BufferAttribute(new Array<number>(count * 4).fill(0), 4));
+  geometry.setAttribute("skinWeight", new Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)), 4));
+  const bones: Bone[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (o instanceof Bone) bones.push(o);
+  });
+  const mesh = new SkinnedMesh(geometry, new MeshBasicMaterial());
+  mesh.name = "_BindPoseRef";
+  root.add(mesh);
+  mesh.bind(new Skeleton(bones));
+  return mesh;
+}
+
+const SPECK = [0, 0, 0, 0.001, 0, 0, 0, 0.001, 0];
+
+test("a placeholder triangle on a skeleton gives way to the mannequin, framed as if it were not there", () => {
+  const [plain, held] = [person(100), person(100)];
+  const speck = skinned(held, SPECK);
+  // off to a side, it would widen the frame.
+  speck.position.x = 1000;
+  let freed = 0;
+  speck.geometry.addEventListener("dispose", () => freed++);
+  attachMannequin(plain, []);
+  expect(attachMannequin(held, [turning("mixamorigHips")])).toBe(true);
+  expect(meshesOf(held).includes(speck)).toBe(false);
+  expect(meshesOf(held)).toHaveLength(meshesOf(plain).length);
+  expect(sizeOf(held)).toEqual(sizeOf(plain));
+  expect(freed).toBe(1);
+  // a clip's tracks may name it.
+  expect(held.getObjectByName("_BindPoseRef") !== undefined).toBe(true);
+});
+
+test("bones under a placeholder stay in the scene", () => {
+  const root = new Group();
+  const holder = new Mesh(new BufferGeometry(), new MeshBasicMaterial());
+  root.add(holder);
+  holder.add(...person().children);
+  expect(attachMannequin(root, [])).toBe(true);
+  expect(sizeOf(root).y > 1.6).toBe(true);
+});
+
+test("a tiny mesh of several triangles is a placeholder too", () => {
+  const root = person(100);
+  root.add(new Mesh(new BoxGeometry(0.01, 0.01, 0.01), new MeshBasicMaterial()));
+  expect(attachMannequin(root, [])).toBe(true);
+});
+
+test("a real low-poly body on a skeleton is kept, down to two triangles", () => {
+  const root = person();
+  const body = skinned(root, [-0.3, 0, 0, 0.3, 0, 0, 0.3, 1.7, 0, -0.3, 0, 0, 0.3, 1.7, 0, -0.3, 1.7, 0]);
+  expect(attachMannequin(root, [turning("mixamorigHips")])).toBe(false);
+  expect(meshesOf(root)).toEqual([body]);
+});
+
+test("a body made of many small rigid parts is kept", () => {
+  const root = person(100);
+  root.traverse((o) => {
+    if (o instanceof Bone) o.add(new Mesh(new BoxGeometry(0.5, 0.5, 0.5), new MeshBasicMaterial()));
+  });
+  expect(attachMannequin(root, [])).toBe(false);
+});
+
+test("a lone triangle with no skeleton is kept", () => {
+  const root = new Group();
+  root.add(new Mesh(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(SPECK, 3)), new MeshBasicMaterial()));
+  expect(attachMannequin(root, [turning("gone")])).toBe(false);
+  expect(meshesOf(root)).toHaveLength(1);
 });
 
 test("a model with no bones and no node a clip moves gets nothing", () => {

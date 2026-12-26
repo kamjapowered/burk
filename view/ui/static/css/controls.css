@@ -178,3 +178,36 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* the trim button and its threshold, one control: their borders lie on each
+   other as one seam, and only the outer corners are cut. the lit one is on
+   top, so its edge is whole. */
+.trim-group {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.trim-group > .frame {
+  position: relative;
+}
+
+.trim-group > .frame:first-child {
+  clip-path: polygon(2px 0, 100% 0, 100% 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px);
+}
+
+.trim-group > .frame:last-child {
+  margin-left: -2px;
+  clip-path: polygon(
+    0 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px,
+    100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 0 100%
+  );
+}
+
+.trim-group > .frame[aria-pressed="true"] {
+  z-index: 1;
+}
+
+.trim-group > .frame:is(:focus-within, [aria-expanded="true"]) {
+  z-index: 2;
+}

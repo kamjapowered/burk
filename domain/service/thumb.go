@@ -34,8 +34,8 @@ type Thumb struct {
 }
 
 // Thumb returns the thumbnail of the asset with id, out of its pack under
-// roots; false when the index holds no asset with id. a .glb or .fbx has
-// only the one PutThumb kept. one with none, any other asset that is not an
+// roots; false when the index holds no asset with id. a .glb, .fbx or .obj
+// has only the one PutThumb kept. one with none, any other asset that is not an
 // image, or an image thumbs cannot decode, is model.ErrNoThumb. a
 // thumbnail is kept under the asset's crc32 and size; an asset whose crc32
 // the index does not hold yet is keyed by the crc32 of its bytes.
@@ -122,8 +122,8 @@ func isOwnThumb(a model.Asset) bool {
 	return a.Width > 0 && a.Height > 0 && a.Width <= model.ThumbSide && a.Height <= model.ThumbSide
 }
 
-// PutThumb keeps png as the thumbnail of the .glb or .fbx with id, which
-// the browser drew; false when the index holds no asset with id. another
+// PutThumb keeps png as the thumbnail of the .glb, .fbx or .obj with id,
+// which the browser drew; false when the index holds no asset with id. another
 // asset is model.ErrNoThumb. keeping it
 // decodes png, so it waits for one of thumbDecodes turns, and gives its place
 // up when ctx is done first.
@@ -133,7 +133,7 @@ func (x *Index) PutThumb(ctx context.Context, roots []model.Root, id string, png
 		return false, err
 	}
 	if !isShotModel(a) {
-		return true, fmt.Errorf("%w: %s is not a .glb or .fbx", model.ErrNoThumb, a.Locator)
+		return true, fmt.Errorf("%w: %s is not a .glb, .fbx or .obj", model.ErrNoThumb, a.Locator)
 	}
 	if len(png) > model.ThumbUploadBytes {
 		return true, fmt.Errorf("%w: %d bytes, over %d", model.ErrThumbTooBig, len(png), model.ThumbUploadBytes)
@@ -195,5 +195,5 @@ func thumbKey(crc uint32, size int64) string { return fmt.Sprintf("%08x-%d", crc
 // isShotModel says whether a is a model the browser draws thumbnails of.
 func isShotModel(a model.Asset) bool {
 	ext := strings.ToLower(path.Ext(a.Path))
-	return a.Kind == model.KindModel && (ext == ".glb" || ext == ".fbx")
+	return a.Kind == model.KindModel && (ext == ".glb" || ext == ".fbx" || ext == ".obj")
 }

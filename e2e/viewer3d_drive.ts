@@ -167,7 +167,7 @@ async function lazy(page: Page): Promise<Lazy> {
     ["door_open", "assets/kenney.zip", "Sprites/door_open.png", ".viewer.image img"],
     ["footstep", "assets/kenney.zip", "Audio/footstep_grass.wav", ".viewer.audio"],
     ["blocky", "assets/kenney.zip", "Fonts/blocky.ttf", ".viewer.font .font-sample"],
-    ["plain", PACK, "plain.obj", ".viewer.none .no-preview"],
+    ["pickup_sfx", "assets/pickup.zip", "Audio/pickup_sfx.flp", ".viewer.none .no-preview"],
   ]) {
     await openAsset(page, url, await idOf(url, words, pack, path));
     await page.waitForSelector(`section.asset ${wait}`);
@@ -181,7 +181,7 @@ async function lazy(page: Page): Promise<Lazy> {
 
 async function shown(page: Page): Promise<Shown[]> {
   const out: Shown[] = [];
-  for (const name of ["static.glb", "static.fbx", "textured.glb"]) {
+  for (const name of ["static.glb", "static.fbx", "static.obj", "textured.glb"]) {
     await open(page, name);
     const { filled, red } = await drawn(page, name);
     // a clip would be known by now: the model is on screen.
@@ -200,7 +200,7 @@ async function shown(page: Page): Promise<Shown[]> {
 
 async function orbit(page: Page): Promise<Orbited[]> {
   const out: Orbited[] = [];
-  for (const name of ["static.glb", "static.fbx"]) {
+  for (const name of ["static.glb", "static.fbx", "static.obj"]) {
     await open(page, name);
     const first = await drawn(page, name);
     const at = (await page.locator(CANVAS).boundingBox())!;
@@ -221,7 +221,7 @@ async function orbit(page: Page): Promise<Orbited[]> {
 
 async function broken(page: Page): Promise<Broken[]> {
   const out: Broken[] = [];
-  for (const name of ["broken.glb", "broken.fbx"]) {
+  for (const name of ["broken.glb", "broken.fbx", "broken.obj"]) {
     await open(page, name);
     const alert = page.locator('[role="alert"]').filter({ hasText: name }).filter({ hasText: "did not load" });
     await alert.waitFor();

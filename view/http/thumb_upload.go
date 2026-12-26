@@ -15,7 +15,7 @@ import (
 var thumbUploadBytes = int64(base64.StdEncoding.EncodedLen(model.ThumbUploadBytes) + 1024)
 
 // putThumb is PUT /api/thumbs/{id}: keeps a ThumbUpload as the thumbnail of
-// a .glb or .fbx, and answers 204.
+// a .glb, .fbx or .obj, and answers 204.
 func (s *server) putThumb(w http.ResponseWriter, r *http.Request) {
 	var up ThumbUpload
 	if err := decodeOne(json.NewDecoder(http.MaxBytesReader(w, r.Body, thumbUploadBytes)), &up); err != nil {

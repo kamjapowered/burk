@@ -2,7 +2,7 @@
 // before, while and after viewer3d.js, stood in by a loader, draws.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import type { Asset } from "./api";
-import { modelViewer, type Loader } from "./model_viewer";
+import { modelFormat, modelViewer, type Loader } from "./model_viewer";
 import type { ModelScene } from "./viewer3d";
 import { classes, elements, fake, fakeDocument, fire, type FakeElement } from "../testdata/fake_document";
 
@@ -100,4 +100,8 @@ test("a load that fails after leaving reports nothing", async () => {
   reject(new Error("aborted"));
   await settle();
   expect(failed).toEqual([]);
+});
+
+test("a .glb, an .fbx and an .obj are read, whatever their case, and no other model", () => {
+  expect(["a.glb", "b/a.FBX", "a.Obj", "a.gltf", "a.blend"].map(modelFormat)).toEqual(["glb", "fbx", "obj", null, null]);
 });

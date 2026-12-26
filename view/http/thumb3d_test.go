@@ -27,6 +27,7 @@ var (
 	crateGLB = []byte("glTF synthetic crate")
 	heroFBX  = []byte("; FBX synthetic hero")
 	looseGLB = []byte("glTF synthetic loose barrel")
+	propOBJ  = []byte("v 0 0 0\n")
 )
 
 func writeModelRoot(t *testing.T) string {
@@ -35,7 +36,8 @@ func writeModelRoot(t *testing.T) string {
 	testkit.WriteZip(t, filepath.Join(root, "models.zip"),
 		testkit.File{Path: "Models/crate.glb", Data: crateGLB},
 		testkit.File{Path: "Models/hero.fbx", Data: heroFBX},
-		testkit.File{Path: "Models/prop.obj", Data: []byte("v 0 0 0\n")},
+		testkit.File{Path: "Models/prop.obj", Data: propOBJ},
+		testkit.File{Path: "Models/prop.blend", Data: []byte("BLENDER synthetic")},
 		testkit.File{Path: "Sprites/icon.png", Data: testkit.PNG(t, 16, 16)},
 		testkit.File{Path: "Audio/door.ogg", Data: testkit.OggVorbis(44100, 1, 22050)},
 	)
@@ -101,13 +103,14 @@ func wantThumb(t *testing.T, h http.Handler, id string, want []byte) {
 	}
 }
 
-func TestAnUploadedPNGIsKeptAndServedAsTheThumbnailOfAGLBOrFBX(t *testing.T) {
+func TestAnUploadedPNGIsKeptAndServedAsTheThumbnailOfAModel(t *testing.T) {
 	for _, c := range []struct {
 		name, key, path string
 		data            []byte
 	}{
 		{"glb_in_a_zip", modelZipKey, "Models/crate.glb", crateGLB},
 		{"fbx_in_a_zip", modelZipKey, "Models/hero.fbx", heroFBX},
+		{"obj_in_a_zip", modelZipKey, "Models/prop.obj", propOBJ},
 		{"loose_glb_whose_crc32_the_index_does_not_hold", modelFolderKey, "barrel.glb", looseGLB},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -141,7 +144,7 @@ func TestAThumbnailUploadUpTo1MiBIsAccepted(t *testing.T) {
 	wantThumb(t, h, id, shot)
 }
 
-func TestAThumbnailUploadIsRefusedUnlessItIsASmallPNGForAGLBOrFBX(t *testing.T) {
+func TestAThumbnailUploadIsRefusedUnlessItIsASmallPNGForAModel(t *testing.T) {
 	thumbs := filepath.Join(t.TempDir(), "thumbs")
 	h, _ := thumbServer(t, writeModelRoot(t), thumbs)
 	crate := idOf(modelZipKey, "Models/crate.glb")
@@ -173,8 +176,8 @@ func TestAThumbnailUploadIsRefusedUnlessItIsASmallPNGForAGLBOrFBX(t *testing.T) 
 	t.Run("an_unknown_id", func(t *testing.T) {
 		refused(t, upload(t, h, "zzzzzzzzzz", shot), http.StatusNotFound)
 	})
-	t.Run("an_asset_that_is_not_a_glb_or_fbx", func(t *testing.T) {
-		for _, path := range []string{"Sprites/icon.png", "Audio/door.ogg", "Models/prop.obj"} {
+	t.Run("an_asset_that_is_not_a_glb_fbx_or_obj", func(t *testing.T) {
+		for _, path := range []string{"Sprites/icon.png", "Audio/door.ogg", "Models/prop.blend"} {
 			refused(t, upload(t, h, idOf(modelZipKey, path), shot), http.StatusBadRequest, http.StatusUnsupportedMediaType)
 		}
 	})

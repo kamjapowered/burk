@@ -33,13 +33,13 @@ a root's name is its folder's name and must be unique.
 
 `hide_dotfiles` (default `true`) excludes paths with dot-prefixed names or `__MACOSX` segments inside a root or zip, including nested zips. the `.` and `..` path segments are navigation markers. paths above a root do not affect it. `--root` uses the same setting.
 
-`.glb` and `.fbx` thumbnails are rendered in the browser and cached in `~/.cache/burk/thumbs/<crc32>-<size>.png` (`decisions/0032`).
+`.glb`, `.fbx` and `.obj` thumbnails are rendered in the browser and cached in `~/.cache/burk/thumbs/<crc32>-<size>.png` (`decisions/0032`).
 
 ## packs, assets and ids
 
 - a pack is identified by its key: the root's name and its path, with `!/` stepping into a zip. its name is the basename without `.zip`, used for display and `--pack`. a `--pack` that matches several names is an error listing their keys.
 - an asset is a file in a pack. its locator is the pack key, `!/`, the path inside. its id is a hash of the locator (`decisions/0003`); a collision fails the index loudly. manifests store locators, never ids.
-- kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. image, audio and font are previewed.
+- kinds: `image` (png jpg gif svg), `audio` (wav ogg mp3 flac), `font` (ttf otf), `model` (glb obj fbx), `archive` (rar 7z unitypackage: listed, not indexed), `other`. every kind but `archive` and `other` is previewed; an `.obj` is drawn in a neutral grey, its `.mtl` not read.
 - every row keeps size, crc32 (from the zip's table; loose files get theirs on first read, again when mtime changes), dimensions or duration when known (audio length or longest 3d animation clip), and embedded metadata (`metadata`: canonical lowercase key-value text extracted from file headers/tags, e.g. audio `title`, `artist`, `description`, `category`, `subcategory`, `genre`, `comment`, `keywords`, `notes`, and 3d `clips`, `rig`, `meshes`, `bones`).
 
 ## indexing
