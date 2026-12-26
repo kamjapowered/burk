@@ -28,21 +28,22 @@ import { applyTheme, createSettingsView } from "./settings_view";
 import { createThumbQueue } from "./thumb_queue";
 import { baseName } from "./tile";
 import { assetTitle, routeTitle } from "./title";
+import { createToaster } from "./toast";
 import { selectedIDs } from "./tray";
 
 function boot(): void {
+  const toaster = createToaster();
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
-  const settingsView = createSettingsView((s: Settings) => { savedTheme = s.theme; });
+  const settingsView = createSettingsView((s: Settings) => { savedTheme = s.theme; }, toaster.error);
   void settings().then((s) => { savedTheme = s.theme; if (location.pathname !== "/settings") applyTheme(savedTheme); }).catch(() => undefined);
-  const message = h("p", { class: "message" });
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   // assetPage is the asset expanded, null on any other view.
   let assetPage: AssetPage | null = null;
   const thumbs = createThumbQueue();
   const inBag = (id: string) => bag.has(id);
-  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts };
+  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
@@ -55,7 +56,7 @@ function boot(): void {
   const bagView = createBagView({ store: sessionStorage, changed: (ids) => bag.show(ids), inspecting, packInfo });
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
-  const packsView = createPacksView({ follow, packInfo, confirmed });
+  const packsView = createPacksView({ follow, packInfo, confirmed, failed: toaster.error });
   const typing = createFindTyping({
     here: () => location,
     show: (path, replace) => {
@@ -120,14 +121,13 @@ function boot(): void {
 
   function say(e: unknown): void {
     const text = e instanceof Error ? e.message : String(e);
-    if (assetPage !== null) assetPage.fail(text);
-    else message.replaceChildren(text);
+    toaster.error(text);
   }
 
   // lay puts a view's zones in the page: its tabs if any, its inventory, and
   // its sidebar unless the inventory's own element holds it.
   function lay(tabs: HTMLElement | null, inventory: HTMLElement | null, beside: HTMLElement | null): void {
-    screen.replaceChildren(message, ...(inventory === null ? [] : [inventory]));
+    screen.replaceChildren(...(inventory === null ? [] : [inventory]));
     page.replaceChildren(...(tabs === null ? [] : [tabs]), screen, ...(beside === null ? [] : [beside]));
   }
 
@@ -283,7 +283,6 @@ function boot(): void {
     bagView.leave();
     assetPage?.leave();
     assetPage = null;
-    message.replaceChildren();
     document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
@@ -304,7 +303,7 @@ function boot(): void {
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
 
-  document.body.replaceChildren(bar.element, page);
+  document.body.replaceChildren(bar.element, page, toaster.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/") bar.words.focus();

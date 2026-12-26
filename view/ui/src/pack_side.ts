@@ -13,14 +13,14 @@ import { renderTags } from "./tags";
 export interface PackSideOptions {
   follow: (path: string) => void;
   open: () => void; // the pack's assets
+  failed: (text: string) => void;
   confirmed: (l: Licence) => void; // the licence the server now holds
 }
 
 // renderPackSide is p's section; info is what /api/packs/<key> answers,
 // null until it does or when it failed, which failure says.
-export function renderPackSide(p: PackRow, info: PackInfo | null, failure: string, opts: PackSideOptions): HTMLElement {
-  const message = h("p", { class: "message" }, failure);
-  const failed = (text: string) => message.replaceChildren(text);
+export function renderPackSide(p: PackRow, info: PackInfo | null, opts: PackSideOptions): HTMLElement {
+  const failed = opts.failed;
   const strip = h("div", { class: "pack-samples" });
   for (let i = 0; i < SAMPLE_COUNT; i++) {
     const s = p.samples[i];
@@ -33,7 +33,7 @@ export function renderPackSide(p: PackRow, info: PackInfo | null, failure: strin
     if (info.error === undefined) about.append(renderLicence(info, failed, opts.confirmed));
   }
   const open = p.error === undefined ? [button("open-pack primary", "open pack", opts.open)] : [];
-  return h("section", { class: "pack-chosen", "data-key": p.key }, strip, about, message, h("div", { class: "pack-actions" }, ...open));
+  return h("section", { class: "pack-chosen", "data-key": p.key }, strip, about, h("div", { class: "pack-actions" }, ...open));
 }
 
 // rawLink is a link to the pack's file through /raw/<id>, in a tab of its
@@ -66,7 +66,6 @@ function renderLicence(p: PackInfo, failed: (text: string) => void, confirmed: (
     confirm.disabled = true;
     putLicence(p.key, named === "" ? l : { ...l, label: named }).then(
       (after) => {
-        failed("");
         if (after.licence === null) return;
         drawConfirmed(box, after, after.licence);
         confirmed(after.licence);

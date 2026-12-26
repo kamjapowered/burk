@@ -15,6 +15,7 @@ figma: `https://www.figma.com/design/MGkQCc0VBcrv59htvRy0XD/burk`. page `4 · sc
 - **click-only ui.** no `keys` legend panel and no keycap badges (`decisions/0033`). a single click selects an asset or pack into the sidebar; clicking `[expand]` opens the full-size viewer inside the inventory frame; double-clicking a pack row (or clicking `open pack`) opens that pack's assets in `assets` with a removable `[pack ×]` token in the search bar.
 - **zero middots and zero filler.** no middots (`·`) in counts or metadata, no redundant field labels (`kind`, `pack`, `licence`, `size`, `tags`), no invented pack descriptions, and no duplicated stats between a list row and its sidebar. metadata marks hug their text with uniform compact padding.
 - **dark by default, light by `prefers-color-scheme` or `settings` theme.** tokens are css custom properties in `style.css`, named as the figma variables; nothing else is a colour.
+- **errors:** transient errors appear in a fixed bottom-right alert stack, without moving the shell. each toast can be dismissed with `×`, expires after six seconds, refreshes when repeated, and the stack holds at most three. unreadable-pack errors and non-error bag and settings status lines remain inline.
 - **words:** lowercase, verbs on buttons, terse labels, no flavour text. export plan statuses are `new`, `in game`, `conflict`.
 
 ## every view

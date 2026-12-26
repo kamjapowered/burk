@@ -189,7 +189,7 @@ async function tags(page: Page, url: string): Promise<void> {
   await button(page, "remove cozy").click();
   await tag("cozy").waitFor({ state: "detached" });
   await add("no-good");
-  await page.locator(`${zone("sidebar")} .message`, { hasText: "no-good" }).waitFor();
+  await page.locator(`[role="alert"]`, { hasText: "no-good" }).waitFor();
   eq(await tag("no-good").count(), 0, "a refused tag");
 }
 

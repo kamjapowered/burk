@@ -711,7 +711,7 @@ function viewerOf(a, hooks) {
   const raw = `/raw/${encodeURIComponent(a.id)}`;
   switch (a.kind) {
     case "image":
-      return imageViewer(a, raw);
+      return imageViewer(a, raw, hooks);
     case "audio":
       return audioViewer(a, raw, hooks);
     case "font":
@@ -732,7 +732,7 @@ function noViewer(a) {
     }
   };
 }
-function imageViewer(a, raw) {
+function imageViewer(a, raw, hooks) {
   const img = h("img", { src: raw, alt: a.path });
   const viewer = h("div", { class: "viewer frame image" }, img);
   const scale = h("span", { class: "scale" });
@@ -743,12 +743,20 @@ function imageViewer(a, raw) {
     scale.replaceChildren(scaleText(k));
   };
   let observer = null;
+  let left = false;
+  img.addEventListener("error", () => {
+    if (!left)
+      hooks.failed?.(`the image ${a.path} did not load`);
+  });
   img.addEventListener("load", () => {
     fit();
     observer = new ResizeObserver(fit);
     observer.observe(viewer);
   }, { once: true });
-  return { element: viewer, controls: h("div", { class: "viewer-controls" }, scale), leave: () => observer?.disconnect() };
+  return { element: viewer, controls: h("div", { class: "viewer-controls" }, scale), leave: () => {
+    left = true;
+    observer?.disconnect();
+  } };
 }
 function fontViewer(a, raw, hooks) {
   const family = `burk-${a.id}`;
@@ -985,8 +993,7 @@ function tagsOf(a) {
 }
 function createInspector(a, p, opts, expanded) {
   const indexed = a.kind !== "archive";
-  const message = h("p", { class: "message" });
-  const fail = (text) => message.replaceChildren(text);
+  const fail = opts.failed;
   const shape = mark(shapeText(a));
   const shapes = previewed(a) ? [shape] : [];
   const hooks = {
@@ -1017,7 +1024,7 @@ function createInspector(a, p, opts, expanded) {
     above.push(zone("preview", viewer.element), zone("toolbar", ...viewer.controls === null ? [] : [viewer.controls, expand]));
   }
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...actions)),
+    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions)),
     hooks,
     showBag,
     fail,
@@ -1123,16 +1130,15 @@ function createBag(shown, store) {
 
 // view/ui/src/bag_review.ts
 function createReview(opts) {
-  const message = h("p", { class: "message" });
   const groups = h("div", { class: "review-groups" });
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, message, groups);
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, groups);
   let slots = [];
   let chosen = null;
   let scrolled = 0;
   let here = false;
   let showing = 0;
   let deciding = Promise.resolve();
-  const fail = (e) => message.replaceChildren(e instanceof Error ? e.message : String(e));
+  const fail = (e) => opts.inspecting.failed(e instanceof Error ? e.message : String(e));
   const isChosen = (list, id) => chosen !== null && chosen.list === list && chosen.id === id;
   function decide(list, id, which) {
     if (!isChosen(list, id))
@@ -1142,7 +1148,6 @@ function createReview(opts) {
   const side = createSide(opts.inspecting, opts.packInfo);
   async function send(list, id, which) {
     const now = await decideShortlist(list, { pick: [], reject: [], reset: [], [which]: [id] });
-    message.replaceChildren();
     if (which === "pick")
       opts.changed(addToSelection(opts.store, id));
     for (const s of slots) {
@@ -1211,7 +1216,6 @@ function createReview(opts) {
           if (mine !== showing)
             return;
         } while (settled !== deciding);
-        message.replaceChildren();
         draw(read);
       } catch (e) {
         if (mine === showing)
@@ -1295,6 +1299,10 @@ function createSelected(opts) {
   let planning = 0;
   let exporting = false;
   function say(text, cls = "") {
+    if (text !== "" && cls === "") {
+      opts.inspecting.failed(text);
+      text = "";
+    }
     message.replaceChildren(text);
     message.setAttribute("class", `tray-message ${cls}`.trim());
   }
@@ -2154,9 +2162,8 @@ function renderPackRow(p, selected, on) {
 }
 
 // view/ui/src/pack_side.ts
-function renderPackSide(p, info, failure, opts) {
-  const message = h("p", { class: "message" }, failure);
-  const failed = (text) => message.replaceChildren(text);
+function renderPackSide(p, info, opts) {
+  const failed = opts.failed;
   const strip = h("div", { class: "pack-samples" });
   for (let i = 0;i < SAMPLE_COUNT; i++) {
     const s = p.samples[i];
@@ -2170,7 +2177,7 @@ function renderPackSide(p, info, failure, opts) {
       about.append(renderLicence(info, failed, opts.confirmed));
   }
   const open = p.error === undefined ? [button("open-pack primary", "open pack", opts.open)] : [];
-  return h("section", { class: "pack-chosen", "data-key": p.key }, strip, about, message, h("div", { class: "pack-actions" }, ...open));
+  return h("section", { class: "pack-chosen", "data-key": p.key }, strip, about, h("div", { class: "pack-actions" }, ...open));
 }
 function rawLink(p, file, cls, ...children) {
   const id = p.ids[file] ?? "";
@@ -2194,7 +2201,6 @@ function renderLicence(p, failed, confirmed) {
     const l = select.value === "" ? { none: true } : { file: select.value };
     confirm.disabled = true;
     putLicence(p.key, named === "" ? l : { ...l, label: named }).then((after) => {
-      failed("");
       if (after.licence === null)
         return;
       drawConfirmed(box, after, after.licence);
@@ -2257,10 +2263,11 @@ function createPacksView(opts) {
     for (const row of list.querySelectorAll(".pack-row"))
       row.classList.toggle("selected", row.getAttribute("data-key") === p.key);
     const mine = ++selecting;
-    const show = (info, failure) => {
+    const show = (info) => {
       if (mine !== selecting)
         return;
-      side.replaceChildren(renderPackSide(p, info, failure, {
+      side.replaceChildren(renderPackSide(p, info, {
+        failed: opts.failed,
         follow: opts.follow,
         open: () => open(p),
         confirmed: (licence) => {
@@ -2269,8 +2276,11 @@ function createPacksView(opts) {
         }
       }));
     };
-    show(null, "");
-    opts.packInfo(p.key).then((info) => show(info, ""), (e) => show(null, e instanceof Error ? e.message : String(e)));
+    show(null);
+    opts.packInfo(p.key).then((info) => show(info), (e) => {
+      if (mine === selecting)
+        opts.failed(e instanceof Error ? e.message : String(e));
+    });
   }
   return {
     tabs,
@@ -2300,7 +2310,7 @@ function applyTheme(theme) {
   else
     document.documentElement.dataset.theme = theme;
 }
-function createSettingsView(saved) {
+function createSettingsView(saved, failed) {
   let value = { roots: [], games: "", theme: "system" };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
@@ -2343,7 +2353,7 @@ function createSettingsView(saved) {
       saved(result);
       status.textContent = "saved (restart for root or games changes)";
     }).catch((e) => {
-      status.textContent = String(e);
+      failed(e instanceof Error ? e.message : String(e));
     });
   } }, "save");
   const panel = h("div", { class: "panel frame settings-panel" }, h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots, h("div", { class: "settings-add" }, addInput, add), h("h2", {}, "games folder"), games, h("h2", {}, "theme"), group), h("div", { class: "settings-bottom" }, save, status));
@@ -2351,14 +2361,14 @@ function createSettingsView(saved) {
     rebuildIndex().then((r) => {
       cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
     }).catch((e) => {
-      cacheStatus.textContent = String(e);
+      failed(e instanceof Error ? e.message : String(e));
     });
   } }, "rebuild index");
   const clear = h("button", { type: "button", class: "frame", onclick: () => {
     clearThumbs().then((r) => {
       cacheStatus.textContent = `${r.removed} thumbnails cleared`;
     }).catch((e) => {
-      cacheStatus.textContent = String(e);
+      failed(e instanceof Error ? e.message : String(e));
     });
   } }, "clear thumbnails");
   const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" }, h("h2", {}, "cache"), rebuild, clear, cacheStatus, h("section", { class: "settings-credits" }, h("h2", {}, "credits"), h("p", {}, "1-bit pixel icons (cc0)"), h("p", {}, "monogram — vinícius menézio (cc0)"), h("p", {}, "karla — the karla project authors (ofl 1.1)"), h("p", {}, "three.js (mit)")));
@@ -2379,7 +2389,7 @@ function createSettingsView(saved) {
       save.disabled = false;
     }).catch((e) => {
       if (current === generation)
-        status.textContent = String(e);
+        failed(e instanceof Error ? e.message : String(e));
     });
   }
   return { panel, side, load };
@@ -2481,13 +2491,50 @@ function routeTitle(pathname, search, packs, held) {
   return searchTitle(search);
 }
 
+// view/ui/src/toast.ts
+function createToaster(timeout = 6000) {
+  const element = h("div", { class: "toast-stack" });
+  const active = new Map;
+  function remove(text) {
+    const toast = active.get(text);
+    if (toast === undefined)
+      return;
+    clearTimeout(toast.timer);
+    toast.element.remove();
+    active.delete(text);
+  }
+  function error(text) {
+    if (text === "")
+      return;
+    const existing = active.get(text);
+    if (existing !== undefined) {
+      clearTimeout(existing.timer);
+      existing.timer = setTimeout(() => remove(text), timeout);
+      return;
+    }
+    if (active.size >= 3)
+      remove(active.keys().next().value);
+    const dismiss = h("button", { type: "button", "aria-label": "dismiss" }, "×");
+    dismiss.addEventListener("click", () => remove(text));
+    const toast = h("div", { class: "toast frame", role: "alert" }, h("span", {}, text), dismiss);
+    active.set(text, { element: toast, timer: setTimeout(() => remove(text), timeout) });
+    element.append(toast);
+  }
+  return { element, error, dispose: () => {
+    for (const text of active.keys())
+      remove(text);
+    element.remove();
+  } };
+}
+
 // view/ui/src/main.ts
 function boot() {
+  const toaster = createToaster();
   const initialTheme = document.documentElement.dataset.theme;
   let savedTheme = initialTheme === "dark" || initialTheme === "light" ? initialTheme : "system";
   const settingsView = createSettingsView((s) => {
     savedTheme = s.theme;
-  });
+  }, toaster.error);
   settings().then((s) => {
     savedTheme = s.theme;
     if (location.pathname !== "/settings")
@@ -2495,13 +2542,12 @@ function boot() {
   }).catch(() => {
     return;
   });
-  const message = h("p", { class: "message" });
   const screen = h("main", { "data-zone": "inventory" });
   const page = h("div", { class: "page" });
   let assetPage = null;
   const thumbs = createThumbQueue();
   const inBag = (id) => bag.has(id);
-  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts };
+  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts, failed: toaster.error };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
@@ -2514,7 +2560,7 @@ function boot() {
   const bagView = createBagView({ store: sessionStorage, changed: (ids) => bag.show(ids), inspecting, packInfo });
   const spots = createSpots(grid);
   const results = createSearchPanel(grid.element, (q) => follow(urlOfQuery({ ...q, q: bar.words.value })));
-  const packsView = createPacksView({ follow, packInfo, confirmed });
+  const packsView = createPacksView({ follow, packInfo, confirmed, failed: toaster.error });
   const typing = createFindTyping({
     here: () => location,
     show: (path, replace) => {
@@ -2565,13 +2611,10 @@ function boot() {
   }
   function say(e) {
     const text = e instanceof Error ? e.message : String(e);
-    if (assetPage !== null)
-      assetPage.fail(text);
-    else
-      message.replaceChildren(text);
+    toaster.error(text);
   }
   function lay(tabs, inventory, beside) {
-    screen.replaceChildren(message, ...inventory === null ? [] : [inventory]);
+    screen.replaceChildren(...inventory === null ? [] : [inventory]);
     page.replaceChildren(...tabs === null ? [] : [tabs], screen, ...beside === null ? [] : [beside]);
   }
   function showTokens() {
@@ -2735,7 +2778,6 @@ function boot() {
     bagView.leave();
     assetPage?.leave();
     assetPage = null;
-    message.replaceChildren();
     document.title = routeTitle(pathname, location.search, listed, grid.selectedAsset);
     showTokens();
     const asset = assetOfPath(pathname);
@@ -2759,7 +2801,7 @@ function boot() {
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
-  document.body.replaceChildren(bar.element, page);
+  document.body.replaceChildren(bar.element, page, toaster.element);
   bag.show(selectedIDs(sessionStorage));
   route(true);
   if (location.pathname === "/")

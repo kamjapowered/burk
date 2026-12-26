@@ -17,7 +17,7 @@ import { trayRow, type TrayItem, type TrayRow } from "./tray_row";
 export interface SelectedOptions {
   store: SelectionStore; // sessionStorage: the selection, folder and game
   changed: (ids: string[]) => void; // the selection after a row is removed
-  inspecting: { follow: (path: string) => void }; // an in-app link
+  inspecting: { follow: (path: string) => void; failed: (text: string) => void }; // an in-app link
 }
 
 // Selected is the tab's zones; show reads the bag and the games again.
@@ -77,6 +77,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   let exporting = false;
 
   function say(text: string, cls = ""): void {
+    if (text !== "" && cls === "") { opts.inspecting.failed(text); text = ""; }
     message.replaceChildren(text);
     message.setAttribute("class", `tray-message ${cls}`.trim());
   }

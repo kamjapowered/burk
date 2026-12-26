@@ -10,7 +10,7 @@
 //	section.asset button.play            only with clips, under the viewer: named
 //	                                     "play", or "pause" while playing
 //	section.asset select[aria-label=clip]  only with clips: an option per clip
-//	section.asset .message               the error line
+//	[role="alert"]               the error line
 //
 // scenarios: lazy, shown, orbit, broken, clips, single, leave.
 import { chromium, type Page } from "playwright-core";
@@ -175,7 +175,7 @@ async function shown(page: Page): Promise<Shown[]> {
       red,
       controls: await page.locator(`section.asset button.play, ${CLIP}`).count(),
       noPreview: await page.locator("section.asset .no-preview").count(),
-      message: (await page.locator("section.asset .message").textContent()) ?? "",
+      message: (await page.locator('[role="alert"]').first().allTextContents())[0] ?? "",
     });
   }
   return out;
@@ -206,9 +206,10 @@ async function broken(page: Page): Promise<Broken[]> {
   const out: Broken[] = [];
   for (const name of ["broken.glb", "broken.fbx"]) {
     await open(page, name);
-    await page.waitForFunction(() => (document.querySelector("section.asset .message")?.textContent ?? "").trim() !== "");
+    await page.waitForFunction(() => (document.querySelector('[role="alert"]')?.textContent ?? "").trim() !== "");
     await page.waitForTimeout(200);
-    out.push({ name, message: ((await page.locator("section.asset .message").textContent()) ?? "").trim() });
+    out.push({ name, message: ((await page.locator('[role="alert"]').first().allTextContents())[0] ?? "").trim() });
+    await page.locator('[role="alert"] button').first().click();
   }
   return out;
 }

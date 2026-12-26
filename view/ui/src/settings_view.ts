@@ -8,7 +8,7 @@ export function applyTheme(theme: string): void {
 }
 
 // createSettingsView edits the saved settings and runs cache actions.
-export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLElement; side: HTMLElement; load: () => void } {
+export function createSettingsView(saved: (s: Settings) => void, failed: (text: string) => void): { panel: HTMLElement; side: HTMLElement; load: () => void } {
   let value: Settings = { roots: [], games: "", theme: "system" };
   let generation = 0;
   const roots = h("ul", { role: "list", "aria-label": "asset roots", class: "settings-roots" });
@@ -49,7 +49,7 @@ export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLE
       value = result;
       saved(result);
       status.textContent = "saved (restart for root or games changes)";
-    }).catch((e: unknown) => { status.textContent = String(e); });
+    }).catch((e: unknown) => { failed(e instanceof Error ? e.message : String(e)); });
   } }, "save");
   const panel = h("div", { class: "panel frame settings-panel" },
     h("div", { class: "settings-fields" }, h("h2", {}, "asset roots"), roots,
@@ -59,12 +59,12 @@ export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLE
   const rebuild = h("button", { type: "button", class: "frame", onclick: () => {
     void rebuildIndex().then((r) => {
       cacheStatus.textContent = `${r.packs} packs ${r.assets} assets`;
-    }).catch((e: unknown) => { cacheStatus.textContent = String(e); });
+    }).catch((e: unknown) => { failed(e instanceof Error ? e.message : String(e)); });
   } }, "rebuild index");
   const clear = h("button", { type: "button", class: "frame", onclick: () => {
     void clearThumbs().then((r) => {
       cacheStatus.textContent = `${r.removed} thumbnails cleared`;
-    }).catch((e: unknown) => { cacheStatus.textContent = String(e); });
+    }).catch((e: unknown) => { failed(e instanceof Error ? e.message : String(e)); });
   } }, "clear thumbnails");
   const side = h("aside", { class: "side frame settings-side", "data-zone": "sidebar" },
     h("h2", {}, "cache"), rebuild, clear, cacheStatus,
@@ -87,7 +87,7 @@ export function createSettingsView(saved: (s: Settings) => void): { panel: HTMLE
       drawRoots();
       drawTheme();
       save.disabled = false;
-    }).catch((e: unknown) => { if (current === generation) status.textContent = String(e); });
+    }).catch((e: unknown) => { if (current === generation) failed(e instanceof Error ? e.message : String(e)); });
   }
   return { panel, side, load };
 }

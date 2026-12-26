@@ -52,7 +52,7 @@ const facts = (page: Page) =>
   page.locator(`${sidebar} dl dt`).evaluateAll((els) => els.map((e) => [(e.textContent ?? "").trim(), (e.nextElementSibling?.textContent ?? "").trim()]));
 
 async function lineHas(page: Page, part: string): Promise<void> {
-  await page.waitForFunction(([sel, part]) => (document.querySelector(sel)?.textContent ?? "").includes(part), [`${sidebar} .tray-message`, part] as const);
+  await page.waitForFunction(([sel, part]) => [...document.querySelectorAll(sel)].some((el) => (el.textContent ?? "").includes(part)), [`${sidebar} .tray-message, [role="alert"]`, part] as const);
 }
 
 async function bagIs(page: Page, n: number): Promise<void> {

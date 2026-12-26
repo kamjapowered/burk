@@ -18,6 +18,7 @@ const TAB_ICONS: Record<PackTab, IconName> = { all: "all", unconfirmed: "other",
 export interface PacksViewOptions {
   follow: (path: string) => void;
   packInfo: (key: string) => Promise<PackInfo>;
+  failed: (text: string) => void;
   confirmed: (key: string, licence: Licence) => PackRow[]; // the packs, the one of key with its new licence
 }
 
@@ -75,9 +76,10 @@ export function createPacksView(opts: PacksViewOptions): PacksView {
     selected = p.key;
     for (const row of list.querySelectorAll(".pack-row")) row.classList.toggle("selected", row.getAttribute("data-key") === p.key);
     const mine = ++selecting;
-    const show = (info: PackInfo | null, failure: string) => {
+    const show = (info: PackInfo | null) => {
       if (mine !== selecting) return;
-      side.replaceChildren(renderPackSide(p, info, failure, {
+      side.replaceChildren(renderPackSide(p, info, {
+        failed: opts.failed,
         follow: opts.follow,
         open: () => open(p),
         confirmed: (licence) => {
@@ -86,8 +88,8 @@ export function createPacksView(opts: PacksViewOptions): PacksView {
         },
       }));
     };
-    show(null, "");
-    opts.packInfo(p.key).then((info) => show(info, ""), (e: unknown) => show(null, e instanceof Error ? e.message : String(e)));
+    show(null);
+    opts.packInfo(p.key).then((info) => show(info), (e: unknown) => { if (mine === selecting) opts.failed(e instanceof Error ? e.message : String(e)); });
   }
 
   return {

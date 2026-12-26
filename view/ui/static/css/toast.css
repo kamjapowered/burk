@@ -1,0 +1,33 @@
+.toast-stack {
+  position: fixed;
+  right: var(--space-m);
+  bottom: var(--space-m);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  max-width: min(28rem, calc(100vw - 2 * var(--space-m)));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: start;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  color: var(--ink);
+  border-color: var(--accent);
+  font: var(--ui);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.toast span { flex: 1; }
+.toast button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--ui);
+  cursor: pointer;
+}

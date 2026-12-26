@@ -108,11 +108,7 @@
   color: var(--muted);
 }
 
-:is(.chosen, .pack-chosen) > .message {
-  flex: none;
-  padding: var(--space-s) 0;
-  overflow-wrap: anywhere;
-}
+
 
 [data-part="actions"],
 .pack-actions {

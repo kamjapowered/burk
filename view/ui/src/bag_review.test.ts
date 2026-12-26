@@ -64,7 +64,7 @@ async function shown(): Promise<Review> {
     store,
     changed: () => undefined,
     packInfo: () => Promise.reject(new Error("no pack")),
-    inspecting: { put: () => undefined, inBag: () => false, follow: () => undefined, store, expand: () => undefined, thumbs: { make: async () => false } as never },
+    inspecting: { failed: () => undefined, put: () => undefined, inBag: () => false, follow: () => undefined, store, expand: () => undefined, thumbs: { make: async () => false } as never },
   });
   await review.show(Promise.resolve([{ name: "one" }, { name: "two" }] as ShortlistSummary[]));
   return review;

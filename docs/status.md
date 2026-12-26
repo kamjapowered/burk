@@ -1,6 +1,6 @@
 # status
 
-active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, builder running.
+active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promises frozen in `docs/roadmap.md`, builder changes complete; targeted verification and review pending.
 
 ## where things are
 
@@ -17,4 +17,4 @@ active: `m23.3` (unified error toasts in `burk serve`, `issues/0018`) — promis
 
 ## open issues
 
-`0004`, `0005`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017`, `0018` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`.)
+`0004`, `0005`, `0010`, `0011`, `0012`, `0013`, `0014`, `0015`, `0016`, `0017` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0018` closed in `m23.3`.)

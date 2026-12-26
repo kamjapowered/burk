@@ -16,7 +16,7 @@ import { baseName, extensionText } from "./tile";
 // ViewerHooks are what a viewer tells the page around it.
 export interface ViewerHooks {
   thumbs?: ThumbQueue; // where a model's thumbnail goes when none is kept
-  failed?: (message: string) => void; // the error line
+  failed?: (message: string) => void; // a preview failure
   clipped?: (clips: number) => void; // a model's clips, once it is read
 }
 
@@ -40,7 +40,7 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
   const raw = `/raw/${encodeURIComponent(a.id)}`;
   switch (a.kind) {
     case "image":
-      return imageViewer(a, raw);
+      return imageViewer(a, raw, hooks);
     case "audio":
       return audioViewer(a, raw, hooks);
     case "font":
@@ -73,7 +73,7 @@ export function previewOf(a: Asset): HTMLElement {
 // imageViewer draws an <img> of raw at imageScale of the viewer's box, now
 // and whenever the box changes, the scale its control. sizes go through the
 // cssom: the page's policy refuses style attributes.
-function imageViewer(a: Asset, raw: string): Viewer {
+function imageViewer(a: Asset, raw: string, hooks: ViewerHooks): Viewer {
   const img = h("img", { src: raw, alt: a.path });
   const viewer = h("div", { class: "viewer frame image" }, img);
   const scale = h("span", { class: "scale" });
@@ -84,6 +84,8 @@ function imageViewer(a: Asset, raw: string): Viewer {
     scale.replaceChildren(scaleText(k));
   };
   let observer: ResizeObserver | null = null;
+  let left = false;
+  img.addEventListener("error", () => { if (!left) hooks.failed?.(`the image ${a.path} did not load`); });
   img.addEventListener(
     "load",
     () => {
@@ -93,7 +95,7 @@ function imageViewer(a: Asset, raw: string): Viewer {
     },
     { once: true },
   );
-  return { element: viewer, controls: h("div", { class: "viewer-controls" }, scale), leave: () => observer?.disconnect() };
+  return { element: viewer, controls: h("div", { class: "viewer-controls" }, scale), leave: () => { left = true; observer?.disconnect(); } };
 }
 
 // fontViewer is, once the font loads from raw, the sample typed in its

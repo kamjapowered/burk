@@ -43,6 +43,7 @@ const counts = (view: PacksView) => all(view, "tabs", "tab-count").map((c) => c.
 function shownView(): { view: PacksView; go: (tab: PackTab, q?: string) => void } {
   let packs = [pack("meadow", null), pack("town", null)];
   const view = createPacksView({
+    failed: () => undefined,
     follow: () => undefined,
     packInfo: async (key) => info(packs.find((p) => p.key === key)!, null),
     confirmed: (key, licence) => (packs = packs.map((p) => (p.key === key ? { ...p, licence } : p))),

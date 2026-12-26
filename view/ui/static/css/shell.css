@@ -58,17 +58,7 @@ aside.side {
   display: none !important;
 }
 
-.message {
-  color: var(--accent);
-}
 
-.message:empty {
-  display: none;
-}
-
-main > .message {
-  padding-bottom: var(--space-s);
-}
 
 /* a checkerboard, so transparency reads: 16 px squares, 8 in a small slot */
 .tile[data-kind="image"] .face,

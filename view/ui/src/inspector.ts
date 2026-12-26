@@ -23,6 +23,7 @@ export interface InspectorOptions {
   thumbs: ThumbQueue; // keeps a model's thumbnail
   expand: (a: Asset) => void;
   decide?: (id: string, which: "pick" | "reject") => void; // a shortlist's item: its actions are pick and reject
+  failed: (text: string) => void;
   tagsChanged?: () => void; // notified after PUT /api/tags succeeds
 }
 
@@ -31,7 +32,7 @@ export interface Inspector {
   readonly element: HTMLElement;
   readonly hooks: ViewerHooks; // what its viewer tells it, wherever that is
   showBag(): void; // put in bag or take out, as the bag now is
-  fail(text: string): void; // says text on the error line
+  fail(text: string): void;
   leave(): void;
 }
 
@@ -58,8 +59,7 @@ export function tagsOf(a: Asset): TagWord[] {
 // read. a file not indexed (an archive) has no tags and no actions.
 export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOptions, expanded: boolean): Inspector {
   const indexed = a.kind !== "archive";
-  const message = h("p", { class: "message" });
-  const fail = (text: string) => message.replaceChildren(text);
+  const fail = opts.failed;
   // with no preview the extension stands in the preview's place, said once.
   const shape = mark(shapeText(a));
   const shapes = previewed(a) ? [shape] : [];
@@ -104,7 +104,7 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     above.push(zone("preview", viewer.element), zone("toolbar", ...(viewer.controls === null ? [] : [viewer.controls, expand])));
   }
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, message, zone("actions", ...actions)),
+    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions)),
     hooks,
     showBag,
     fail,

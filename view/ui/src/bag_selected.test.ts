@@ -43,7 +43,7 @@ async function opened() {
   for (const id of ["a", "b"]) addToSelection(store, id);
   chooseGame(store, "demo");
   setBagFolder(store, "sfx");
-  const tab: Selected = createSelected({ store, changed: () => tab.showBag(), inspecting: { follow: () => undefined } });
+  const tab: Selected = createSelected({ store, changed: () => tab.showBag(), inspecting: { failed: () => undefined, follow: () => undefined } });
   await tab.show();
   return { store, tab };
 }

@@ -38,9 +38,8 @@ interface Slot {
 }
 
 export function createReview(opts: ReviewOptions): Review {
-  const message = h("p", { class: "message" });
   const groups = h("div", { class: "review-groups" });
-  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, message, groups);
+  const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" }, groups);
   let slots: Slot[] = [];
   let chosen: { list: string; id: string } | null = null;
   let scrolled = 0;
@@ -51,7 +50,7 @@ export function createReview(opts: ReviewOptions): Review {
   // answers land in the order they were asked.
   let deciding: Promise<void> = Promise.resolve();
 
-  const fail = (e: unknown) => message.replaceChildren(e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => opts.inspecting.failed(e instanceof Error ? e.message : String(e));
   const isChosen = (list: string, id: string) => chosen !== null && chosen.list === list && chosen.id === id;
   function decide(list: string, id: string, which: "pick" | "reject"): void {
     // the sidebar may still show the slot chosen before, even of the same
@@ -63,7 +62,6 @@ export function createReview(opts: ReviewOptions): Review {
 
   async function send(list: string, id: string, which: "pick" | "reject"): Promise<void> {
     const now = await decideShortlist(list, { pick: [], reject: [], reset: [], [which]: [id] });
-    message.replaceChildren();
     if (which === "pick") opts.changed(addToSelection(opts.store, id));
     for (const s of slots) {
       if (s.list === list) s.item = now.items.find((i) => i.id === s.item.id) ?? s.item;
@@ -139,7 +137,6 @@ export function createReview(opts: ReviewOptions): Review {
           read = await Promise.all(open.map((s) => loadShortlist(s.name)));
           if (mine !== showing) return;
         } while (settled !== deciding);
-        message.replaceChildren();
         draw(read);
       } catch (e) {
         if (mine === showing) fail(e);
