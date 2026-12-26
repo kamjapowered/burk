@@ -1,6 +1,6 @@
 # status
 
-active: none — `m24` (`m24.1`–`m24.3`) is closed (`milestones/m24.3.md`). next: `m25.1` (default mannequin "x-bot" in `viewer3d.js`, `issues/0011`).
+active: `m25.1` (procedural animation mannequin in `viewer3d.js`, `issues/0011`) — promises frozen, builder running.
 
 ## where things are
 
