@@ -16,6 +16,10 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); await served?.stop(); });
 
+function fontLoaded(id: string): boolean {
+  return [...document.fonts].some((f) => f.family.includes(`burk-${id}`) && f.status === "loaded");
+}
+
 test("font tiles load their own faces, share them with the viewer, and invalid tiles stay quiet", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const requests: string[] = [];
@@ -25,7 +29,7 @@ test("font tiles load their own faces, share them with the viewer, and invalid t
   await tile.waitFor();
   const id = (await tile.getAttribute("data-id"))!;
   await page.waitForFunction((id) => document.querySelector<HTMLElement>('.face-font')?.style.fontFamily.includes(`burk-${id}`), id);
-  expect(await page.evaluate((id) => document.fonts.check(`28px "burk-${id}"`), id)).toBe(true);
+  expect(await page.evaluate(fontLoaded, id)).toBe(true);
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: `/tmp/burk-m27.2/${scheme}.png` });
@@ -37,23 +41,25 @@ test("font tiles load their own faces, share them with the viewer, and invalid t
   await page.getByRole("button", { name: "collapse", exact: true }).click();
   await page.locator(".viewer.font .font-sample").first().waitFor();
   await page.locator('header.bar nav').getByRole("link", { name: "bag", exact: true }).click();
-  await page.locator(".tray-item").count();
-  expect(await page.evaluate((id) => document.fonts.check(`28px "burk-${id}"`), id)).toBe(true);
+  await page.locator(".tray-items").waitFor();
+  expect(await page.evaluate(fontLoaded, id)).toBe(true);
   expect(requests.filter((url) => url.endsWith(`/raw/${id}`))).toHaveLength(1);
   await page.goto(`${served.url}/shortlists`);
   const review = page.locator('.tile[data-kind="font"]');
   await review.waitFor();
   const reviewID = (await review.getAttribute("data-id"))!;
   await page.waitForFunction((id) => document.querySelector<HTMLElement>('.face-font')?.style.fontFamily.includes(`burk-${id}`), reviewID);
-  expect(await page.evaluate((id) => document.fonts.check(`28px "burk-${id}"`), reviewID)).toBe(true);
+  expect(await page.evaluate(fontLoaded, reviewID)).toBe(true);
   await page.goto(`${served.url}/?q=cell&kind=font`);
-  const broken = page.locator('.tile[data-kind="font"]').first();
-  await broken.waitFor();
-  const brokenID = (await broken.getAttribute("data-id"))!;
+  const firstBroken = page.locator('.tile[data-kind="font"]').first();
+  await firstBroken.waitFor();
+  const brokenID = (await firstBroken.getAttribute("data-id"))!;
+  const broken = page.locator(`.tile[data-id="${brokenID}"]`);
   await page.waitForFunction((id) => performance.getEntriesByType("resource").some((entry) => new URL(entry.name).pathname === `/raw/${id}`), brokenID);
   await page.locator(".grid").evaluate((grid) => { grid.scrollTop = grid.scrollHeight; });
-  await page.waitForTimeout(300);
-  await broken.scrollIntoViewIfNeeded();
+  await broken.waitFor({ state: "detached" });
+  await page.locator(".grid").evaluate((grid) => { grid.scrollTop = 0; });
+  await broken.waitFor();
   await page.waitForTimeout(300);
   expect(requests.filter((url) => url.endsWith(`/raw/${brokenID}`))).toHaveLength(1);
   expect(await page.locator('.face-font[style*="font-family"]').count()).toBe(0);
