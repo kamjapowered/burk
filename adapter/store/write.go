@@ -90,11 +90,13 @@ func (s *Store) RemovePacks(keys []string) (err error) {
 	return nil
 }
 
-// clearPack deletes the pack with key, its assets, their search terms and
-// its counts.
+// clearPack deletes the pack with key, its assets, their search terms,
+// unified tags, and counts.
 func clearPack(tx *sql.Tx, key string) error {
 	for _, q := range []string{
 		`DELETE FROM assets_fts WHERE rowid IN (SELECT seq FROM assets WHERE pack = ?)`,
+		`DELETE FROM asset_tags WHERE seq IN (SELECT seq FROM assets WHERE pack = ?)`,
+		`DELETE FROM pack_tags WHERE pack = ?`,
 		`DELETE FROM pack_kinds WHERE pack = ?`,
 		`DELETE FROM assets WHERE pack = ?`,
 		`DELETE FROM packs WHERE key = ?`,
@@ -133,8 +135,9 @@ func clearNested(tx *sql.Tx, key string) error {
 	return nil
 }
 
-// insertAssets writes the rows of st's assets and their search terms, with
-// st.ModTimes[i] as st.Assets[i]'s mtime when it is given, and st.Tags.
+// insertAssets writes the rows of st's assets, their unified tags, pack tag
+// counts, and search terms, with st.ModTimes[i] as st.Assets[i]'s mtime when
+// it is given, and st.Tags.
 func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 	assets, mtimes := st.Assets, st.ModTimes
 	row, err := tx.Prepare(`INSERT INTO assets (id, locator, pack, path, kind, size, crc32, mtime, width, height, duration_ms, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -147,6 +150,12 @@ func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 		return fmt.Errorf("index %s: %w", p.Key, err)
 	}
 	defer terms.Close()
+	tagStmt, err := tx.Prepare(insertAssetTag)
+	if err != nil {
+		return fmt.Errorf("index %s: %w", p.Key, err)
+	}
+	defer tagStmt.Close()
+	packTagCounts := map[string]int{}
 	for i, a := range assets {
 		var crc, mtime any
 		if a.HasCRC32 {
@@ -171,16 +180,30 @@ func insertAssets(tx *sql.Tx, p model.Pack, st port.Stamped) error {
 		if err != nil {
 			return fmt.Errorf("index %s: %s: %w", p.Key, a.Locator, err)
 		}
-		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name, assetWords(st.Tags, a.Locator), metadataWords(a.Metadata)); err != nil {
+		derived := model.DeriveTags(a.Kind, p.Name, a.Path, a.Duration, a.Metadata)
+		tags := unifiedTags(derived, st.Tags, a.Locator)
+		if _, err := terms.Exec(rowid, path.Base(a.Path), folders(a.Path), p.Name, strings.Join(tags, " "), metadataWords(a.Metadata)); err != nil {
 			return fmt.Errorf("index %s: search terms of %s: %w", p.Key, a.Locator, err)
 		}
+		for _, tag := range tags {
+			if _, err := tagStmt.Exec(rowid, tag); err != nil {
+				return fmt.Errorf("index %s: tag %s of %s: %w", p.Key, tag, a.Locator, err)
+			}
+			packTagCounts[tag]++
+		}
+	}
+	if err := insertPackTags(tx, p.Key, packTagCounts); err != nil {
+		return fmt.Errorf("index %s: pack tags: %w", p.Key, err)
 	}
 	return nil
 }
 
 // insertTerms writes an asset's search terms: name, folders, pack name, tags
 // and metadata.
-const insertTerms = `INSERT INTO assets_fts (rowid, name, folders, pack, tags, metadata) VALUES (?, ?, ?, ?, ?, ?)`
+const (
+	insertTerms    = `INSERT INTO assets_fts (rowid, name, folders, pack, tags, metadata) VALUES (?, ?, ?, ?, ?, ?)`
+	insertAssetTag = `INSERT INTO asset_tags (seq, tag) VALUES (?, ?)`
+)
 
 // folders returns the folders of the slash-separated path p, space-separated.
 func folders(p string) string {

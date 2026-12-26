@@ -25,7 +25,9 @@ func NewQuery(terms []string, kind string, tags []string, limit int) (model.Quer
 		if err != nil {
 			return q, fmt.Errorf("--tag: %w", err)
 		}
-		q.Tags = append(q.Tags, t)
+		if !slices.Contains(q.Tags, t) {
+			q.Tags = append(q.Tags, t)
+		}
 	}
 	if limit < 1 {
 		return q, fmt.Errorf("--limit %d: want at least 1", limit)

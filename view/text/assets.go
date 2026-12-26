@@ -47,6 +47,8 @@ type assetJSON struct {
 	DurationMS int64  `json:"duration_ms,omitempty"`
 	// Tags is nil in burk search --json, a list in burk info --json.
 	Tags *[]string `json:"tags,omitempty"`
+	// DerivedTags is only in burk info --json when non-empty.
+	DerivedTags []string `json:"derived_tags,omitempty"`
 	// Metadata is only in burk info --json: a search's hits stay compact.
 	Metadata map[string]string `json:"metadata,omitempty"`
 }
@@ -68,11 +70,12 @@ func toAssetJSON(a model.Asset, withCRC32 bool) assetJSON {
 // after it, is left out on the last page.
 func SearchJSON(w io.Writer, p model.Page) error {
 	doc := struct {
-		Total  int            `json:"total"`
-		Counts map[string]int `json:"counts"`
-		Hits   []assetJSON    `json:"hits"`
-		Next   string         `json:"next,omitempty"`
-	}{Total: p.Total, Counts: map[string]int{}, Hits: make([]assetJSON, 0, len(p.Hits)), Next: p.Next}
+		Total     int            `json:"total"`
+		Counts    map[string]int `json:"counts"`
+		TagCounts map[string]int `json:"tag_counts,omitempty"`
+		Hits      []assetJSON    `json:"hits"`
+		Next      string         `json:"next,omitempty"`
+	}{Total: p.Total, Counts: map[string]int{}, TagCounts: p.TagCounts, Hits: make([]assetJSON, 0, len(p.Hits)), Next: p.Next}
 	for _, k := range model.Kinds() {
 		doc.Counts[string(k)] = p.Counts[k]
 	}
@@ -102,7 +105,11 @@ func Asset(w io.Writer, a model.AssetInfo) error {
 		facts = append(facts, [2]string{"duration", meta(a.Meta)})
 	}
 	facts = append(facts, metadataFacts(a.Metadata)...)
-	return writeFacts(w, append(facts, tagFacts(a.Tags)...))
+	if len(a.DerivedTags) > 0 {
+		facts = append(facts, [2]string{"derived_tags", strings.Join(a.DerivedTags, " ")})
+	}
+	facts = append(facts, tagFacts(a.Tags)...)
+	return writeFacts(w, facts)
 }
 
 // AssetJSON writes the asset as one json document, its tags a list even
@@ -111,6 +118,7 @@ func AssetJSON(w io.Writer, a model.AssetInfo) error {
 	j := toAssetJSON(a.Asset, true)
 	tags := append([]string{}, a.Tags...)
 	j.Tags = &tags
+	j.DerivedTags = a.DerivedTags
 	j.Metadata = a.Metadata
 	return writeJSON(w, struct {
 		Asset assetJSON `json:"asset"`

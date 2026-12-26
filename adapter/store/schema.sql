@@ -50,14 +50,32 @@ CREATE TABLE pack_kinds (
     PRIMARY KEY (pack, kind)
 );
 
+-- unified tags (derived + owner) for each asset, for fast tag filtering and
+-- tag counts without scanning assets.
+CREATE TABLE asset_tags (
+    seq INTEGER NOT NULL REFERENCES assets (seq),
+    tag TEXT NOT NULL,
+    PRIMARY KEY (seq, tag)
+);
+CREATE INDEX asset_tags_by_tag ON asset_tags (tag, seq);
+
+-- how many assets of each unified tag a pack holds, written with its assets
+-- and recomputed on retag: counts of every asset sum these, not a scan.
+CREATE TABLE pack_tags (
+    pack   TEXT NOT NULL REFERENCES packs (key),
+    tag    TEXT NOT NULL,
+    assets INTEGER NOT NULL,
+    PRIMARY KEY (pack, tag)
+);
+
 -- the index's generation: one row, bumped by every write that changes
 -- assets or their search terms, and started at the build's time in unix ns,
 -- so a page's cursor knows whether the order it came from still holds.
 CREATE TABLE generation (n INTEGER NOT NULL);
 
--- search: the file's name, its folders, its pack's name, the owner's tags
--- (decisions/0011), and the text of its embedded tags. the default unicode61
--- tokenizer splits words at _ and -.
+-- search: the file's name, its folders, its pack's name, the unified tags
+-- (derived + owner, decisions/0034), and the text of its embedded tags. the
+-- default unicode61 tokenizer splits words at _ and -.
 CREATE VIRTUAL TABLE assets_fts USING fts5 (
     name, folders, pack, tags, metadata,
     content = '', contentless_delete = 1

@@ -138,8 +138,8 @@ func (x *Index) readAsset(roots []model.Root, a model.Asset) ([]byte, error) {
 	return data, r.Close()
 }
 
-// AssetInfo returns the asset with id and the owner's tags that apply to it;
-// false when the index holds no asset with id.
+// AssetInfo returns the asset with id, its derived tags, and the owner's tags
+// that apply to it; false when the index holds no asset with id.
 func (x *Index) AssetInfo(id string) (model.AssetInfo, bool, error) {
 	a, ok, err := x.index.Asset(id)
 	if err != nil || !ok {
@@ -149,5 +149,22 @@ func (x *Index) AssetInfo(id string) (model.AssetInfo, bool, error) {
 	if err != nil {
 		return model.AssetInfo{}, false, err
 	}
-	return model.AssetInfo{Asset: a, Tags: assetTags(tags, a), PackTags: inheritedTags(tags, a)}, true, nil
+	packs, err := x.index.Packs()
+	if err != nil {
+		return model.AssetInfo{}, false, err
+	}
+	var packName string
+	for _, p := range packs {
+		if p.Key == a.Pack {
+			packName = p.Name
+			break
+		}
+	}
+	derived := model.DeriveTags(a.Kind, packName, a.Path, a.Duration, a.Metadata)
+	return model.AssetInfo{
+		Asset:       a,
+		Tags:        assetTags(tags, a),
+		PackTags:    inheritedTags(tags, a),
+		DerivedTags: derived,
+	}, true, nil
 }

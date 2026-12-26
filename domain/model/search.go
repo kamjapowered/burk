@@ -6,7 +6,7 @@ import "errors"
 // term, of one kind and in one pack when those are set, at most Limit of them.
 type Query struct {
 	Terms []Term
-	Kind  Kind   // "" is every kind
+	Kind  Kind     // "" is every kind
 	Pack  string   // a pack's key, with the zips nested in it; "" is every pack
 	Tags  []string // only assets holding every one of these tags; empty is every asset
 	Limit int

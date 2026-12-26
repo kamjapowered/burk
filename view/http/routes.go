@@ -103,7 +103,13 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	out := SearchResult{Total: page.Total, Counts: map[string]int{}, Hits: make([]Asset, 0, len(page.Hits)), Next: page.Next}
+	out := SearchResult{
+		Total:     page.Total,
+		Counts:    map[string]int{},
+		TagCounts: page.TagCounts,
+		Hits:      make([]Asset, 0, len(page.Hits)),
+		Next:      page.Next,
+	}
 	for _, k := range model.Kinds() {
 		out.Counts[string(k)] = page.Counts[k]
 	}
@@ -157,6 +163,7 @@ func (s *server) answerAsset(w http.ResponseWriter, id string) {
 	}
 	a := assetOf(info.Asset)
 	a.Tags = info.Tags
+	a.DerivedTags = info.DerivedTags
 	for _, t := range info.PackTags {
 		a.PackTags = append(a.PackTags, PackTag{Tag: t.Word, Pack: t.Pack})
 	}
