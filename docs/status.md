@@ -27,4 +27,4 @@ active: none — `m27.3` (custom burk-styled dropdowns, `issues/0016`, `issues/0
 
 ## open issues
 
-`0005`, `0019` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0004` closed in `m26.1`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0012` closed in `m25.2`, `0013` closed in `m27.1`, `0014` closed in `m27.2`, `0015` closed in `m24.3`, `0016`–`0017` closed in `m27.3`, `0018` closed in `m23.3`.)
+`0005`, `0019`–`0029` in `docs/issues/`. (`0001` closed in `m19`, `0002` closed in `m21`, `0003` closed in `m20`, `0004` closed in `m26.1`, `0006` closed in `m22.3`, `0007`–`0008` closed in `m22.2`, `0009` closed in `m23.2`, `0010` closed in `m24.2`, `0011` closed in `m25.1`, `0012` closed in `m25.2`, `0013` closed in `m27.1`, `0014` closed in `m27.2`, `0015` closed in `m24.3`, `0016`–`0017` closed in `m27.3`, `0018` closed in `m23.3`.)
