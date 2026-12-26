@@ -5,7 +5,6 @@ export interface DropdownOption { value: string; label: string }
 export interface Dropdown {
   element: HTMLButtonElement;
   value: string;
-  disabled: boolean;
   setOptions(options: DropdownOption[], selectedValue: string): void;
 }
 
@@ -28,6 +27,7 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
   }
   function close(focus = false): void {
     if (!menu) return;
+    document.removeEventListener("focusout", focusout, true);
     menu.remove();
     menu = null;
     observer?.disconnect();
@@ -48,6 +48,10 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     if (!menu?.contains(e.target as Node)) close();
   }
   function resized(): void { close(); }
+  function focusout(e: FocusEvent): void {
+    const next = e.relatedTarget as Node | null;
+    if (!next || (!trigger.contains(next) && !menu?.contains(next))) close();
+  }
   function escape(e: KeyboardEvent): void {
     if (e.key === "Escape" && menu) { e.preventDefault(); close(true); }
   }
@@ -115,9 +119,11 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("scroll", scroll, true);
     document.addEventListener("keydown", escape);
+    document.addEventListener("focusout", focusout, true);
     window.addEventListener("resize", resized);
     observer = new MutationObserver(() => { if (!trigger.isConnected) close(); });
     observer.observe(document.body, { childList: true, subtree: true });
+    focusOption(active);
   }
   trigger.addEventListener("click", () => { if (menu) close(); else open(); });
   trigger.addEventListener("keydown", keys);
@@ -126,8 +132,6 @@ export function dropdown(config: { label: string; options: DropdownOption[]; val
     element: trigger,
     get value() { return value; },
     set value(next: string) { value = next; update(); },
-    get disabled() { return trigger.disabled; },
-    set disabled(next: boolean) { trigger.disabled = next; if (next) close(); },
     setOptions(next: DropdownOption[], selectedValue: string) { close(); options = next.slice(); value = selectedValue; update(); },
   };
 }

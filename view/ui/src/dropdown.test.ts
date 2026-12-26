@@ -12,8 +12,8 @@ class Target {
     this.listeners.get(type)!.add(fn);
   }
   removeEventListener(type: string, fn: Handler): void { this.listeners.get(type)?.delete(fn); }
-  dispatch(type: string, target: FakeElement, key = ""): void {
-    for (const fn of this.listeners.get(type) ?? []) fn({ type, target, key, preventDefault() {}, stopPropagation() {} } as unknown as Event);
+  dispatch(type: string, target: FakeElement, key = "", relatedTarget: FakeElement | null = null): void {
+    for (const fn of this.listeners.get(type) ?? []) fn({ type, target, key, relatedTarget, preventDefault() {}, stopPropagation() {} } as unknown as Event);
   }
 }
 
@@ -141,6 +141,53 @@ test("keyboard navigates, selects, and escapes", () => {
   key(active ?? trigger, "Escape");
   expect(menu()).toBe(undefined);
   expect(active).toBe(trigger);
+});
+
+test("opening focuses the selected option and arrows move from it", () => {
+  const control = setup();
+  const trigger = fake(control.element);
+  click(trigger);
+  expect(active).toBe(option("idle"));
+  key(active!, "ArrowDown");
+  expect(active).toBe(option("walk"));
+  key(active!, "ArrowUp");
+  expect(active).toBe(option("idle"));
+});
+
+test("home, end and space navigate and select", () => {
+  const control = setup();
+  click(fake(control.element));
+  key(active!, "End");
+  expect(active).toBe(option("run"));
+  key(active!, "Home");
+  expect(active).toBe(option("idle"));
+  key(active!, "End");
+  key(active!, " ");
+  expect(control.value).toBe("run");
+  expect(menu()).toBe(undefined);
+});
+
+test("focus leaving on tab closes, while focus inside stays open", () => {
+  const trigger = fake(setup().element);
+  click(trigger);
+  doc.dispatch("focusout", option("idle"), "", option("walk"));
+  expect(menu() !== undefined).toBe(true);
+  key(option("walk"), "Tab");
+  doc.dispatch("focusout", option("walk"), "", body);
+  expect(menu()).toBe(undefined);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("resize and external scroll close the menu", () => {
+  const trigger = fake(setup().element);
+  click(trigger);
+  doc.dispatch("scroll", menu()!);
+  expect(menu() !== undefined).toBe(true);
+  doc.dispatch("scroll", body);
+  expect(menu()).toBe(undefined);
+  click(trigger);
+  win.dispatch("resize", body);
+  expect(menu()).toBe(undefined);
 });
 
 test("setOptions replaces options and the selected value", () => {

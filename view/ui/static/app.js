@@ -380,6 +380,7 @@ function dropdown(config) {
   function close(focus = false) {
     if (!menu)
       return;
+    document.removeEventListener("focusout", focusout, true);
     menu.remove();
     menu = null;
     observer?.disconnect();
@@ -407,6 +408,11 @@ function dropdown(config) {
   }
   function resized() {
     close();
+  }
+  function focusout(e) {
+    const next = e.relatedTarget;
+    if (!next || !trigger.contains(next) && !menu?.contains(next))
+      close();
   }
   function escape(e) {
     if (e.key === "Escape" && menu) {
@@ -495,12 +501,14 @@ function dropdown(config) {
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("scroll", scroll, true);
     document.addEventListener("keydown", escape);
+    document.addEventListener("focusout", focusout, true);
     window.addEventListener("resize", resized);
     observer = new MutationObserver(() => {
       if (!trigger.isConnected)
         close();
     });
     observer.observe(document.body, { childList: true, subtree: true });
+    focusOption(active);
   }
   trigger.addEventListener("click", () => {
     if (menu)
@@ -518,14 +526,6 @@ function dropdown(config) {
     set value(next) {
       value = next;
       update();
-    },
-    get disabled() {
-      return trigger.disabled;
-    },
-    set disabled(next) {
-      trigger.disabled = next;
-      if (next)
-        close();
     },
     setOptions(next, selectedValue) {
       close();
@@ -1686,7 +1686,7 @@ function createSelected(opts) {
     plan();
   });
   const side = sidebar();
-  side.append(h("section", { class: "tray" }, h("label", { class: "tray-field" }, h("span", {}, "game"), picker.element), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
+  side.append(h("section", { class: "tray" }, h("div", { class: "tray-field" }, h("span", {}, "game"), picker.element), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
   const rows = new Map;
   let held = null;
   let game = "";

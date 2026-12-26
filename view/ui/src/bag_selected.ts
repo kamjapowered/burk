@@ -68,7 +68,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   });
   const side = sidebar();
   side.append(h("section", { class: "tray" },
-    h("label", { class: "tray-field" }, h("span", {}, "game"), picker.element),
+    h("div", { class: "tray-field" }, h("span", {}, "game"), picker.element),
     gamePath,
     h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)),
     strip,

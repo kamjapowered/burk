@@ -24,6 +24,12 @@ async function scenario(page: Page, url: string): Promise<void> {
   await page.screenshot({ path: "/tmp/burk-m27.3/dark.png" });
   await page.getByRole("option", { name: "Walk", exact: true }).click();
   eq((await clip.locator(".dropdown-value").textContent())?.trim(), "Walk", "sidebar clip changed");
+  await clip.click();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  eq((await clip.locator(".dropdown-value").textContent())?.trim(), "Idle", "keyboard selects clip");
   await page.getByRole("button", { name: "expand", exact: true }).click();
   clip = page.locator('section.asset button[aria-label="clip"]');
   await clip.waitFor();
@@ -52,11 +58,16 @@ async function scenario(page: Page, url: string): Promise<void> {
   await page.getByRole("option", { name: "demo", exact: true }).click();
   eq((await game.locator(".dropdown-value").textContent())?.trim(), "demo", "game changed");
   await game.click();
+  await page.locator(".tray-field").filter({ has: game }).locator("span").first().click();
+  eq(await game.getAttribute("aria-expanded"), "false", "caption closes without reopening");
+  await game.click();
   await page.locator("header").click({ position: { x: 2, y: 2 } });
   eq(await game.getAttribute("aria-expanded"), "false", "outside closes");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await game.evaluate((element) => { element.style.position = "fixed"; element.style.bottom = "8px"; });
   await game.click();
-  await page.screenshot({ path: "/tmp/burk-m27.3/mobile.png" });
+  const triggerBox = await game.boundingBox();
+  const menuBox = await page.getByRole("listbox").boundingBox();
+  check(triggerBox !== null && menuBox !== null && menuBox.y + menuBox.height <= triggerBox.y + 1 && menuBox.y >= 0, "menu flips upward inside viewport");
 }
 
 await run({ dropdown: scenario });
