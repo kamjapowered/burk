@@ -56,14 +56,7 @@ done: `milestones/m26.1.md` (`burk diff` and `burk pack-rename`, closes `issues/
 
 ### m27: ui chrome & filtering polish (`issues/0013`, `issues/0014`, `issues/0016`, `issues/0017`)
 
-done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, closes `issues/0013`), `milestones/m27.2.md` (render font grid tiles' `"Aa"` preview in each asset's own typeface, closes `issues/0014`).
-
-#### m27.3: custom burk-styled dropdowns (`issues/0016`, `issues/0017`)
-- [x] a shared custom burk-styled dropdown component (`view/ui/src/dropdown.ts`) replaces every native `<select>` across `burk serve`: animation clip selector (`model_viewer.ts`, sidebar and expanded), licence file selector (`pack_side.ts`), and game selector (`bag_selected.ts`)
-- [x] clicking anywhere on a dropdown trigger — including its `▾` triangle indicator — toggles the custom burk-styled listbox menu; selecting an option updates the value, fires change, and closes the menu
-- [x] the open listbox renders in burk's `.frame` design tokens (`--surface`, `--edge`, `--ink`, `--muted`, `--accent`) in both dark and light themes, is never clipped by sidebar/toolbar overflow (viewport-positioned and flips upward when needed), closes on outside click, `Escape`, or view navigation without leaking listeners or orphan menus, and supports keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`)
-- [x] existing E2E flows (3D clip switching, packs licence confirmation, bag game export, Firefox core flow) pass with the custom dropdowns, and dedicated unit + Playwright tests cover clicking the animation clip triangle, all three dropdowns, keyboard/outside-click dismiss, and `1440×900` dark and light open-menu screenshots
-- [x] `docs/design.md` documents custom burk dropdowns and `issues/0016` and `issues/0017` are closed
+done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/search, and `burk serve`, closes `issues/0013`), `milestones/m27.2.md` (render font grid tiles' `"Aa"` preview in each asset's own typeface, closes `issues/0014`), `milestones/m27.3.md` (custom burk-styled dropdowns across `burk serve`, including animation clip triangle click, closes `issues/0016`, `issues/0017`).
 
 ## horizon h3 — parked
 
