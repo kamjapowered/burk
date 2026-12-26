@@ -48,12 +48,13 @@ a root's name is its folder's name and must be unique.
 
 ## search
 
-- one fts5 table over the file name, folders, pack name, tags and embedded metadata, tokenizer `unicode61`. results sort by fts rank, then path.
-- an asset's tags are its own, its pack's and those of the zips its pack is nested in. each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
+- one fts5 table over the file name, folders, pack name, unified tags (derived + owner) and embedded metadata, tokenizer `unicode61`. results sort by fts rank, then path.
+- an asset's unified tags are its derived tags (its file-type kind plus multi-label content tags inferred from metadata, duration, path and pack name: `animations`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`; `decisions/0034`) and its owner tags from `tags.json` (its own, its pack's and those of the zips its pack is nested in). `tags.json` stores only owner tags; derived tags live only in the cache (`asset_tags` and `pack_tags`). each pack row holds a fingerprint of its `tags.json` entries, so a hand edit takes effect on the next command.
+- `--tag` (and `?tag=`) is repeatable with AND semantics and matches both derived and owner tags; `--type K` (and `?kind=K`) is sugar for filtering by tag `K`.
 - a pack filter includes every zip nested in it: the key itself or the byte range `[<key>!/, <key>!0)`, never `LIKE`, so `_` and `%` match only themselves.
-- no word and no tag is every asset (`decisions/0019`). it never reads the fts index: it walks `assets_by_pack` or `assets_by_kind`, and counts come from `pack_kinds`. with words, `+` on kind and pack keeps the match leading.
+- no word and no tag is every asset (`decisions/0019`). it never reads the fts index: it walks `assets_by_pack` or `assets_by_kind`, and counts come from `pack_tags`. with words, `+` on pack keeps the match leading.
 - pages are keyset on the search's order. a cursor carries the index's generation, bumped by every write; an older one is stale (409) and the grid starts over.
-- every page counts the whole search per kind, ignoring the kind filter, so a search is two queries. a pack's asset count is stored on its row.
+- every page counts the whole search per tab tag (`counts`, ignoring the active kind/tab tag) and per content/owner tag (`tag_counts`). a pack's asset count is stored on its row.
 
 ## export
 

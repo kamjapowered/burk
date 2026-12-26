@@ -38,10 +38,18 @@ done: `milestones/m21.1.md` (shortlists backend + cli), `milestones/m21.2.md` (a
 
 done: `milestones/m22.1.md` (figma `m22 · inventory` dark + light frames, `decisions/0033`, `docs/design.md`), `milestones/m22.2.md` (immovable 3-zone shell, standardized `assets` inspector + inline expand, `packs` view), `milestones/m22.3.md` (unified `bag` = `selected` + `to review`, CC0 `monogram` pixel font), `milestones/m22.4.md` (`settings` view + theme persistence + cache actions), `milestones/m22.5.md` (smooth rAF audio cursor, smaller magnifier & toolbar icon scale, bundled asset credits, bottled-comet `[jar] burk` logo).
 
-### m23: asset categories & unified error toasts (`issues/0009`, `issues/0018`)
-slices (promises written when `m23` starts):
-- `m23.1`: `(proposed)` decision settling the category model (derived from paths/metadata, built on `tags.json`, or dedicated facet), then index + cli filter support
-- `m23.2`: category browsing and filtering in `burk serve`
+### m23: unified tags & error toasts (`issues/0009`, `issues/0018`, `decisions/0034`)
+
+#### m23.1: unified tags in index, cli, and api (`decisions/0034`)
+- [ ] pure `DeriveTags(kind, packName, path, duration, meta)` in `domain/model` returns sorted, deduplicated lowercase tags: the file-type tag (`image`, `audio`, `font`, `model`, `archive`, `other`) plus multi-label content tags (`animations`, `characters`, `props`, `environment`, `tiles`, `textures`, `ui`, `icons`, `vfx`, `sfx`, `music`, `ambient`, `voice`) using embedded metadata/duration first, then path/pack tokens (e.g. animation-only `.fbx`/`.glb` with `clips` and no `meshes` gets `model` + `animations`; rigged mesh with clips gets `model` + `characters` + `animations`; audio with `genre=Soundtrack` or duration >= 45s gets `audio` + `music`; short audio < 15s gets `audio` + `sfx`)
+- [ ] sqlite index (`schema.sql`, bumped `store.Version`) stores unified tags (derived + owner `tags.json`) in `asset_tags`, `pack_tags`, and `assets_fts.tags`; `Retag` updates owner tags while preserving derived tags; `tags.json` stores only owner tags
+- [ ] `burk search` accepts repeatable `--tag W` (AND semantics across derived and owner tags) and keeps `--type K` as sugar for filtering by tag `K` (so manually tagging an image `audio` makes it match `--type audio` and `--tag audio`, and increments `counts.audio`)
+- [ ] `GET /api/search` accepts repeatable `tag=` params and `?kind=K` sugar, returns unified tab `counts` (ignoring active kind/tab tag) and `tag_counts` (counts of non-kind tags matching the query), mirrored in `view/ui/src/api.ts` and covered by `contract_test.go`
+- [ ] `burk search --json` includes `tag_counts` alongside `counts`; `burk info <id>` (plain text and `--json`) and `GET /api/assets/{id}` include `derived_tags` while keeping `tags` and `pack_tags` for owner tags
+- [ ] `just check` green, `just untouched <sha>` clean, `just real` green within budgets, `README.md` updated, reviewer has no findings left
+
+slices remaining:
+- `m23.2`: tag-backed tabs, browsable content-tag filters, and read-only derived tags in `burk serve`
 - `m23.3`: audit all error displays in `burk serve` and unify error messages into non-shifting toast notifications (`issues/0018`)
 
 ### m24: audio silence trimming & grid waveforms (`issues/0010`, `issues/0015`)

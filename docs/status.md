@@ -1,6 +1,6 @@
 # status
 
-active: none — `m22` (inventory ui cohesion, `issues/0006`–`0008`) is closed (`milestones/m22.1.md`–`milestones/m22.5.md`). next: `m23` (asset categories & unified error toasts, `issues/0009`, `issues/0018`).
+active: `m23.1` (unified tags in index, cli, and api; `issues/0009`, `decisions/0034`).
 
 ## where things are
 
