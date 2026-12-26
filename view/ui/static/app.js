@@ -391,6 +391,21 @@ function loopButton(on, turned) {
 
 // view/ui/src/model_viewer.ts
 var BUNDLE = "/static/viewer3d.js";
+var loadBundle = async () => await import(BUNDLE);
+function standIn(stage, src) {
+  const poster = h("img", { class: "model-poster", alt: "", hidden: "" });
+  poster.addEventListener("load", () => poster.removeAttribute("hidden"));
+  poster.addEventListener("error", () => poster.remove());
+  poster.setAttribute("src", src);
+  const word = h("span", { class: "model-loading mark frame", role: "status" }, "loading");
+  stage.setAttribute("aria-busy", "true");
+  stage.append(poster, word);
+  return () => {
+    poster.remove();
+    word.remove();
+    stage.removeAttribute("aria-busy");
+  };
+}
 function modelFormat(path) {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   return ext === "glb" || ext === "fbx" ? ext : null;
@@ -412,14 +427,18 @@ function fillControls(place, scene) {
   play.show(scene.playing);
   return play;
 }
-function modelViewer(a, format, raw, hooks) {
+function modelViewer(a, format, raw, hooks, load = loadBundle) {
   const stage = h("div", { class: "stage" });
+  const thumb = `/thumb/${encodeURIComponent(a.id)}`;
+  const loaded = standIn(stage, thumb);
   const controls = h("div", { class: "viewer-controls" });
   const left = new AbortController;
   let scene = null;
   const report = (what, e) => {
-    if (!left.signal.aborted)
-      hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    if (left.signal.aborted)
+      return;
+    loaded();
+    hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
   };
   const broke = (e) => {
     scene = null;
@@ -427,7 +446,7 @@ function modelViewer(a, format, raw, hooks) {
     report("render", e);
   };
   const uncached = async () => {
-    const res = await fetch(`/thumb/${encodeURIComponent(a.id)}`, { method: "HEAD", signal: left.signal });
+    const res = await fetch(thumb, { method: "HEAD", signal: left.signal });
     return res.status === 404;
   };
   const keep = (png) => void hooks.thumbs?.keep(a.id, png).catch(() => {
@@ -435,7 +454,7 @@ function modelViewer(a, format, raw, hooks) {
   });
   const open = async () => {
     const missing = hooks.thumbs !== undefined && await uncached().catch(() => false);
-    const bundle = await import(BUNDLE);
+    const bundle = await load();
     const res = await fetch(raw, { signal: left.signal });
     if (!res.ok)
       throw new Error(`${res.status} ${res.statusText}`);
@@ -444,6 +463,7 @@ function modelViewer(a, format, raw, hooks) {
     if (left.signal.aborted)
       return opened.dispose();
     scene = opened;
+    loaded();
     if (opened.clips.length === 0)
       return;
     play = fillControls(controls, opened);
@@ -455,6 +475,7 @@ function modelViewer(a, format, raw, hooks) {
     controls,
     leave: () => {
       left.abort();
+      loaded();
       scene?.dispose();
       scene = null;
     }

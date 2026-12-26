@@ -12,7 +12,7 @@
 //	section.asset select[aria-label=clip]  only with clips: an option per clip
 //	[role="alert"]               the error line
 //
-// scenarios: lazy, shown, orbit, broken, clips, bones, single, leave.
+// scenarios: lazy, shown, orbit, broken, clips, bones, single, leave, loading.
 import { chromium, type Page } from "playwright-core";
 import { join } from "node:path";
 import { idOf, openAsset, viewport, watch } from "./asset_page";
@@ -78,6 +78,20 @@ export interface Left {
 
 export interface Leaving {
   packs: Left;
+}
+
+// Waiting is a preview while its /raw is held back, and at the moment its
+// stand-in goes.
+export interface Waiting {
+  view: "page" | "sidebar";
+  theme: string;
+  cached: boolean;
+  poster: boolean; // the thumbnail is on screen
+  broken: number; // images in the stage that are shown with nothing in them
+  loading: boolean;
+  busy: string | null;
+  drawn: number; // the share of the canvas filled as the loading word went
+  left: number; // posters and loading words after
 }
 
 export interface Report {
@@ -337,7 +351,88 @@ async function leave(page: Page): Promise<Leaving> {
   return { packs: await left(page) };
 }
 
-const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, bones, single, leave };
+// thumbnail keeps viewer3d.js's own thumbnail of name, over the test's pixel.
+async function thumbnail(page: Page, id: string): Promise<void> {
+  await page.goto(url);
+  await page.evaluate(async ([id, bundle]) => {
+    const { snapshot } = await import(bundle!);
+    const blob: Blob = await snapshot(await (await fetch(`/raw/${id}`)).arrayBuffer(), "glb");
+    const png = btoa(String.fromCharCode(...new Uint8Array(await blob.arrayBuffer())));
+    await fetch(`/api/thumbs/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ png }) });
+  }, [id, BUNDLE]);
+}
+
+// watchSwap records, as window.burkDrawn, how much of the canvas is filled
+// in the very task that takes the loading word away.
+async function watchSwap(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let waiting = false;
+    new MutationObserver(() => {
+      const word = document.querySelector(".model-loading");
+      if (word !== null) waiting = true;
+      const canvas = document.querySelector<HTMLCanvasElement>(".viewer.model canvas");
+      if (word !== null || !waiting || canvas === null) return;
+      waiting = false;
+      const copy = document.createElement("canvas");
+      [copy.width, copy.height] = [canvas.width, canvas.height];
+      const ctx = copy.getContext("2d")!;
+      ctx.drawImage(canvas, 0, 0);
+      const px = ctx.getImageData(0, 0, copy.width, copy.height).data;
+      let filled = 0;
+      for (let i = 3; i < px.length; i += 4) if (px[i]! > 0) filled++;
+      Reflect.set(window, "burkDrawn", filled / (px.length / 4));
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+
+async function waitingOn(page: Page, view: Waiting["view"], theme: "dark" | "light", cached: boolean): Promise<Waiting> {
+  const name = "static.glb";
+  const id = await idFor(name);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/raw/${id}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  if (!cached) await page.route(`**/thumb/${id}`, (route) => route.fulfill({ status: 404 }));
+  await page.emulateMedia({ colorScheme: theme });
+  const stage = view === "page" ? `${VIEWER} .stage` : "aside.side .viewer.model .stage";
+  if (view === "page") await open(page, name);
+  else {
+    await page.goto(`${url}/?q=static`);
+    await page.locator(`.tile[data-id="${id}"]`).click();
+  }
+  await page.waitForSelector(`${stage} .model-loading`);
+  if (cached) await page.waitForSelector(`${stage} .model-poster:not([hidden])`);
+  else await page.waitForSelector(`${stage} .model-poster`, { state: "detached" });
+  await page.screenshot({ path: join(process.env.BURK_E2E_SHOTS!, `loading-${view}-${theme}-${cached ? "cached" : "uncached"}.png`) });
+  const before = {
+    poster: await page.locator(`${stage} .model-poster`).isVisible(),
+    broken: await page.locator(`${stage} img:visible`).evaluateAll((imgs) => imgs.filter((i) => (i as HTMLImageElement).naturalWidth === 0).length),
+    loading: await page.locator(`${stage} .model-loading`).isVisible(),
+    busy: await page.locator(stage).getAttribute("aria-busy"),
+  };
+  release();
+  await page.waitForSelector(`${stage} .model-loading`, { state: "detached" });
+  const drawnShare = await page.evaluate(() => (Reflect.get(window, "burkDrawn") as number | undefined) ?? 0);
+  const left = await page.locator(`${stage} :is(.model-poster, .model-loading)`).count();
+  await page.unrouteAll();
+  return { view, theme, cached, ...before, drawn: drawnShare, left };
+}
+
+async function loading(page: Page): Promise<Waiting[]> {
+  await thumbnail(page, await idFor("static.glb"));
+  await watchSwap(page);
+  const out: Waiting[] = [];
+  for (const view of ["page", "sidebar"] as const) {
+    for (const theme of ["dark", "light"] as const) {
+      for (const cached of [true, false]) out.push(await waitingOn(page, view, theme, cached));
+    }
+  }
+  return out;
+}
+
+const scenarios: Record<string, (page: Page) => Promise<unknown>> = { lazy, shown, orbit, broken, clips, bones, single, leave, loading };
 
 const browser = await chromium.connect(process.env.BURK_BROWSER!);
 try {

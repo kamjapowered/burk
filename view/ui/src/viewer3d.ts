@@ -70,10 +70,11 @@ function squareOf(canvas: HTMLCanvasElement): HTMLCanvasElement {
   return square;
 }
 
-// openScene draws the model of data into stage; ended is called when a clip
-// that does not loop stops at its end. it rejects on a model that does not load; aborted, it makes no context. a
-// frame that does not draw ends the scene, disposed, and is told to failed.
-// shot, when given, gets a thumbnail of the first frame drawn.
+// openScene draws the model of data into stage and resolves with its first
+// frame on the canvas; ended is called when a clip that does not loop stops at
+// its end. it rejects on a model that does not load or draw; aborted, it makes
+// no context. a later frame that does not draw ends the scene, disposed, and
+// is told to failed. shot, when given, gets a thumbnail of the first frame.
 export async function openScene(
   stage: HTMLElement,
   data: ArrayBuffer,
@@ -146,22 +147,33 @@ export async function openScene(
     renderer.forceContextLoss();
     renderer.domElement.remove();
   };
+  const draw = () => {
+    renderer.render(scene, camera);
+    if (unshot && stage.clientWidth > 0 && stage.clientHeight > 0) {
+      unshot = false;
+      // a png the canvas does not give leaves the thumbnail to the grid.
+      pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
+    }
+  };
   const tick = () => {
     request = requestAnimationFrame(tick);
     try {
       timer.update();
       if (playing) mixer.update(timer.getDelta());
-      renderer.render(scene, camera);
-      if (unshot && stage.clientWidth > 0 && stage.clientHeight > 0) {
-        unshot = false;
-        // a png the canvas does not give leaves the thumbnail to the grid.
-        pngOf(squareOf(renderer.domElement)).then(shot, () => undefined);
-      }
+      draw();
     } catch (e) {
       dispose();
       failed(e);
     }
   };
+  // at once, not on the next frame: the caller takes its stand-in away as soon
+  // as this resolves.
+  try {
+    draw();
+  } catch (e) {
+    dispose();
+    throw e;
+  }
   request = requestAnimationFrame(tick);
 
   return {

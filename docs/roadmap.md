@@ -52,11 +52,11 @@ done: `milestones/m25.1.md` (procedural mannequin for animation-only 3d clips, c
 
 #### m25.2: graceful 3d viewer loading (`issues/0012`)
 
-- [ ] opening a `.glb` or `.fbx` in the sidebar preview or expanded view immediately shows its cached thumbnail (`/thumb/{id}`, hidden cleanly on 404) and a terse burk-styled `loading` indicator while `viewer3d.js` and the model load
-- [ ] once `openScene()` finishes and renders the first live frame, the loading indicator and poster thumbnail are removed cleanly so the live 3d canvas takes over with no blank flash
-- [ ] load failures and mid-load navigation/cancellation remove the loading indicator cleanly without stale DOM updates or uncaught errors
-- [ ] loading state and poster framing render cleanly in both dark and light themes (verified via Playwright screenshots)
-- [ ] unit tests (`bun test`) and Playwright E2E tests (delaying `/raw/{id}` to observe the cached thumbnail + loading indicator before live ready) cover the full lifecycle; `issues/0012` closed and `docs/design.md` updated
+- [x] opening a `.glb` or `.fbx` in the sidebar preview or expanded view immediately shows its cached thumbnail (`/thumb/{id}`, hidden cleanly on 404) and a terse burk-styled `loading` indicator while `viewer3d.js` and the model load
+- [x] once `openScene()` finishes and renders the first live frame, the loading indicator and poster thumbnail are removed cleanly so the live 3d canvas takes over with no blank flash
+- [x] load failures and mid-load navigation/cancellation remove the loading indicator cleanly without stale DOM updates or uncaught errors
+- [x] loading state and poster framing render cleanly in both dark and light themes (verified via Playwright screenshots)
+- [x] unit tests (`bun test`) and Playwright E2E tests (delaying `/raw/{id}` to observe the cached thumbnail + loading indicator before live ready) cover the full lifecycle; `issues/0012` closed and `docs/design.md` updated
 - [ ] `just check` green, `just real` green, and independent reviewer has no findings left
 
 ### m26: pack update diff & pack key rename (`issues/0004`)

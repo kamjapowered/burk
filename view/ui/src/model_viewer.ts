@@ -1,5 +1,6 @@
 // model_viewer.ts: the viewer of a .glb or .fbx: the stage viewer3d.js
-// draws into and, for a model with clips, its controls: play / pause, loop
+// draws into, the cached thumbnail that stands there until it does, and, for
+// a model with clips, its controls: play / pause, loop
 // and the clip's select. it never imports three.js: the bundle is fetched
 // when the first model is opened (decisions/0031).
 import type { Asset } from "./api";
@@ -11,6 +12,29 @@ import { loopButton, playButton, type Play } from "./viewer_controls";
 
 // a variable, so that app.js's bundle does not take the module in.
 export const BUNDLE: string = "/static/viewer3d.js";
+
+// Loader fetches the part of viewer3d.js a viewer needs.
+export type Loader = () => Promise<Pick<typeof import("./viewer3d"), "openScene">>;
+
+const loadBundle: Loader = async () => (await import(BUNDLE)) as typeof import("./viewer3d");
+
+// standIn shows src, when it is there, and a word under it until done: the
+// stage is otherwise blank while the model loads.
+function standIn(stage: HTMLElement, src: string): () => void {
+  // hidden until it loads, so a thumbnail not yet made shows no broken image.
+  const poster = h("img", { class: "model-poster", alt: "", hidden: "" });
+  poster.addEventListener("load", () => poster.removeAttribute("hidden"));
+  poster.addEventListener("error", () => poster.remove());
+  poster.setAttribute("src", src);
+  const word = h("span", { class: "model-loading mark frame", role: "status" }, "loading");
+  stage.setAttribute("aria-busy", "true");
+  stage.append(poster, word);
+  return () => {
+    poster.remove();
+    word.remove();
+    stage.removeAttribute("aria-busy");
+  };
+}
 
 // modelFormat is what viewer3d.js reads path as, null when it reads it not.
 export function modelFormat(path: string): "glb" | "fbx" | null {
@@ -39,13 +63,17 @@ function fillControls(place: HTMLElement, scene: ModelScene): Play {
 
 // modelViewer is a's orbit viewport of raw; a model that does not load or
 // draw says so to failed. its controls are filled once its clips are known.
-export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks: ViewerHooks): Viewer {
+export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks: ViewerHooks, load: Loader = loadBundle): Viewer {
   const stage = h("div", { class: "stage" });
+  const thumb = `/thumb/${encodeURIComponent(a.id)}`;
+  const loaded = standIn(stage, thumb);
   const controls = h("div", { class: "viewer-controls" });
   const left = new AbortController();
   let scene: ModelScene | null = null;
   const report = (what: string, e: unknown) => {
-    if (!left.signal.aborted) hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    if (left.signal.aborted) return;
+    loaded();
+    hooks.failed?.(`the model ${a.path} did not ${what}: ${e instanceof Error ? e.message : String(e)}`);
   };
   // the scene is disposed by now: its controls go with it.
   const broke = (e: unknown) => {
@@ -55,20 +83,21 @@ export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks:
   };
   // uncached says whether a's thumbnail is still to be made; a failed ask is no.
   const uncached = async () => {
-    const res = await fetch(`/thumb/${encodeURIComponent(a.id)}`, { method: "HEAD", signal: left.signal });
+    const res = await fetch(thumb, { method: "HEAD", signal: left.signal });
     return res.status === 404;
   };
   // a thumbnail that is not kept is made again by the grid: nothing to report.
   const keep = (png: Blob) => void hooks.thumbs?.keep(a.id, png).catch(() => undefined);
   const open = async () => {
     const missing = hooks.thumbs !== undefined && (await uncached().catch(() => false));
-    const bundle = (await import(BUNDLE)) as typeof import("./viewer3d");
+    const bundle = await load();
     const res = await fetch(raw, { signal: left.signal });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     let play: Play | null = null;
     const opened = await bundle.openScene(stage, await res.arrayBuffer(), format, left.signal, () => play?.show(false), broke, missing ? keep : undefined);
     if (left.signal.aborted) return opened.dispose();
     scene = opened;
+    loaded();
     if (opened.clips.length === 0) return;
     play = fillControls(controls, opened);
     hooks.clipped?.(opened.clips.length);
@@ -79,6 +108,7 @@ export function modelViewer(a: Asset, format: "glb" | "fbx", raw: string, hooks:
     controls,
     leave: () => {
       left.abort();
+      loaded();
       scene?.dispose();
       scene = null;
     },

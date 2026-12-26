@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drive, serve, type Served } from "./harness";
-import type { Bones, Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single } from "./viewer3d_drive";
+import type { Bones, Broken, Clips, Lazy, Leaving, Left, Orbited, Report, Shown, Single, Waiting } from "./viewer3d_drive";
 import { writeModels } from "./viewer3d_fixtures";
 
 let served: Served | null = null;
@@ -148,6 +148,15 @@ test("a model of bones alone is framed in the page and the sidebar, on dark and 
 test("a model with one clip has a play button and no select", () => {
   expect(scenario<Single>("single")).toEqual({ play: 1, select: 0 });
 }, 30_000);
+
+test("while a model loads its cached thumbnail, or nothing on a 404, stands with a loading word, until a drawn canvas takes over", () => {
+  const all = scenario<Waiting[]>("loading");
+  expect(all).toHaveLength(8);
+  for (const { drawn, ...w } of all) {
+    expect(w).toEqual({ view: w.view, theme: w.theme, cached: w.cached, poster: w.cached, broken: 0, loading: true, busy: "true", left: 0 });
+    expect(drawn).toBeGreaterThan(0.02);
+  }
+}, 60_000);
 
 function wantDisposed(l: Left): void {
   expect(l.path).toBe("/packs");
