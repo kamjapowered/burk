@@ -1,6 +1,6 @@
 # status
 
-active: none — `m24.2` (silence-strip toggle in `burk serve` preview, export, and settings, `issues/0010`) is closed (`milestones/m24.2.md`). next: `m24.3` (render waveforms on audio grid tiles, `issues/0015`).
+active: `m24.3` (render waveforms on audio grid tiles, `issues/0015`) — promises frozen, builder running.
 
 ## where things are
 
