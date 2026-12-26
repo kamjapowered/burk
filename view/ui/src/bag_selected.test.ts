@@ -127,3 +127,20 @@ test("strip silence starts from the saved default, follows it, and every press p
   expect(strip.getAttribute("aria-pressed")).toBe("true");
   expect(plans.map((p) => p.trim)).toEqual([true]);
 });
+
+test("missing games folder is quiet until export and points to settings", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (path: string, init?: RequestInit) => path === "/api/games"
+    ? Response.json({ error: 'no games folder: edit config.json' }, { status: 500 })
+    : original(path, init)) as typeof fetch;
+  const items: Record<string, string> = {};
+  const store = { getItem: (k: string) => items[k] ?? null, setItem: (k: string, v: string) => void (items[k] = v) };
+  addToSelection(store, "a");
+  const failures: string[] = [];
+  const tab = createSelected({ store, changed: () => undefined, inspecting: { follow: () => undefined, failed: (s) => failures.push(s) } });
+  await tab.show();
+  expect(failures).toEqual([]);
+  expect(disabled(tab)).toBe(false);
+  fire(all(tab, "side", "export-run")[0]!, "click");
+  expect(failures).toEqual(["no games folder: set one in settings"]);
+});

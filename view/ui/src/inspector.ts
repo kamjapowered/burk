@@ -85,6 +85,12 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     ...(expanded ? [h("p", { "data-part": "path" }, a.path)] : []),
     h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...(p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))])),
   );
+  identity.addEventListener("copy", (event) => {
+    const selection = document.getSelection();
+    if (selection?.toString().trim() !== baseName(a.path) || event.clipboardData === null) return;
+    event.clipboardData.setData("text/plain", baseName(a.path));
+    event.preventDefault();
+  });
   if (indexed) {
     const edit = async (words: string[], remove: boolean) => {
       const updated = await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words });
@@ -112,8 +118,10 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     const expand = iconButton("expand", "expand", pixelIcon("expand"), () => opts.expand(a));
     above.push(zone("preview", viewer.element), zone("toolbar", ...(viewer.controls === null ? [] : [viewer.controls, expand])));
   }
+  const element = h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions));
+  if (!expanded) element.addEventListener("expand-asset", () => opts.expand(a));
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions)),
+    element,
     hooks,
     showBag,
     fail,

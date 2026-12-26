@@ -245,4 +245,36 @@ async function direct(page: Page, url: string): Promise<void> {
   eq(new URL(page.url()).pathname, "/", "collapse from a loaded url");
 }
 
-await run({ zonesAcrossTypes, image, audio, stops, font, model, unpreviewed, bag, tags, packLink, expand, direct }, /400/);
+async function keyboardAndCopy(page: Page, url: string): Promise<void> {
+  const id = await gemOf(url);
+  await pick(page, url, "pickup", id);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator(`${part("identity")} h2`).click({ clickCount: 3 });
+  await page.keyboard.press("ControlOrMeta+C");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  eq(copied, "pickup_gem_blue.png", "copied name");
+  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`section.asset[data-id="${id}"]`);
+
+  const sound = await hitID(url, "theme_long", "Audio/theme_long.wav");
+  await pick(page, url, "theme_long", sound);
+  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => !document.querySelector(".chosen audio")?.paused);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => document.querySelector(".chosen audio")?.paused);
+  await page.keyboard.press("Alt+Space");
+  check(await page.locator(".chosen audio").evaluate((el) => (el as HTMLAudioElement).paused), "modified space started playback");
+  const input = page.locator('header input').first();
+  await input.focus();
+  await page.keyboard.press("Space");
+  check(await page.locator(".chosen audio").evaluate((el) => (el as HTMLAudioElement).paused), "input space started playback");
+  await page.locator("body").click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(`section.asset[data-id="${sound}"]`);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => !document.querySelector(".asset audio")?.paused);
+}
+
+await run({ keyboardAndCopy, zonesAcrossTypes, image, audio, stops, font, model, unpreviewed, bag, tags, packLink, expand, direct }, /400/);

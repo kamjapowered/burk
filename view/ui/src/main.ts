@@ -14,6 +14,8 @@ import { queryOfURL, renderPackToken, renderTabs, renderTagMark, urlOfQuery } fr
 import { readAsset } from "./detail";
 import { h } from "./dom";
 import { createFindTyping } from "./find_typing";
+import { handleViewerKey } from "./keyboard";
+
 import { createGrid, PAGE, viewOfGrid } from "./grid";
 import { createSpots } from "./grid_spot";
 import { createBar, type ViewName } from "./header";
@@ -297,6 +299,8 @@ function boot(): void {
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
+  window.addEventListener("keydown", handleViewerKey);
+
 
   saved.load();
   document.body.replaceChildren(bar.element, page, toaster.element);

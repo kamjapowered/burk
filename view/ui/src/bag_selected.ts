@@ -81,6 +81,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   const rows = new Map<string, TrayRow>();
   // held is /api/games's answer, or why it failed; null until it is read.
   let held: Games | Error | null = null;
+  const missingGames = () => held instanceof Error && held.message.includes("no games folder");
   let game = "";
   // selected is the id of the row selected, "" with no rows.
   let selected = "";
@@ -156,6 +157,7 @@ export function createSelected(opts: SelectedOptions): Selected {
     if (held === null || held instanceof Error || game === "" || ids.length === 0) {
       draw(null);
       if (note !== "") say(note, cls);
+      else if (missingGames()) { say(""); run.disabled = ids.length === 0; }
       else if (held instanceof Error) { say(""); opts.inspecting.failed(held.message); }
       else say(held !== null && ids.length > 0 ? CHOOSE_LINE : "", "choose");
       return;
@@ -177,6 +179,7 @@ export function createSelected(opts: SelectedOptions): Selected {
   }
 
   function exportNow(): void {
+    if (missingGames()) { opts.inspecting.failed("no games folder: set one in settings"); return; }
     run.disabled = true;
     exporting = true;
     // a dry run still out is dropped: it would turn export back on.

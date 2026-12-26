@@ -1498,6 +1498,13 @@ function createInspector(a, p, opts, expanded) {
     clipped: (n) => shape.replaceChildren(n === 1 ? "1 clip" : `${n} clips`)
   };
   const identity = zone("identity", h("h2", { title: a.path }, baseName(a.path)), appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack), ...expanded ? [h("p", { "data-part": "path" }, a.path)] : [], h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))]));
+  identity.addEventListener("copy", (event) => {
+    const selection = document.getSelection();
+    if (selection?.toString().trim() !== baseName(a.path) || event.clipboardData === null)
+      return;
+    event.clipboardData.setData("text/plain", baseName(a.path));
+    event.preventDefault();
+  });
   if (indexed) {
     const edit = async (words, remove) => {
       const updated = await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words });
@@ -1519,8 +1526,11 @@ function createInspector(a, p, opts, expanded) {
     const expand = iconButton("expand", "expand", pixelIcon("expand"), () => opts.expand(a));
     above.push(zone("preview", viewer.element), zone("toolbar", ...viewer.controls === null ? [] : [viewer.controls, expand]));
   }
+  const element = h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions));
+  if (!expanded)
+    element.addEventListener("expand-asset", () => opts.expand(a));
   return {
-    element: h("section", { class: "chosen", "data-id": a.id }, ...above, identity, zone("actions", ...actions)),
+    element,
     hooks,
     showBag,
     fail,
@@ -1800,6 +1810,7 @@ function createSelected(opts) {
   side.append(h("section", { class: "tray" }, h("div", { class: "tray-field" }, h("span", {}, "game"), picker.element), gamePath, h("label", { class: "tray-field" }, h("span", {}, "folder"), h("span", { class: "field frame" }, folder)), strip, facts, message, h("div", { class: "tray-actions" }, run, empty)));
   const rows = new Map;
   let held = null;
+  const missingGames = () => held instanceof Error && held.message.includes("no games folder");
   let game = "";
   let selected = "";
   let showing = 0;
@@ -1861,7 +1872,10 @@ function createSelected(opts) {
       draw(null);
       if (note !== "")
         say(note, cls);
-      else if (held instanceof Error) {
+      else if (missingGames()) {
+        say("");
+        run.disabled = ids.length === 0;
+      } else if (held instanceof Error) {
         say("");
         opts.inspecting.failed(held.message);
       } else
@@ -1885,6 +1899,10 @@ function createSelected(opts) {
     });
   }
   function exportNow() {
+    if (missingGames()) {
+      opts.inspecting.failed("no games folder: set one in settings");
+      return;
+    }
     run.disabled = true;
     exporting = true;
     planning++;
@@ -2137,6 +2155,30 @@ function createFindTyping(opts, pause = PAUSE) {
       burst = false;
     }
   };
+}
+
+// view/ui/src/keyboard.ts
+function handleViewerKey(e, root = document) {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat)
+    return;
+  const target = e.target;
+  if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), button, a, [role="listbox"], [role="option"]'))
+    return;
+  if (root.querySelector('.dropdown-trigger[aria-expanded="true"]') !== null)
+    return;
+  if (e.key === " ") {
+    const play = root.querySelector('.asset .viewer-toolbar button.play, .chosen [data-part="toolbar"] button.play');
+    if (play !== null && !play.disabled) {
+      play.click();
+      e.preventDefault();
+    }
+  } else if (e.key === "Enter" && !root.querySelector(".asset")) {
+    const chosen = root.querySelector(".chosen");
+    if (chosen !== null) {
+      chosen.dispatchEvent(new Event("expand-asset"));
+      e.preventDefault();
+    }
+  }
 }
 
 // view/ui/src/grid_layout.ts
@@ -2939,61 +2981,96 @@ function createSettingsView(saved, failed) {
 }
 
 // view/ui/src/thumb_queue.ts
-var AT_ONCE2 = 2;
-function createThumbQueue() {
+var MAX_THUMB_BYTES = 32 * 1024 * 1024;
+function createThumbQueue(options = {}) {
   const jobs = new Map;
   const waiting = [];
   const failed = new Set;
-  let running = 0;
+  let active = null;
+  let timer;
+  const connected = (job) => job.places.some((p) => p.isConnected);
+  const alive = (job) => connected(job) && !job.controller.signal.aborted;
+  const prune = () => {
+    if (active !== null && !connected(active))
+      active.controller.abort();
+  };
+  function end(job, made) {
+    if (jobs.get(job.asset.id) === job)
+      jobs.delete(job.asset.id);
+    job.finish(made);
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(next, options.delay ?? 120);
+  }
   function make(a, format, place) {
-    if (failed.has(a.id))
+    if (a.size > MAX_THUMB_BYTES || failed.has(a.id))
       return Promise.resolve(false);
+    prune();
     let job = jobs.get(a.id);
+    if (job?.controller.signal.aborted)
+      job = undefined;
     if (job === undefined) {
       let finish = () => {
         return;
       };
       const done = new Promise((resolve) => finish = resolve);
-      job = { asset: a, format, places: [], done, finish };
+      job = { asset: a, format, places: [], done, finish, controller: new AbortController };
       jobs.set(a.id, job);
       waiting.push(job);
+    } else {
+      const index = waiting.indexOf(job);
+      if (index >= 0) {
+        waiting.splice(index, 1);
+        waiting.push(job);
+      }
     }
     job.places.push(place);
-    queueMicrotask(next);
+    schedule();
     return job.done;
   }
   function next() {
-    while (running < AT_ONCE2) {
-      const job = waiting.shift();
-      if (job === undefined)
-        return;
-      if (!job.places.some((p) => p.isConnected)) {
-        end(job, false);
-        continue;
-      }
-      running++;
-      draw(job).then(() => end(job, true), () => {
-        failed.add(job.asset.id);
-        end(job, false);
-      }).finally(() => {
-        running--;
-        next();
-      });
-    }
-  }
-  function end(job, made) {
-    jobs.delete(job.asset.id);
-    job.finish(made);
+    if (active !== null)
+      return;
+    let job;
+    while ((job = waiting.pop()) !== undefined && !alive(job))
+      end(job, false);
+    if (job === undefined)
+      return;
+    active = job;
+    const current = job;
+    const check = setInterval(prune, 120);
+    draw(current).then((made) => end(current, made), () => {
+      if (alive(current))
+        failed.add(current.asset.id);
+      end(current, false);
+    }).finally(() => {
+      clearInterval(check);
+      active = null;
+      schedule();
+    });
   }
   async function draw(job) {
-    const bundle = await import(BUNDLE);
-    const res = await fetch(`/raw/${encodeURIComponent(job.asset.id)}`);
+    const bundle = await (options.load ?? (() => import(BUNDLE)))();
+    if (!alive(job))
+      return false;
+    const res = await (options.fetch ?? fetch)(`/raw/${encodeURIComponent(job.asset.id)}`, { signal: job.controller.signal });
+    if (!alive(job))
+      return false;
     if (!res.ok)
       throw new Error(`${res.status} ${res.statusText}`);
-    const png = await bundle.snapshot(await res.arrayBuffer(), job.format);
+    const data = await res.arrayBuffer();
+    if (!alive(job))
+      return false;
+    const png = await bundle.snapshot(data, job.format);
+    if (!alive(job))
+      return false;
     await keep(job.asset.id, png);
+    return true;
   }
   async function keep(id, png) {
+    if (options.keep !== undefined)
+      return options.keep(id, png);
     await putThumb(id, { png: await base64Of(png) });
   }
   return { make, keep };
@@ -3071,7 +3148,7 @@ function createToaster(timeout = 6000) {
 }
 
 // view/ui/src/wave_queue.ts
-var AT_ONCE3 = 2;
+var AT_ONCE2 = 2;
 var CAPACITY2 = 512;
 function createWaveQueue(load = loadPeaks, capacity = CAPACITY2) {
   const kept = new Map;
@@ -3107,7 +3184,7 @@ function createWaveQueue(load = loadPeaks, capacity = CAPACITY2) {
     queueMicrotask(next);
   }
   function next() {
-    while (running < AT_ONCE3) {
+    while (running < AT_ONCE2) {
       const job = waiting.shift();
       if (job === undefined)
         return;
@@ -3466,6 +3543,7 @@ function boot() {
   grid.element.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
   window.addEventListener("popstate", () => route(false));
+  window.addEventListener("keydown", handleViewerKey);
   saved.load();
   document.body.replaceChildren(bar.element, page, toaster.element);
   bag.show(selectedIDs(sessionStorage));

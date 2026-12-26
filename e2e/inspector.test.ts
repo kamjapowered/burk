@@ -33,6 +33,7 @@ for (const [scenario, name] of [
   ["tags", "tags are added with +, removed, and a refused one says why"],
   ["packLink", "the pack link filters assets to the pack with a token"],
   ["expand", "expand fills the inventory and collapse returns to the same scroll and selection"],
+  ["keyboardAndCopy", "keyboard shortcuts and copying the asset name"],
   ["direct", "an asset's url loads expanded, with one preview and its full path"],
 ]) {
   test(name, () => {

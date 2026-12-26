@@ -145,3 +145,5 @@ dd {
   --edge: #4a3a2c; --ink: #2b211a; --muted: #665646; --accent: #a82c22;
   --on-accent: #fffaf0; --new: #256a3f; --there: #2e5288;
 }
+
+.pack-link { user-select: none; }
