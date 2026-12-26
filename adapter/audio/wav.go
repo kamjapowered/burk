@@ -54,30 +54,56 @@ func trimWAV(in []byte) ([]byte, error) {
 	return w.cut(from, to), nil
 }
 
-// parseWAV reads in's chunks. a chunk that runs past the end is cut there: a
-// streamed wav does not know its data's size.
+// parseWAV reads in's chunks, refusing a wav whose sizes do not add up. bytes
+// after the riff are ignored, and the last chunk may lack its pad byte.
 func parseWAV(in []byte) (wav, error) {
 	if len(in) < 12 || string(in[:4]) != "RIFF" || string(in[8:12]) != "WAVE" {
 		return wav{}, errors.New("not a wav file")
 	}
+	riff := uint64(binary.LittleEndian.Uint32(in[4:]))
+	if riff < 4 || riff > uint64(len(in)-8) {
+		return wav{}, fmt.Errorf("malformed wav: its riff is %d bytes, the file holds %d", riff, len(in)-8)
+	}
 	var w wav
 	var format []byte
-	for rest := in[12:]; len(rest) >= 8; {
+	for rest := in[12 : 8+riff]; len(rest) > 0; {
+		if len(rest) < 8 {
+			return wav{}, fmt.Errorf("malformed wav: %d bytes where a chunk should start", len(rest))
+		}
 		id, size := string(rest[:4]), uint64(binary.LittleEndian.Uint32(rest[4:]))
 		rest = rest[8:]
-		n := int(min(size, uint64(len(rest))))
+		if size > uint64(len(rest)) {
+			return wav{}, fmt.Errorf("malformed wav: chunk %q is %d bytes, only %d are left", id, size, len(rest))
+		}
+		n := int(size)
 		c := chunk{id: id, body: rest[:n]}
 		switch {
 		case id == "fmt " && format == nil:
 			format = c.body
 		case id == "data" && w.data == nil:
 			w.data = c.body
+		case id == "fact" && n < 4:
+			return wav{}, fmt.Errorf("malformed wav: its fact chunk is %d bytes, want at least 4", n)
 		}
 		w.chunks = append(w.chunks, c)
 		rest = rest[min(n+n%2, len(rest)):]
 	}
-	if len(format) < 16 || w.data == nil {
+	if format == nil || w.data == nil {
 		return wav{}, errors.New("a wav with no fmt or no data chunk")
+	}
+	if err := w.readFormat(format); err != nil {
+		return wav{}, err
+	}
+	if len(w.data)%w.align != 0 {
+		return wav{}, fmt.Errorf("malformed wav: %d bytes of data are not whole %d-byte frames", len(w.data), w.align)
+	}
+	return w, nil
+}
+
+// readFormat sets what format, the body of a fmt chunk, says of w's frames.
+func (w *wav) readFormat(format []byte) error {
+	if len(format) < 16 {
+		return fmt.Errorf("malformed wav: its fmt chunk is %d bytes, want at least 16", len(format))
 	}
 	w.tag = int(binary.LittleEndian.Uint16(format))
 	if w.tag == tagExtensible && len(format) >= 26 {
@@ -86,14 +112,16 @@ func parseWAV(in []byte) (wav, error) {
 	channels := int(binary.LittleEndian.Uint16(format[2:]))
 	w.rate = int(binary.LittleEndian.Uint32(format[4:]))
 	w.align = int(binary.LittleEndian.Uint16(format[12:]))
-	if channels > 0 && w.align%channels == 0 {
-		w.width = w.align / channels
-	}
+	bits := int(binary.LittleEndian.Uint16(format[14:]))
+	w.width = (bits + 7) / 8
 	pcm := w.tag == tagPCM && w.width >= 1 && w.width <= 4
 	if !pcm && !(w.tag == tagFloat && w.width == 4) {
-		return wav{}, fmt.Errorf("a wav of format %d with %d-byte samples: only 8 to 32-bit pcm and 32-bit float can be trimmed", w.tag, w.width)
+		return fmt.Errorf("a wav of format %d with %d-bit samples: only 8 to 32-bit pcm and 32-bit float can be trimmed", w.tag, bits)
 	}
-	return w, nil
+	if channels == 0 || w.align != channels*w.width {
+		return fmt.Errorf("malformed wav: %d-byte frames of %d channels of %d-bit samples", w.align, channels, bits)
+	}
+	return nil
 }
 
 // sound returns the frames to keep, from up to but not including to: the
@@ -141,17 +169,20 @@ func (w wav) sample(b []byte) float64 {
 	return float64(int32(v)) / (1 << 31)
 }
 
-// cut returns w with only the frames from up to to. the chunks that count
-// frames (cue points, loops, the sample count) are left out: they would point
-// at the wrong ones.
+// cut returns w with only the frames from up to to, and its fact chunk, which
+// a float wav must have, counting them. the chunks that point at frames (cue
+// points, loops) are left out: they would point at the wrong ones.
 func (w wav) cut(from, to int) []byte {
 	var b bytes.Buffer
 	b.WriteString("RIFF\x00\x00\x00\x00WAVE")
 	written := false
 	for _, c := range w.chunks {
 		switch c.id {
-		case "cue ", "plst", "smpl", "fact":
+		case "cue ", "plst", "smpl":
 			continue
+		case "fact":
+			c.body = bytes.Clone(c.body)
+			binary.LittleEndian.PutUint32(c.body, uint32(to-from))
 		case "data":
 			if written {
 				continue

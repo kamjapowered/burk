@@ -46,7 +46,7 @@ done: `milestones/m23.1.md` (unified tags in index, cli, and api), `milestones/m
 
 #### m24.1: leading/trailing silence trimming in backend + cli (`issues/0010`, `decisions/0035`)
 - [x] `adapter/audio` implements a `domain/port` audio trimmer wired in `cmd/wire.go`: pure-Go PCM `.wav` trimming (`-50 dB` threshold, `5 ms` clamped padding, all-silent clip returned unchanged) and optional `ffmpeg` subprocess trimming for `.ogg`/`.mp3`/`.flac` preserving format (returning an actionable error when `ffmpeg` is absent)
-- [x] `burk export <game> [<id>...] --trim` trims audio assets while passing non-audio assets through unchanged, verifies source pack bytes against the index before trimming, writes trimmed `Size`, `CRC32`, and `trimmed: true` to `burk.manifest.json`, keeps original filenames, treats same-mode re-export as `in game`, and treats untrimmed-vs-trimmed mismatch as `conflict`
+- [x] `burk export <game> [<id>...] --trim` trims audio assets while passing non-audio assets through unchanged, verifies source pack bytes against the index before trimming, writes trimmed `Size`, `CRC32`, and `trimmed: true` to `burk.json`, keeps original filenames, treats same-mode re-export as `in game`, and treats untrimmed-vs-trimmed mismatch as `conflict`
 - [x] `config.json` (`adapter/conf`) and `/api/settings` (`view/http/api.go`, `view/ui/src/api.ts`) persist `strip_audio_silence` (default `false`), and `burk export` uses it as the default when `--trim` is not explicitly passed
 - [x] `GET /raw/{id}?trim=1` serves trimmed audio bytes (with range/content-type support) and `POST /api/export` accepts `trim?: boolean`
 - [ ] every promise covered by a test from the tester's commit

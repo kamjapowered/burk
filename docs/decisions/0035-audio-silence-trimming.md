@@ -20,8 +20,8 @@ many sfx clips in asset packs carry leading or trailing silence (`issues/0010`).
 - **manifest and conflict rules:**
   - trimmed exports keep the original filename.
   - source bytes read from the pack are still verified against the index (`Size`, `CRC32`) before trimming.
-  - `burk.manifest.json` records the trimmed file's `Size`, `CRC32`, and `"trimmed": true` (`omitempty`).
-  - re-exporting with the same trim mode and matching file on disk is `in game`; switching between untrimmed and trimmed (different bytes/mode) is `conflict` and never silently overwrites.
+  - `burk.json` records the trimmed file's `Size`, `CRC32`, and `"trimmed": true` (`omitempty`).
+  - re-exporting with the same trim mode and matching file on disk is `in game`; so is a file on disk without a manifest entry that is identical to the trimmed output; switching between untrimmed and trimmed (different bytes/mode) is `conflict` and never silently overwrites.
 - **config, cli, and http:**
   - `config.json` and `/api/settings` add `strip_audio_silence` (default `false`).
   - `burk export <game> [<id>...] --trim` trims audio assets (defaults to `strip_audio_silence` when flag is unset; explicit `--trim=true` / `--trim=false` overrides).

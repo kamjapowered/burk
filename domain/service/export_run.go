@@ -123,7 +123,12 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 	if err != nil {
 		return nil, err
 	}
-	steps = PlanTrimmed(selection, to, folders, trimmedAssets(selection, req, m), m, disk)
+	trimmed := trimmedAssets(selection, req, m)
+	sums, err := x.trimmedSums(roots, unrecorded(selection, to, folders, trimmed, m, disk))
+	if err != nil {
+		return nil, err
+	}
+	steps = PlanTrimmed(selection, to, folders, trimmed, sums, m, disk)
 	if err := checkFiles(steps); err != nil {
 		return nil, as(ErrRefused, err)
 	}
@@ -145,7 +150,7 @@ func (x *Index) Export(roots []model.Root, req ExportRequest) (steps []Step, err
 	if err != nil && len(written) == 0 {
 		return steps, errors.Join(err, goneError(gone))
 	}
-	return steps, errors.Join(err, x.writeManifest(game, m, steps, written), goneError(gone))
+	return steps, errors.Join(err, x.writeManifest(game, m, steps, written, sums), goneError(gone))
 }
 
 // CheckExportArgs refuses a game that is neither one folder name nor a

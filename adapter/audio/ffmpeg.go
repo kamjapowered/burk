@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -29,7 +30,11 @@ func (t Trimmer) trimFFmpeg(ext string, data []byte) ([]byte, error) {
 	if err := os.WriteFile(in, data, 0o600); err != nil {
 		return nil, err
 	}
-	if _, err := run(bin, "-i", in, "-map", "0:a:0", "-c:a", "pcm_s16le", decoded); err != nil {
+	// the extension's demuxer and local files only: a playlist named .mp3 must
+	// not make ffmpeg open what it points at.
+	input := []string{"-protocol_whitelist", "file,pipe", "-f", ext[1:], "-i", in, "-map", "0:a:0"}
+	// float, not 16-bit: rounding would move samples across the threshold.
+	if _, err := run(bin, append(slices.Clone(input), "-c:a", "pcm_f32le", decoded)...); err != nil {
 		return nil, fmt.Errorf("decode: %w", err)
 	}
 	pcm, err := os.ReadFile(decoded)
@@ -48,8 +53,8 @@ func (t Trimmer) trimFFmpeg(ext string, data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-i", in, "-map", "0:a:0",
-		"-af", fmt.Sprintf("atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS", from, to)}
+	args := append(slices.Clone(input),
+		"-af", fmt.Sprintf("atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS", from, to))
 	args = append(args, encoder...)
 	// bitexact: the same clip is the same bytes each time, so restoring a
 	// manifest gives the file it records.

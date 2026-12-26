@@ -170,9 +170,10 @@ func (s *packSource) close() error {
 
 // writeManifest writes m with each new or already there step's asset at
 // its file (written holds the sums of the files copied; a new step missing
-// from it was not copied) and every entry's
+// from it was not copied, and trimmed those of the trimmed files found
+// already there, by locator) and every entry's
 // licence as licences.json says now, sorted by file.
-func (x *Index) writeManifest(game port.Game, m model.Manifest, steps []Step, written map[string]model.FileSum) error {
+func (x *Index) writeManifest(game port.Game, m model.Manifest, steps []Step, written, trimmed map[string]model.FileSum) error {
 	licences, err := x.licences.Read()
 	if err != nil {
 		return err
@@ -190,6 +191,8 @@ func (x *Index) writeManifest(game port.Game, m model.Manifest, steps []Step, wr
 			continue // not copied: its entry, if any, stays as it was
 		case kept && old.Pack == s.Asset.Pack && old.Path == s.Asset.Path:
 			sum = model.FileSum{Size: old.Size, CRC32: old.CRC32}
+		case s.Trimmed:
+			sum = trimmed[s.Asset.Locator]
 		default:
 			sum = sumOfAsset(s.Asset)
 		}

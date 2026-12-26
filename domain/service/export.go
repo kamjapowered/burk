@@ -78,15 +78,16 @@ func Plan(selection []model.Asset, to string, m model.Manifest, disk map[string]
 // going to that folder instead of to. an asset the manifest holds stays at
 // its file, whatever its folder says, as with to. nil folders is Plan.
 func PlanFolders(selection []model.Asset, to string, folders map[string]string, m model.Manifest, disk map[string]model.FileSum) []Step {
-	return PlanTrimmed(selection, to, folders, nil, m, disk)
+	return PlanTrimmed(selection, to, folders, nil, nil, m, disk)
 }
 
 // PlanTrimmed is PlanFolders, each asset whose locator trimmed holds going
 // with its silence cut. an asset the manifest holds in the other mode is a
 // conflict while its file is there, whatever the file holds, and new when it
-// is not. a file the manifest does not hold is never already there for a
-// trimmed asset: what trimming gives is not known before it is done.
-func PlanTrimmed(selection []model.Asset, to string, folders map[string]string, trimmed map[string]bool, m model.Manifest, disk map[string]model.FileSum) []Step {
+// is not. sums is what trimming gives, by locator, for the assets whose
+// target holds a file the manifest does not: already there when it is that
+// file, a conflict when it is another or sums does not say.
+func PlanTrimmed(selection []model.Asset, to string, folders map[string]string, trimmed map[string]bool, sums map[string]model.FileSum, m model.Manifest, disk map[string]model.FileSum) []Step {
 	byLocator := map[string]model.ManifestFile{} // manifest: locator → entry
 	byFile := map[string]string{}                // manifest: file → locator
 	for _, f := range m.Files {
@@ -102,7 +103,12 @@ func PlanTrimmed(selection []model.Asset, to string, folders map[string]string, 
 			continue
 		}
 		seen[a.Locator] = true
-		steps = append(steps, planOne(a, folderOf(a, to, folders), trimmed[a.Locator], byLocator, byFile, claimed, disk))
+		want, known := sumOfAsset(a), a.HasCRC32
+		if trimmed[a.Locator] {
+			want, known = sums[a.Locator]
+		}
+		there := func(sum model.FileSum) bool { return known && sum == want }
+		steps = append(steps, planOne(a, folderOf(a, to, folders), trimmed[a.Locator], there, byLocator, byFile, claimed, disk))
 	}
 	return steps
 }
@@ -117,7 +123,9 @@ func folderOf(a model.Asset, to string, folders map[string]string) string {
 }
 
 // planOne is Plan's step for a, claiming its file unless it is a conflict.
-func planOne(a model.Asset, to string, trimmed bool, byLocator map[string]model.ManifestFile, byFile, claimed map[string]string, disk map[string]model.FileSum) Step {
+// there says whether a file the manifest does not hold is what a's export
+// would write.
+func planOne(a model.Asset, to string, trimmed bool, there func(model.FileSum) bool, byLocator map[string]model.ManifestFile, byFile, claimed map[string]string, disk map[string]model.FileSum) Step {
 	s := Step{Asset: a, Trimmed: trimmed}
 	if f, ok := byLocator[a.Locator]; ok {
 		s.File = f.File
@@ -146,7 +154,7 @@ func planOne(a model.Asset, to string, trimmed bool, byLocator map[string]model.
 	switch {
 	case !onDisk:
 		s.Outcome = OutcomeNew
-	case !trimmed && a.HasCRC32 && sum == sumOfAsset(a):
+	case there(sum):
 		s.Outcome = OutcomeThere
 	default:
 		s.Outcome = OutcomeConflict
