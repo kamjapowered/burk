@@ -24,8 +24,9 @@ type Asset struct {
 // pack around it holds, which only that pack's tags can remove.
 type AssetInfo struct {
 	Asset
-	Tags     []string
-	PackTags []PackTag
+	Tags        []string
+	PackTags    []PackTag
+	DerivedTags []string
 }
 
 // PackTag is a tag an asset has from a pack around it: the word, and the key

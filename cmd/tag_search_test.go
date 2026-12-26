@@ -261,7 +261,7 @@ func TestInfoTags(t *testing.T) {
 		home := isolate(t)
 		root := writeLicenceRoot(t, home)
 		tag(t, root, licPSX, "cozy")
-		if out := info(t, root, doorID); strings.Contains(out, "tags") {
+		if out := info(t, root, doorID); strings.Contains(out, "\ntags  ") {
 			t.Errorf("burk info %s of an untagged asset printed\n%s\nwant no tags line", doorID, out)
 		}
 	})

@@ -41,19 +41,19 @@ func TestInfo(t *testing.T) {
 		{"info_of_an_image_id_prints_its_facts_one_per_line", func(t *testing.T, home string) (string, string) {
 			f := kenneyFile(t, "Sprites/doorway.png")
 			id := idOf(kenneyKey, f.Path)
-			return id, fmt.Sprintf("id  %s\nkind  image\npack  %s\npath  %s\nsize  %d\ncrc32  %08x\ndimensions  8x16\n",
+			return id, fmt.Sprintf("id  %s\nkind  image\npack  %s\npath  %s\nsize  %d\ncrc32  %08x\ndimensions  8x16\nderived_tags  image\n",
 				id, kenneyKey, f.Path, len(f.Data), crc32.ChecksumIEEE(f.Data))
 		}},
 		{"info_of_a_sound_id_prints_its_length", func(t *testing.T, home string) (string, string) {
 			f := kenneyFile(t, "Audio/footstep_grass.ogg")
 			id := idOf(kenneyKey, f.Path)
-			return id, fmt.Sprintf("id  %s\nkind  audio\npack  %s\npath  %s\nsize  %d\ncrc32  %08x\nduration  0.5s\n",
+			return id, fmt.Sprintf("id  %s\nkind  audio\npack  %s\npath  %s\nsize  %d\ncrc32  %08x\nduration  0.5s\nderived_tags  audio sfx\n",
 				id, kenneyKey, f.Path, len(f.Data), crc32.ChecksumIEEE(f.Data))
 		}},
 		{"info_of_an_id_in_a_nested_zip", func(t *testing.T, home string) (string, string) {
 			data := testkit.OggVorbis(44100, 1, 4410)
 			id := idOf(oldKey, "click.ogg")
-			return id, fmt.Sprintf("id  %s\nkind  audio\npack  %s\npath  click.ogg\nsize  %d\ncrc32  %08x\nduration  0.1s\n",
+			return id, fmt.Sprintf("id  %s\nkind  audio\npack  %s\npath  click.ogg\nsize  %d\ncrc32  %08x\nduration  0.1s\nderived_tags  audio sfx\n",
 				id, oldKey, len(data), crc32.ChecksumIEEE(data))
 		}},
 		{"info_of_a_pack_key_prints_its_facts_and_its_assets_by_kind", func(t *testing.T, home string) (string, string) {

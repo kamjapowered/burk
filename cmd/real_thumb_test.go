@@ -38,7 +38,7 @@ func TestRealThumbs(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := newIndexService(st).WithCache(newRawCache()).WithThumbs(newThumbs(t.TempDir()))
-	q, err := service.NewQuery([]string{term}, "image", "", 100)
+	q, err := service.NewQuery([]string{term}, "image", nil, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

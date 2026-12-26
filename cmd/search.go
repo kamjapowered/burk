@@ -20,13 +20,13 @@ func newSearch() *cobra.Command {
 	}
 	kind := c.Flags().String("type", "", "only assets of this kind")
 	pack := c.Flags().String("pack", "", "only assets of this pack, by name or key")
-	tag := c.Flags().String("tag", "", "only assets you tagged with this word; alone, every one of them")
+	tags := c.Flags().StringArray("tag", nil, "only assets holding this tag (repeatable, AND); alone, every one of them")
 	limit := c.Flags().Int("limit", 50, "print at most this many hits")
 	after := c.Flags().String("after", "", "start after this cursor: the next of the --json page before")
 	asJSON := c.Flags().Bool("json", false, "print one json document")
 	root := c.Flags().String("root", "", "scan this folder instead of the configured roots")
 	c.RunE = func(c *cobra.Command, args []string) error {
-		q, err := service.NewQuery(args, *kind, *tag, *limit)
+		q, err := service.NewQuery(args, *kind, *tags, *limit)
 		if err != nil {
 			return err
 		}

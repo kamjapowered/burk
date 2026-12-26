@@ -15,14 +15,17 @@ import (
 // part a prefix, nothing else read as fts syntax. kind "" is every kind,
 // tag "" every asset. no term and no tag is every asset, of kind and of
 // Search's pack: what holds no letter or digit, "" or * or -, is no term.
-func NewQuery(terms []string, kind, tag string, limit int) (model.Query, error) {
+func NewQuery(terms []string, kind string, tags []string, limit int) (model.Query, error) {
 	q := model.Query{Terms: parseTerms(terms), Limit: limit}
-	if tag != "" {
+	for _, tag := range tags {
+		if tag == "" {
+			continue
+		}
 		t, err := model.TagWord(tag)
 		if err != nil {
 			return q, fmt.Errorf("--tag: %w", err)
 		}
-		q.Tag = t
+		q.Tags = append(q.Tags, t)
 	}
 	if limit < 1 {
 		return q, fmt.Errorf("--limit %d: want at least 1", limit)

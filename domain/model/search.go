@@ -7,8 +7,8 @@ import "errors"
 type Query struct {
 	Terms []Term
 	Kind  Kind   // "" is every kind
-	Pack  string // a pack's key, with the zips nested in it; "" is every pack
-	Tag   string // only assets the owner gave this word; "" is every asset
+	Pack  string   // a pack's key, with the zips nested in it; "" is every pack
+	Tags  []string // only assets holding every one of these tags; empty is every asset
 	Limit int
 	After string // the Next of the page before: this page starts after it; "" is the first page
 }
@@ -29,10 +29,11 @@ type Hit struct {
 // how many of each kind matched with the query's kind ignored, and where
 // the page after it starts.
 type Page struct {
-	Hits   []Hit
-	Total  int
-	Counts map[Kind]int // by kind, every filter but the kind applied; a kind none matched is absent
-	Next   string       // the cursor of the page after this one, opaque; "" when this is the last
+	Hits      []Hit
+	Total     int
+	Counts    map[Kind]int   // by kind, every filter but the kind applied; a kind none matched is absent
+	TagCounts map[string]int // by non-kind tag, every filter applied; a tag none matched is absent
+	Next      string         // the cursor of the page after this one, opaque; "" when this is the last
 }
 
 // ErrStaleCursor is a search's error when its After came from a page of the

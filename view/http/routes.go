@@ -81,7 +81,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = min(n, maxSearchLimit)
 	}
-	q, err := service.NewQuery([]string{v.Get("q")}, v.Get("kind"), v.Get("tag"), limit)
+	q, err := service.NewQuery([]string{v.Get("q")}, v.Get("kind"), v["tag"], limit)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

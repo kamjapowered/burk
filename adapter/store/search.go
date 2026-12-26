@@ -229,8 +229,8 @@ func matchExpr(q model.Query) string {
 		}
 		parts = append(parts, p)
 	}
-	if q.Tag != "" {
-		parts = append(parts, "tags : "+quote(q.Tag))
+	if len(q.Tags) > 0 {
+		parts = append(parts, "tags : "+quote(q.Tags[0]))
 	}
 	return strings.Join(parts, " AND ")
 }

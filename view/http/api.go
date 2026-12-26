@@ -19,7 +19,8 @@ type Asset struct {
 	Tags       []string `json:"tags,omitempty"` // from /api/assets/{id}: its own and its packs'
 	// PackTags are those of Tags a pack around it holds, from
 	// /api/assets/{id}: the asset's page cannot remove them.
-	PackTags []PackTag `json:"pack_tags,omitempty"`
+	PackTags    []PackTag `json:"pack_tags,omitempty"`
+	DerivedTags []string  `json:"derived_tags,omitempty"` // from /api/assets/{id}: derived from kind, metadata, path and pack
 }
 
 // PackTag is a tag an asset has from a pack around it: the word and the
@@ -34,10 +35,11 @@ type PackTag struct {
 // (every kind, 0 included: the kind tabs), and the cursor that asks for the
 // next page as after=; left out on the last page.
 type SearchResult struct {
-	Total  int            `json:"total"`
-	Counts map[string]int `json:"counts"`
-	Hits   []Asset        `json:"hits"`
-	Next   string         `json:"next,omitempty"`
+	Total     int            `json:"total"`
+	Counts    map[string]int `json:"counts"`
+	TagCounts map[string]int `json:"tag_counts,omitempty"`
+	Hits      []Asset        `json:"hits"`
+	Next      string         `json:"next,omitempty"`
 }
 
 // Pack is what names a pack: its key, what --pack and pack= take, its name,

@@ -19,6 +19,7 @@ export interface Asset {
   // pack_tags are those of tags a pack around it holds, from
   // /api/assets/{id}: the asset's page cannot remove them.
   pack_tags?: PackTag[];
+  derived_tags?: string[]; // from /api/assets/{id}: derived from kind, metadata, path and pack
 }
 
 // PackTag is a tag an asset has from a pack around it: the word and the
@@ -35,6 +36,7 @@ export interface PackTag {
 export interface SearchResult {
   total: number;
   counts: Record<string, number>;
+  tag_counts?: Record<string, number>;
   hits: Asset[];
   next?: string;
 }

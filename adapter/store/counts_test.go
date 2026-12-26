@@ -160,7 +160,7 @@ func TestSearchCounts(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ReplaceStamped: %v", err)
 		}
-		page, err := s.Search(model.Query{Terms: []model.Term{{Word: "roof"}}, Tag: "medieval", Kind: model.KindImage, Limit: 10})
+		page, err := s.Search(model.Query{Terms: []model.Term{{Word: "roof"}}, Tags: []string{"medieval"}, Kind: model.KindImage, Limit: 10})
 		if err != nil {
 			t.Fatalf("Search: %v", err)
 		}
