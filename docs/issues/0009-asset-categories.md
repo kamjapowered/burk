@@ -1,6 +1,6 @@
 # 0009 assets need categories beyond file kind
 
-status: open
+status: done in m23.2
 filed: 2026-12-25
 
 file kinds (`image`, `audio`, `font`, `model`) are too coarse for finding game assets. there is no way to browse or filter by categories like characters, props, textures, ui, sfx, or animations.

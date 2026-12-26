@@ -50,10 +50,22 @@ header.bar {
   flex: none;
   display: flex;
   gap: 6px;
+  max-width: 280px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tokens::-webkit-scrollbar {
+  display: none;
 }
 
 .tokens:empty {
   display: none;
+}
+
+.tag-filter {
+  flex: none;
+  display: inline-flex;
 }
 
 .token.mark.frame {

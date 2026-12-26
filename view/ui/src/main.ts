@@ -5,7 +5,7 @@
 // (grid_spot.ts); collapsing an asset is back on the grid it left. all
 // lives inside boot: bun bundles top-level names as globals (status would
 // be window.status).
-import { packInfo, packs, search, type Asset, type Licence, type PackRow, type SearchQuery } from "./api";
+import { packInfo, packs, search, tagsOfQuery, type Asset, type Licence, type PackRow, type SearchQuery } from "./api";
 import { renderAssetPage, type AssetPage } from "./asset_page";
 import { assetOfPath, gridOfState, type StepState } from "./asset_step";
 import { createBag } from "./bag";
@@ -42,7 +42,7 @@ function boot(): void {
   let assetPage: AssetPage | null = null;
   const thumbs = createThumbQueue();
   const inBag = (id: string) => bag.has(id);
-  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset };
+  const inspecting: InspectorOptions = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
@@ -71,9 +71,10 @@ function boot(): void {
   // shown counts the views shown: an answer for an older one is dropped.
   let shown = 0;
   // gridPage is the page (pathname and search) the grid holds the hits of,
-  // "" when it holds none, gridCounts and gridTotal its counts.
+  // "" when it holds none, gridCounts, gridTagCounts and gridTotal its counts.
   let gridPage = "";
   let gridCounts: Record<string, number> = {};
+  let gridTagCounts: Record<string, number> = {};
   let gridTotal = 0;
 
   // follow shows the app's page at path, a new history entry; its state
@@ -128,6 +129,7 @@ function boot(): void {
 
   function showTokens(): void {
     const q: SearchQuery = location.pathname === "/" ? queryOfURL(location.search) : { q: "" };
+    const activeTags = tagsOfQuery(q);
     const drop = (without: Partial<SearchQuery>) => follow(urlOfQuery({ ...q, q: bar.words.value, ...without }));
     const tokens: HTMLElement[] = [];
     if (q.pack !== undefined) {
@@ -135,8 +137,24 @@ function boot(): void {
       const name = listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
       tokens.push(renderPackToken(name, () => drop({ pack: undefined })));
     }
-    if (q.tag !== undefined) tokens.push(renderTagMark(q.tag, () => drop({ tag: undefined })));
+    for (const tag of activeTags) {
+      const rest = activeTags.filter((t) => t !== tag);
+      tokens.push(renderTagMark(tag, () => drop({ tag: undefined, tags: rest.length > 0 ? rest : undefined })));
+    }
     bar.showTokens(tokens);
+  }
+
+  function refreshCounts(): void {
+    if (location.pathname !== "/") return;
+    const mine = shown;
+    const q = queryOfURL(location.search);
+    void search({ ...q, limit: 1 }).then((r) => {
+      if (mine !== shown || location.pathname !== "/") return;
+      gridCounts = r.counts;
+      gridTagCounts = r.tag_counts ?? {};
+      gridTotal = r.total;
+      results.showCounts(q, gridCounts, gridTagCounts, gridTotal);
+    }).catch(() => undefined);
   }
 
   async function fillGrid(q: SearchQuery, mine: number): Promise<void> {
@@ -146,8 +164,9 @@ function boot(): void {
     const from = gridPage;
     gridPage = here();
     gridCounts = first.counts;
+    gridTagCounts = first.tag_counts ?? {};
     gridTotal = first.total;
-    results.showResults(q, first.counts, first.total);
+    results.showResults(q, first.counts, first.tag_counts, first.total);
     await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
 
@@ -157,7 +176,7 @@ function boot(): void {
     if (bar.words.value !== q.q) bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
     if (!fresh && gridPage !== "" && gridPage === here()) {
-      results.showResults(q, gridCounts, gridTotal);
+      results.showResults(q, gridCounts, gridTagCounts, gridTotal);
       side.choose(grid.selectedAsset);
       spots.back(gridPage).catch(say);
       return;
@@ -193,10 +212,10 @@ function boot(): void {
     const from = gridOfState(history.state);
     const q = queryOfURL(from.slice(from.indexOf("?") + 1));
     const slot = tabsSlot();
-    const draw = (counts: Record<string, number>) =>
-      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })))));
-    if (from !== "" && from === gridPage) draw(gridCounts);
-    else search({ ...q, limit: 1 }).then((r) => draw(r.counts)).catch((e: unknown) => {
+    const draw = (counts: Record<string, number>, total?: number) =>
+      slot.replaceChildren(renderTabs(counts, q.kind, (kind) => (kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))), q.kind === undefined ? total : undefined));
+    if (from !== "" && from === gridPage) draw(gridCounts, gridTotal);
+    else search({ ...q, limit: 1 }).then((r) => draw(r.counts, r.total)).catch((e: unknown) => {
       if (mine === shown) say(e);
     });
     return slot;

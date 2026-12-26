@@ -2,7 +2,7 @@
 // screen shows, then " · burk". a search names its words, else its tag,
 // else every asset; its pack and kind never change it. route sets it
 // before anything loads; an asset not known then is named once read.
-import type { Asset, Pack } from "./api";
+import { tagsOfQuery, type Asset, type Pack } from "./api";
 import { assetOfPath } from "./asset_step";
 import { queryOfURL } from "./bar";
 import { baseName } from "./tile";
@@ -25,7 +25,8 @@ export function searchTitle(search: string): string {
   const q = queryOfURL(search);
   const words = q.q.trim();
   if (words !== "") return titled(words);
-  if (q.tag !== undefined) return titled(`tag ${q.tag}`);
+  const tags = tagsOfQuery(q);
+  if (tags.length > 0) return titled(`tag ${tags.join(" ")}`);
   return titled("every asset");
 }
 

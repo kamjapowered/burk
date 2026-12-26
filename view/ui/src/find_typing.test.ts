@@ -6,7 +6,8 @@ import { createFindTyping, typedQuery } from "./find_typing";
 describe("typedQuery", () => {
   test("keeps what the screen searches, the words changed", () => {
     const cases: [string, string, string, string, object][] = [
-      ["the_search_keeps_kind_pack_and_tag", "/", "?q=cell&kind=audio&pack=p&tag=ui", "door", { q: "door", kind: "audio", pack: "p", tag: "ui" }],
+      ["the_search_keeps_kind_pack_and_tag", "/", "?q=cell&kind=audio&pack=p&tag=ui", "door", { q: "door", kind: "audio", pack: "p", tags: ["ui"] }],
+      ["the_search_keeps_multiple_tags", "/", "?q=cell&tag=audio&tag=sfx", "door", { q: "door", tags: ["audio", "sfx"] }],
       ["the_start", "/", "", "door", { q: "door" }],
       ["an_emptied_find", "/", "?q=cell", "", { q: "" }],
       ["a_pack_page_searches_its_pack", "/p/assets%2Fgrid.zip", "", "door", { q: "door", pack: "assets/grid.zip" }],

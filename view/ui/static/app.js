@@ -1,5 +1,20 @@
 // view/ui/src/api.ts
 var KINDS = ["image", "audio", "font", "model", "archive", "other"];
+function tagsOfQuery(q) {
+  const out = [];
+  const seen = new Set;
+  const add = (w) => {
+    if (w === undefined || w === "" || seen.has(w))
+      return;
+    seen.add(w);
+    out.push(w);
+  };
+  if (q.tags !== undefined)
+    for (const w of q.tags)
+      add(w);
+  add(q.tag);
+  return out;
+}
 
 class StaleCursor extends Error {
 }
@@ -9,8 +24,8 @@ async function search(query) {
     params.set("kind", query.kind);
   if (query.pack !== undefined)
     params.set("pack", query.pack);
-  if (query.tag !== undefined)
-    params.set("tag", query.tag);
+  for (const tag of tagsOfQuery(query))
+    params.append("tag", tag);
   if (query.limit !== undefined)
     params.set("limit", String(query.limit));
   if (query.after !== undefined)
@@ -270,13 +285,13 @@ function queryOfURL(search) {
   const q = { q: params.get("q") ?? "" };
   const kind = params.get("kind") ?? "";
   const pack = params.get("pack") ?? "";
-  const tag = params.get("tag") ?? "";
+  const tags = tagsOfQuery({ tags: params.getAll("tag") });
   if (kind !== "")
     q.kind = kind;
   if (pack !== "")
     q.pack = pack;
-  if (tag !== "")
-    q.tag = tag;
+  if (tags.length > 0)
+    q.tags = tags;
   return q;
 }
 function urlOfQuery(q) {
@@ -285,8 +300,8 @@ function urlOfQuery(q) {
     params.set("kind", q.kind);
   if (q.pack !== undefined && q.pack !== "")
     params.set("pack", q.pack);
-  if (q.tag !== undefined && q.tag !== "")
-    params.set("tag", q.tag);
+  for (const tag of tagsOfQuery(q))
+    params.append("tag", tag);
   return `/?${params}`;
 }
 function numberText(n) {
@@ -301,15 +316,36 @@ function headingText(q, total) {
   return `${numberText(total)} ${total === 1 ? "asset" : "assets"}`;
 }
 function everyAsset(q) {
-  return q.q.trim() === "" && (q.tag ?? "") === "";
+  return q.q.trim() === "" && tagsOfQuery(q).length === 0;
 }
 function nothingText(q) {
   return `nothing matches “${q}”`;
 }
-function renderTabs(counts, selected, pick) {
-  const all = KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0);
+function renderTabs(counts, selected, pick, allCount) {
+  const all = allCount ?? KINDS.reduce((n, k) => n + (counts[k] ?? 0), 0);
   const tab = (kind, count, picks) => ({ name: kind, count, on: picks === selected, pick: () => pick(picks), icon: icon(kind) });
   return tabList("kind", "data-kind", [tab("all", all, undefined), ...KINDS.map((k) => tab(k, counts[k] ?? 0, k))]);
+}
+function sortedTagCounts(tagCounts) {
+  if (tagCounts === undefined)
+    return [];
+  return Object.entries(tagCounts).filter(([, count]) => count > 0).sort(([a, ca], [b, cb]) => cb - ca || a.localeCompare(b));
+}
+function renderTagStrip(tagCounts, activeTags, toggle) {
+  const entries = sortedTagCounts(tagCounts);
+  const active = new Set(activeTags);
+  const strip = h("div", { class: "tag-strip", role: "group", "aria-label": "tags" }, ...entries.map(([tag, count]) => {
+    const on = active.has(tag);
+    return h("button", {
+      type: "button",
+      class: on ? "mark frame tag-chip tag-chip-on" : "mark frame tag-chip",
+      "data-tag": tag,
+      "aria-pressed": String(on),
+      onclick: () => toggle(tag)
+    }, h("span", { class: "tag-chip-name" }, tag), h("span", { class: "tag-chip-count" }, numberText(count)));
+  }));
+  strip.hidden = entries.length === 0;
+  return strip;
 }
 function renderPackToken(name, clear) {
   return h("button", { type: "button", class: "token mark frame", "data-token": "pack", title: `only the pack ${name}`, "aria-label": `remove the pack ${name}`, onclick: () => clear() }, h("span", { class: "token-text" }, name), icon("remove"));
@@ -789,6 +825,12 @@ async function readAsset(id, hint, packOf) {
 }
 
 // view/ui/src/tags.ts
+var KIND_SET = new Set(KINDS);
+function tagHref(word, derived) {
+  if (derived && KIND_SET.has(word))
+    return urlOfQuery({ q: "", kind: word });
+  return urlOfQuery({ q: "", tags: [word] });
+}
 function renderTags(words, opts) {
   const input = h("input", { type: "text", class: "tag-input", "aria-label": "new tags" });
   const typed = h("span", { class: "field frame tag-field" }, input);
@@ -813,12 +855,21 @@ function renderTags(words, opts) {
     }, (e) => opts.failed(e instanceof Error ? e.message : String(e)));
   };
   const draw = (now) => {
-    list.replaceChildren(...now.map(({ word, from }) => {
-      const mark = h("span", { class: "tag mark frame", "data-tag": word }, appLink(urlOfQuery({ q: "", tag: word }), { class: "tag-search" }, opts.follow, word));
-      if (from !== undefined)
-        mark.title = `a tag of the pack ${from}`;
-      else
+    list.replaceChildren(...now.map(({ word, from, derived }) => {
+      const attrs = {
+        class: derived ? "tag mark frame tag-derived" : "tag mark frame",
+        "data-tag": word
+      };
+      if (derived) {
+        attrs["data-derived"] = "true";
+        attrs.title = "derived tag";
+      } else if (from !== undefined) {
+        attrs.title = `a tag of the pack ${from}`;
+      }
+      const mark = h("span", attrs, appLink(tagHref(word, Boolean(derived)), { class: "tag-search" }, opts.follow, word));
+      if (!derived && from === undefined) {
         mark.append(h("button", { type: "button", class: "tag-remove", "aria-label": `remove ${word}`, onclick: () => edit([word], true) }, icon("remove")));
+      }
       return mark;
     }), add);
   };
@@ -927,7 +978,10 @@ function zone(name, ...children) {
   return h("div", { "data-part": name }, ...children);
 }
 function tagsOf(a) {
-  return (a.tags ?? []).map((word) => ({ word, from: a.pack_tags?.find((p) => p.tag === word)?.pack }));
+  const owner = (a.tags ?? []).map((word) => ({ word, from: a.pack_tags?.find((p) => p.tag === word)?.pack }));
+  const owned = new Set(owner.map((t) => t.word));
+  const derived = (a.derived_tags ?? []).filter((word) => !owned.has(word)).map((word) => ({ word, derived: true }));
+  return [...owner, ...derived];
 }
 function createInspector(a, p, opts, expanded) {
   const indexed = a.kind !== "archive";
@@ -942,7 +996,11 @@ function createInspector(a, p, opts, expanded) {
   };
   const identity = zone("identity", h("h2", { title: a.path }, baseName(a.path)), appLink(urlOfQuery({ q: "", pack: a.pack }), { class: "pack-link" }, opts.follow, p?.name ?? a.pack_name ?? a.pack), ...expanded ? [h("p", { "data-part": "path" }, a.path)] : [], h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))]));
   if (indexed) {
-    const edit = async (words, remove) => tagsOf(await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }));
+    const edit = async (words, remove) => {
+      const updated = await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words });
+      opts.tagsChanged?.();
+      return tagsOf(updated);
+    };
     identity.append(renderTags(tagsOf(a), { edit, failed: fail, follow: opts.follow }));
   }
   const put = button("put-in-bag primary", "", () => opts.put(a.id));
@@ -1387,21 +1445,36 @@ function tabsSlot(...children) {
 }
 function createSearchPanel(grid, go) {
   const count = h("h2", { class: "count" });
+  const head = h("div", { class: "panel-head" }, count);
   const tabs = tabsSlot();
   const panel = h("div", { class: "panel frame", id: RESULTS_ID, role: "tabpanel" });
   let shown = { q: "" };
+  function toggleTag(q, tag) {
+    const active = tagsOfQuery(q);
+    const next = active.includes(tag) ? active.filter((t) => t !== tag) : [...active, tag];
+    go({ ...q, tag: undefined, tags: next.length > 0 ? next : undefined });
+  }
+  function drawChrome(q, counts, tagCounts, total) {
+    shown = q;
+    const allCount = q.kind === undefined ? total : undefined;
+    tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind }), allCount));
+    count.replaceChildren(headingText(q, total));
+    head.replaceChildren(count, renderTagStrip(tagCounts, tagsOfQuery(q), (tag) => toggleTag(q, tag)));
+  }
   return {
     tabs,
     panel,
     counted(total) {
       count.replaceChildren(headingText(shown, total));
     },
-    showResults(q, counts, total) {
-      shown = q;
-      tabs.replaceChildren(renderTabs(counts, q.kind, (kind) => go({ ...q, kind })));
-      count.replaceChildren(headingText(q, total));
-      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || (q.tag ?? ""));
-      panel.replaceChildren(count, total === 0 ? h("p", { class: "nothing" }, nothing) : grid);
+    showCounts(q, counts, tagCounts, total) {
+      drawChrome(q, counts, tagCounts, total);
+    },
+    showResults(q, counts, tagCounts, total) {
+      drawChrome(q, counts, tagCounts, total);
+      const tags = tagsOfQuery(q);
+      const nothing = everyAsset(q) ? "no assets" : nothingText(q.q.trim() || tags.join(" "));
+      panel.replaceChildren(head, total === 0 ? h("p", { class: "nothing" }, nothing) : grid);
     }
   };
 }
@@ -2394,8 +2467,9 @@ function searchTitle(search) {
   const words = q.q.trim();
   if (words !== "")
     return titled(words);
-  if (q.tag !== undefined)
-    return titled(`tag ${q.tag}`);
+  const tags = tagsOfQuery(q);
+  if (tags.length > 0)
+    return titled(`tag ${tags.join(" ")}`);
   return titled("every asset");
 }
 function routeTitle(pathname, search, packs, held) {
@@ -2427,7 +2501,7 @@ function boot() {
   let assetPage = null;
   const thumbs = createThumbQueue();
   const inBag = (id) => bag.has(id);
-  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset };
+  const inspecting = { put: (id) => bag.toggle(id), inBag, follow, store: sessionStorage, thumbs, expand: openAsset, tagsChanged: refreshCounts };
   const side = createSide(inspecting, packInfo);
   const grid = createGrid({ thumbs, open: openAsset, counted: (total) => results.counted(total), chosen: side.choose, inBag });
   const bag = createBag((n) => {
@@ -2455,6 +2529,7 @@ function boot() {
   let shown = 0;
   let gridPage = "";
   let gridCounts = {};
+  let gridTagCounts = {};
   let gridTotal = 0;
   function follow(path) {
     history.pushState({ followed: true }, "", path);
@@ -2499,6 +2574,7 @@ function boot() {
   }
   function showTokens() {
     const q = location.pathname === "/" ? queryOfURL(location.search) : { q: "" };
+    const activeTags = tagsOfQuery(q);
     const drop = (without) => follow(urlOfQuery({ ...q, q: bar.words.value, ...without }));
     const tokens = [];
     if (q.pack !== undefined) {
@@ -2506,9 +2582,27 @@ function boot() {
       const name = listed.find((p) => p.key === key)?.name ?? baseName(key).replace(/\.zip$/i, "");
       tokens.push(renderPackToken(name, () => drop({ pack: undefined })));
     }
-    if (q.tag !== undefined)
-      tokens.push(renderTagMark(q.tag, () => drop({ tag: undefined })));
+    for (const tag of activeTags) {
+      const rest = activeTags.filter((t) => t !== tag);
+      tokens.push(renderTagMark(tag, () => drop({ tag: undefined, tags: rest.length > 0 ? rest : undefined })));
+    }
     bar.showTokens(tokens);
+  }
+  function refreshCounts() {
+    if (location.pathname !== "/")
+      return;
+    const mine = shown;
+    const q = queryOfURL(location.search);
+    search({ ...q, limit: 1 }).then((r) => {
+      if (mine !== shown || location.pathname !== "/")
+        return;
+      gridCounts = r.counts;
+      gridTagCounts = r.tag_counts ?? {};
+      gridTotal = r.total;
+      results.showCounts(q, gridCounts, gridTagCounts, gridTotal);
+    }).catch(() => {
+      return;
+    });
   }
   async function fillGrid(q, mine) {
     const first = await search({ ...q, limit: PAGE });
@@ -2518,8 +2612,9 @@ function boot() {
     const from = gridPage;
     gridPage = here();
     gridCounts = first.counts;
+    gridTagCounts = first.tag_counts ?? {};
     gridTotal = first.total;
-    results.showResults(q, first.counts, first.total);
+    results.showResults(q, first.counts, first.tag_counts, first.total);
     await spots.place(from, gridPage, q.kind, () => mine === shown);
   }
   function showSearch(fresh, mine) {
@@ -2529,7 +2624,7 @@ function boot() {
       bar.words.value = q.q;
     lay(results.tabs, results.panel, side.element);
     if (!fresh && gridPage !== "" && gridPage === here()) {
-      results.showResults(q, gridCounts, gridTotal);
+      results.showResults(q, gridCounts, gridTagCounts, gridTotal);
       side.choose(grid.selectedAsset);
       spots.back(gridPage).catch(say);
       return;
@@ -2568,11 +2663,11 @@ function boot() {
     const from = gridOfState(history.state);
     const q = queryOfURL(from.slice(from.indexOf("?") + 1));
     const slot = tabsSlot();
-    const draw = (counts) => slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind }))));
+    const draw = (counts, total) => slot.replaceChildren(renderTabs(counts, q.kind, (kind) => kind === q.kind ? collapse() : follow(urlOfQuery({ ...q, kind })), q.kind === undefined ? total : undefined));
     if (from !== "" && from === gridPage)
-      draw(gridCounts);
+      draw(gridCounts, gridTotal);
     else
-      search({ ...q, limit: 1 }).then((r) => draw(r.counts)).catch((e) => {
+      search({ ...q, limit: 1 }).then((r) => draw(r.counts, r.total)).catch((e) => {
         if (mine === shown)
           say(e);
       });

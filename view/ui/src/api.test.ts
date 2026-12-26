@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe("search", () => {
   test("asks GET /api/search with the words and every filter given", async () => {
-    await search({ q: "door* open", kind: "image", pack: "kenney", limit: 50 });
+    await search({ q: "door* open", kind: "image", pack: "kenney", tags: ["sfx", "horror"], limit: 50 });
     expect(calls).toHaveLength(1);
     const [call] = calls;
     expect(call.method).toBe("GET");
@@ -51,6 +51,7 @@ describe("search", () => {
     expect(call.url.searchParams.get("q")).toBe("door* open");
     expect(call.url.searchParams.get("kind")).toBe("image");
     expect(call.url.searchParams.get("pack")).toBe("kenney");
+    expect(call.url.searchParams.getAll("tag")).toEqual(["sfx", "horror"]);
     expect(call.url.searchParams.get("limit")).toBe("50");
   });
 

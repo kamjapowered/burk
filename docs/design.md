@@ -7,7 +7,7 @@ figma: `https://www.figma.com/design/MGkQCc0VBcrv59htvRy0XD/burk`. page `4 · sc
 ## rules
 
 - **immovable three-zone layout.** every view lands inside the same three areas (`1440 × 900` desktop-first, `decisions/0030`):
-  - **toolbar** (`1440 × 64`, static): `[jar] burk` logo on the left; centered fixed-width (`520 px`) search bar (`magnifier` icon, active filter tokens like `[collectible ×]` or `[kenney-1-bit ×]`, and `all` | `this view` scope toggle — no `"find"` label, no `[/]` keycap); four uniform `36 × 36` 1-bit pixel icon slots grouped on the right (`assets`, `packs`, `bag` with capped `99+` corner badge, `settings`).
+  - **toolbar** (`1440 × 64`, static): `[jar] burk` logo on the left; centered fixed-width (`520 px`) search bar (`magnifier` icon, active filter tokens like `[kenney-1-bit ×]` and repeatable `[sfx ×]` `[collectible ×]` tag tokens, and `all` | `this view` scope toggle — no `"find"` label, no `[/]` keycap); four uniform `36 × 36` 1-bit pixel icon slots grouped on the right (`assets`, `packs`, `bag` with capped `99+` corner badge, `settings`).
   - **inventory** (`1032 × 746`, with `42 px` per-view tabs sitting above it when a view has tabs).
   - **sidebar** (`336 × 746`): exact same top, bottom, and height as the inventory frame (excluding the tabs).
 - **the assets are the page.** the chrome is paper and one accent; colour belongs to the art. pixel art is drawn with `image-rendering: pixelated`, on the checkerboard (`--tile` and `--check`, 16 px squares).
@@ -20,12 +20,12 @@ figma: `https://www.figma.com/design/MGkQCc0VBcrv59htvRy0XD/burk`. page `4 · sc
 ## every view
 
 - **`assets` (`/`):**
-  - tabs: `all`, `image`, `audio`, `font`, `model`, `archive`, `other` with counts.
-  - inventory: count (`n found` / `n assets`) and the 7-column `128 px` slot grid. active tag/pack filters live as removable tokens inside the centered search bar.
+  - tabs: `all`, `image`, `audio`, `font`, `model`, `archive`, `other` with unified tag counts (`all` uses distinct asset total to avoid double-counting multi-kind assets).
+  - inventory: header row with count (`n found` / `n assets`) and a compact horizontal browsable tag-filter strip (`.tag-strip`, sorted by count descending then name, non-zero counts in the current view/tab, zero middots) whose chips toggle repeatable `[tag ×]` tokens in the centered search bar, above the 7-column `128 px` slot grid. active tag/pack filters live as removable tokens inside the centered search bar.
   - sidebar (standardized 4-zone inspector across all asset types):
     1. **preview (`300 × 240`, pure content, no overlaid controls):** checkerboard image, seekable pixel waveform (audio), live specimen (font), 3D orbit viewport (`.glb`/`.fbx`), or `.ext` placeholder (other / not indexed).
     2. **preview toolbar (fixed `32 px` directly below preview):** `image`: scale (`×20`) + `[expand]`; `audio`: `[play]`, `[loop]`, `[trim]` (wired in `m24`), time, `[expand]`; `font`: editable sample input + `[expand]`; `model`: `[play]`, `[loop]`, clip selector, `[expand]`; `other`: empty reserved `32 px` slot.
-    3. **identity + metadata + tags:** file name, clickable pack link (filters `assets` to that pack), uniform hug-width metadata marks (dimensions/duration/clips, size, licence), tag marks + `+` (omitted when not indexed).
+    3. **identity + metadata + tags:** file name, clickable pack link (filters `assets` to that pack), uniform hug-width metadata marks (dimensions/duration/clips, size, licence), removable owner tag marks (`tags` / `pack_tags`) alongside muted read-only clickable derived tag marks (`derived_tags`, deduplicated against owner tags, no remove `×`) + `+` (omitted when not indexed).
     4. **bottom actions (pinned, `36 px`):** `put in bag` (or `take out`) + `[copy]` icon button (omitted when not indexed).
 - **`assets (expanded)` (`/a/<id>` or clicking `[expand]`):**
   - inventory: full-size live preview (`996 × 666`) + the same `32 px` viewer toolbar below (`×` collapses back to the grid at the exact scroll/selection).

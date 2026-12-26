@@ -71,6 +71,11 @@
   color: var(--accent);
 }
 
+.mark.tag.tag-derived {
+  border-color: var(--edge);
+  color: var(--muted);
+}
+
 /* a licence: --new once confirmed, --accent while it is still to be */
 .mark.confirmed {
   border-color: var(--new);

@@ -40,9 +40,59 @@
   color: var(--muted);
 }
 
+.panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
 .count {
+  flex: none;
+  white-space: nowrap;
   font: var(--title);
   color: var(--ink);
+}
+
+.tag-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tag-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.tag-chip.mark.frame {
+  flex: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tag-chip.mark.frame:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.tag-chip.mark.frame.tag-chip-on,
+.tag-chip.mark.frame[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tag-chip-count {
+  font: var(--small);
+  color: var(--muted);
+}
+
+.tag-chip.tag-chip-on .tag-chip-count {
+  color: var(--accent);
 }
 
 /* the grid of slots; its scrollbar sits in the panel's padding */

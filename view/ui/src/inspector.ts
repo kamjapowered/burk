@@ -23,6 +23,7 @@ export interface InspectorOptions {
   thumbs: ThumbQueue; // keeps a model's thumbnail
   expand: (a: Asset) => void;
   decide?: (id: string, which: "pick" | "reject") => void; // a shortlist's item: its actions are pick and reject
+  tagsChanged?: () => void; // notified after PUT /api/tags succeeds
 }
 
 // Inspector is section.chosen of one asset; leave stops what it started.
@@ -44,9 +45,13 @@ function zone(name: string, ...children: Node[]): HTMLElement {
   return h("div", { "data-part": name }, ...children);
 }
 
-// tagsOf is a's tags, each a pack around it holds naming that pack.
-function tagsOf(a: Asset): TagWord[] {
-  return (a.tags ?? []).map((word) => ({ word, from: a.pack_tags?.find((p) => p.tag === word)?.pack }));
+// tagsOf is a's owner tags (each a pack around it holds naming that pack)
+// followed by its read-only derived tags not already in owner tags.
+export function tagsOf(a: Asset): TagWord[] {
+  const owner = (a.tags ?? []).map((word) => ({ word, from: a.pack_tags?.find((p) => p.tag === word)?.pack }));
+  const owned = new Set(owner.map((t) => t.word));
+  const derived = (a.derived_tags ?? []).filter((word) => !owned.has(word)).map((word) => ({ word, derived: true }));
+  return [...owner, ...derived];
 }
 
 // createInspector is a's sidebar; p is its pack, null when it could not be
@@ -72,7 +77,11 @@ export function createInspector(a: Asset, p: PackInfo | null, opts: InspectorOpt
     h("div", { class: "marks" }, ...shapes, mark(sizeText(a.size)), ...(p === null ? [] : [mark(licenceText(p.licence), licenceLook(p.licence))])),
   );
   if (indexed) {
-    const edit = async (words: string[], remove: boolean) => tagsOf(await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words }));
+    const edit = async (words: string[], remove: boolean) => {
+      const updated = await putTags(remove ? { id: a.id, words, remove } : { id: a.id, words });
+      opts.tagsChanged?.();
+      return tagsOf(updated);
+    };
     identity.append(renderTags(tagsOf(a), { edit, failed: fail, follow: opts.follow }));
   }
 

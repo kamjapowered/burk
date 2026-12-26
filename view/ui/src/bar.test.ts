@@ -116,9 +116,11 @@ describe("the kind tabs", () => {
     expect(got.every((t) => classes(t).includes("frame"))).toBe(true);
   });
 
-  test("each tab shows its kind's count; all their sum", () => {
+  test("each tab shows its kind's count; all their sum, or allCount when given (no double-counting)", () => {
     const got = tabs(fake(renderTabs(counts, "audio", () => {})));
     expect(got.map((t) => part(t, "tab-count"))).toEqual(["28", "19", "5", "1", "1", "1", "1"]);
+    const noDouble = tabs(fake(renderTabs(counts, undefined, () => {}, 27)));
+    expect(noDouble.map((t) => part(t, "tab-count"))).toEqual(["27", "19", "5", "1", "1", "1", "1"]);
   });
 
   test("a kind the counts leave out counts 0", () => {

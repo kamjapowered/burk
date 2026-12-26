@@ -173,9 +173,24 @@ export interface SearchQuery {
   q: string;
   kind?: string;
   pack?: string;
-  tag?: string; // only assets the owner gave this word
+  tag?: string; // single-tag alias, normalized with tags
+  tags?: string[]; // repeatable tag filters (AND semantics)
   limit?: number;
   after?: string; // the next of the page before
+}
+
+// tagsOfQuery returns the deduplicated, non-empty tag filters of q.
+export function tagsOfQuery(q: Pick<SearchQuery, "tag" | "tags">): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (w: string | undefined) => {
+    if (w === undefined || w === "" || seen.has(w)) return;
+    seen.add(w);
+    out.push(w);
+  };
+  if (q.tags !== undefined) for (const w of q.tags) add(w);
+  add(q.tag);
+  return out;
 }
 
 // StaleCursor is search's error when the index changed since the page whose
@@ -189,7 +204,7 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
   const params = new URLSearchParams({ q: query.q });
   if (query.kind !== undefined) params.set("kind", query.kind);
   if (query.pack !== undefined) params.set("pack", query.pack);
-  if (query.tag !== undefined) params.set("tag", query.tag);
+  for (const tag of tagsOfQuery(query)) params.append("tag", tag);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.after !== undefined) params.set("after", query.after);
   const res = await fetch(`/api/search?${params}`);
