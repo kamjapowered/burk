@@ -1,6 +1,6 @@
 # status
 
-active: none — `m23.1` (unified tags in index, cli, and api; `decisions/0034`) is closed (`milestones/m23.1.md`). next: `m23.2` (tag-backed tabs, browsable content-tag filters, and read-only derived tags in `burk serve`, `issues/0009`).
+active: `m23.2` (unified tags ui in `burk serve`; `issues/0009`, `decisions/0034`).
 
 ## where things are
 
