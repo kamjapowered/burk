@@ -2699,6 +2699,13 @@ function createWaveQueue(load = loadPeaks, capacity = CAPACITY) {
       if (job === undefined)
         return;
       const { id, size } = job.asset;
+      const known = peaks(id);
+      if (known !== undefined) {
+        jobs.delete(id);
+        for (const draw of job.places.values())
+          draw(known);
+        continue;
+      }
       if (![...job.places.keys()].some((p) => p.isConnected)) {
         jobs.delete(id);
         continue;

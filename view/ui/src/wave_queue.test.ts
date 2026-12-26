@@ -79,6 +79,20 @@ test("a sound that fails or is too large is never drawn nor tried again", async 
   expect(drawn).toBe(0);
 });
 
+test("a sound kept while it waits is drawn without being decoded", async () => {
+  const { asked, answers, load } = decoder();
+  const q = createWaveQueue(load);
+  const drawn: number[] = [];
+  for (const id of ["a", "b"]) q.want(sound(id), place(), () => undefined);
+  q.want(sound("c"), place(), (p) => drawn.push(p[0]!));
+  await settle();
+  q.keep("c", [0.5]);
+  answers.get("/raw/a")!.give([1]);
+  await settle();
+  expect(asked).toEqual(["/raw/a", "/raw/b"]);
+  expect(drawn).toEqual([0.5]);
+});
+
 test("past its capacity the peaks used longest ago are dropped", () => {
   const q = createWaveQueue(decoder().load, 2);
   q.keep("a", [1]);

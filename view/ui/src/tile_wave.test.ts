@@ -37,4 +37,5 @@ test("kept peaks are drawn at once in the glyph's place, the length staying", ()
 test("a compact row keeps the audio glyph", () => {
   const face = bagFace(sound) as HTMLElement;
   expect(bars(face)).toHaveLength(0);
+  expect(classes(fake(face))).toEqual(["icon", "icon-audio"]);
 });

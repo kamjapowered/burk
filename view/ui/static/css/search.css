@@ -154,7 +154,12 @@
   font: var(--small);
 }
 
-/* an audio's waveform, its bars cut by tile.ts, in the glyph's place */
+/* an audio's glyph, then its waveform; no line box under the glyph */
+.tile-wave {
+  display: flex;
+}
+
+/* an audio's waveform, its bars cut by tile.ts */
 .wave-bars {
   width: 112px;
   height: 64px;

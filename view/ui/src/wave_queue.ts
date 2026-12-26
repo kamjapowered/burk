@@ -67,6 +67,13 @@ export function createWaveQueue(load: typeof loadPeaks = loadPeaks, capacity = C
       const job = waiting.shift();
       if (job === undefined) return;
       const { id, size } = job.asset;
+      // a viewer may have decoded it while it waited.
+      const known = peaks(id);
+      if (known !== undefined) {
+        jobs.delete(id);
+        for (const draw of job.places.values()) draw(known);
+        continue;
+      }
       // scrolled away before its turn: asked again when its tile is shown.
       if (![...job.places.keys()].some((p) => p.isConnected)) {
         jobs.delete(id);

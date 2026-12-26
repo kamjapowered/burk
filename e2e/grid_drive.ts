@@ -56,7 +56,7 @@ export interface Thumbed {
   stone: Face[];
   door: Face[];
   cell: Face[];
-  raw: string[]; // every /raw/ url the page loaded as an image
+  raw: string[]; // every /raw/ url the page fetched, the audio tiles' left out
   failed: string[]; // every /thumb/ url answered other than 200
 }
 
@@ -174,11 +174,12 @@ async function chips(page: Page): Promise<Chipped> {
 
 // faces loads /?q=words and returns each image tile's face once every one
 // has loaded or failed.
-async function faces(page: Page, words: string): Promise<Face[]> {
+async function faces(page: Page, words: string, sounds: Set<string>): Promise<Face[]> {
   await page.goto(url + "/?q=" + encodeURIComponent(words));
   await page.waitForSelector(".tile[data-index]", { timeout: 5_000 });
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".tile img")].every((i) => i.complete));
   await shot(page, `thumbs-${words}`);
+  for (const id of await page.locator('.tile[data-kind="audio"]').evaluateAll((tiles) => tiles.map((t) => t.getAttribute("data-id") ?? ""))) sounds.add(id);
   return page.locator(".tile").evaluateAll((tiles) =>
     tiles.flatMap((tile) => {
       const img = tile.querySelector("img");
@@ -200,16 +201,18 @@ async function thumbs(page: Page): Promise<Thumbed> {
   const raw: string[] = [];
   const failed: string[] = [];
   page.on("request", (r) => {
-    // a sound tile reads /raw for its waveform; an image tile never does.
-    if (r.resourceType() === "image" && new URL(r.url()).pathname.startsWith("/raw/")) raw.push(r.url());
+    if (new URL(r.url()).pathname.startsWith("/raw/")) raw.push(r.url());
   });
   page.on("response", (r) => {
     if (new URL(r.url()).pathname.startsWith("/thumb/") && r.status() !== 200) failed.push(`${r.status()} ${r.url()}`);
   });
-  const stone = await faces(page, "stone");
-  const door = await faces(page, "door");
-  const cell = await faces(page, "cell");
-  return { stone, door, cell, raw, failed };
+  const sounds = new Set<string>();
+  const stone = await faces(page, "stone", sounds);
+  const door = await faces(page, "door", sounds);
+  const cell = await faces(page, "cell", sounds);
+  // a sound tile reads /raw for its waveform; nothing else does.
+  const others = raw.filter((u) => !sounds.has(new URL(u).pathname.slice("/raw/".length)));
+  return { stone, door, cell, raw: others, failed };
 }
 
 const scenarios: Record<string, (page: Page) => Promise<Report["result"]>> = { scroll, chips, thumbs };
