@@ -1,0 +1,37 @@
+{
+  "old": "assets/pack_v1.zip",
+  "new": "assets/pack_v2.zip",
+  "added": [
+    {
+      "path": "Audio/new click.ogg",
+      "size": 120
+    },
+    {
+      "path": "inner.zip!/b.png",
+      "size": 7
+    }
+  ],
+  "removed": [
+    {
+      "path": "License.txt",
+      "size": 3
+    },
+    {
+      "path": "z.png",
+      "size": 0
+    }
+  ],
+  "changed": [
+    {
+      "path": "Sprites/door.png",
+      "old_size": 100,
+      "new_size": 140
+    },
+    {
+      "path": "inner.zip!/a.png",
+      "old_size": 9,
+      "new_size": 9
+    }
+  ],
+  "unchanged": 5
+}

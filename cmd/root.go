@@ -42,6 +42,8 @@ func newRoot(version string) *cobra.Command {
 	root.AddCommand(newTag())
 	root.AddCommand(newShortlist())
 	root.AddCommand(newExport())
+	root.AddCommand(newDiff())
+	root.AddCommand(newPackRename())
 	root.AddCommand(newServe())
 	root.SetFlagErrorFunc(func(c *cobra.Command, err error) error {
 		return fmt.Errorf("%w: run %s --help", err, c.CommandPath())
