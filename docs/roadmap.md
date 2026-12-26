@@ -20,7 +20,7 @@ every milestone ends the same way:
 
 ## horizon h2 — burk as a daily asset tool
 
-tracked in `docs/issues/0001`–`0004` and `0006`–`0011` (`0005` parked as h3 until `m19`–`m26` are tried in `m15`).
+tracked in `docs/issues/0001`–`0004` and `0006`–`0018` (`0005` parked as h3 until `m19`–`m27` are tried in `m15`).
 
 ### m19: embedded file metadata (`issues/0001`)
 
@@ -44,22 +44,30 @@ slices (promises written when `m23` starts):
 - `m23.2`: category browsing and filtering in `burk serve`
 - `m23.3`: audit all error displays in `burk serve` and unify error messages into non-shifting toast notifications (`issues/0018`)
 
-### m24: strip audio silence (`issues/0010`)
+### m24: audio silence trimming & grid waveforms (`issues/0010`, `issues/0015`)
 slices (promises written when `m24` starts):
 - `m24.1`: leading/trailing silence trimming in backend + cli (`burk export` / audio stream)
 - `m24.2`: silence-strip toggle in `burk serve` preview and export
+- `m24.3`: render waveforms on audio grid tiles instead of the generic speaker icon (`issues/0015`)
 
-### m25: animation mannequin player (`issues/0011`)
+### m25: 3d viewer loading & animation mannequin (`issues/0011`, `issues/0012`)
 slices (promises written when `m25` starts):
-- `m25.1`: default mannequin ("x-bot") in `viewer3d.js` so animation-only `.fbx` and `.glb` clips play visibly
+- `m25.1`: default mannequin ("x-bot") in `viewer3d.js` so animation-only `.fbx` and `.glb` clips play visibly (`issues/0011`)
+- `m25.2`: graceful 3d viewer loading: show cached thumbnail (or first frame) with a loading indicator until the live scene is ready (`issues/0012`)
 
 ### m26: pack update diff & pack key rename (`issues/0004`)
 slices (promises written when `m26` starts):
 - `m26.1`: `burk diff <old-pack> <new-pack>` (`--json` too) and `burk pack-rename <old-key> <new-key>` (migrates `licences.json`, `tags.json`, `shortlists.json` under locks)
 
+### m27: ui chrome & filtering polish (`issues/0013`, `issues/0014`, `issues/0016`, `issues/0017`)
+slices (promises written when `m27` starts):
+- `m27.1`: settings option to hide dotfiles and dot-directories in config, index/search, and `burk serve` (`issues/0013`)
+- `m27.2`: render font grid tiles' `"Aa"` preview in each asset's own typeface (`issues/0014`)
+- `m27.3`: custom burk-styled dropdowns across `burk serve`, including clicking the triangle on the animation clip dropdown (`issues/0016`, `issues/0017`)
+
 ## horizon h3 — parked
 
-- `0005`: optional offline semantic content search (external sidecar) — revisit after `m19`–`m26` are used in `m15`
+- `0005`: optional offline semantic content search (external sidecar) — revisit after `m19`–`m27` are used in `m15`
 
 ---
 
