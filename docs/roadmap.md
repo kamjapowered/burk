@@ -60,11 +60,7 @@ done: `milestones/m27.1.md` (hide dotfiles and dot-directories in config, index/
 
 ### m28: post-h2 polish (`issues/0019`–`0029`)
 
-#### m28.1: index & audio trim fixes (`issues/0021`, `issues/0022`)
-- [x] `hide_dotfiles` defaults to `true` (including when omitted from `config.json` or when no `config.json` exists, and serialized explicitly when `false`), bumps `store.Version` to `14`, and excludes both dot-prefixed segments and `__MACOSX` directories across roots, folders, zips and nested zips
-- [x] audio silence trimming supports selectable thresholds (`-50`, `-40`, `-36`, `-30` dB, default `-40` dB) across `adapter/audio`, `config.json`/`/api/settings` (`audio_trim_db`), `burk export --trim-db`, `GET /raw/{id}?trim=1&db=N`, and `POST /api/export` (`trim_db`)
-- [x] `burk serve` provides a custom burk-styled threshold dropdown (`-50 dB`, `-40 dB`, `-36 dB`, `-30 dB`) beside `[trim]` in the audio viewer (updating audio + waveform live) and under `defaults` in `settings` (persisting `audio_trim_db`)
-- [ ] verified against real samples (`door_open.wav`, `wood_small_hollow.wav`, and `__MACOSX` / `._*` entries) with `just check` and `just real` green
+done: `milestones/m28.1.md` (`hide_dotfiles` default `true` + `__MACOSX` exclusion + selectable audio trim threshold dropdown `-50/-40/-36/-30 dB`, closes `issues/0021`, `issues/0022`).
 
 #### m28.2: 3d viewer fixes & `.obj` preview (`issues/0019`, `issues/0024`, `issues/0029`)
 - [ ] binary `.fbx` files with longer binary footers load in `viewer3d.js` without `Unknown property type` errors

@@ -53,7 +53,7 @@ a new library or format is a port in `domain/port/`, an implementation in `adapt
     burk licence <pack> [--file <path>] [--label <text>]
     burk tag <id|pack> <word>... [--remove]
     burk shortlist create|list|show|decide|close ...
-    burk export <game> [<id>...] [--to <dir>] [--trim] [--dry-run] [--json]
+    burk export <game> [<id>...] [--to <dir>] [--trim] [--trim-db N] [--dry-run] [--json]
     burk diff <old-pack> <new-pack> [--root <path>] [--json]
     burk pack-rename <old-key> <new-key> [--dry-run] [--json]
     burk index [--full] [--root <path>]
