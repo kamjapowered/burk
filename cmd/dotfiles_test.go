@@ -210,8 +210,8 @@ func TestDotfilesSettingIsKeptInConfigJSON(t *testing.T) {
 }
 
 func TestDotfilesIndexVersionIsBumped(t *testing.T) {
-	if store.Version != 14 {
-		t.Errorf("store.Version = %d, want 14: the index records hide_dotfiles", store.Version)
+	if store.Version != 15 {
+		t.Errorf("store.Version = %d, want 15: the index records hide_dotfiles", store.Version)
 	}
 }
 

@@ -30,8 +30,8 @@ export interface PackTag {
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many
-// assets matched in all, how many of each kind matched with kind= ignored
-// (every kind, 0 included: the kind tabs), and the cursor that asks for the
+// assets matched in all, how many of each tab tag matched with kind= ignored
+// (every tab tag, 0 included), and the cursor that asks for the
 // next page as after=; left out on the last page.
 export interface SearchResult {
   total: number;
@@ -162,8 +162,8 @@ export interface ExportStep {
   owner?: string;
 }
 
-// KINDS are the index's kinds, in the order burk lists them: the kind chips.
-export const KINDS = ["image", "audio", "font", "model", "archive", "other"] as const;
+// KINDS are the search tab tags, in display order.
+export const KINDS = ["image", "audio", "video", "model", "animation", "font", "other"] as const;
 
 // ErrorBody is every error's answer, with a 4xx or 5xx status.
 export interface ErrorBody {

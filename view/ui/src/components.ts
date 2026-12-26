@@ -7,7 +7,7 @@ import { h, type Attrs, type Child } from "./dom";
 
 // ICONS are the drawn glyphs: the all tab, each kind, remove, and open (a
 // link to a file in a tab of its own).
-export const ICONS = ["all", "image", "audio", "font", "model", "archive", "other", "remove", "open"] as const;
+export const ICONS = ["all", "image", "audio", "video", "font", "model", "animation", "archive", "other", "remove", "open"] as const;
 export type IconName = (typeof ICONS)[number];
 
 // PixelName is a 16 × 16 pixel icon of the toolbars (decisions/0033).

@@ -1,17 +1,17 @@
 package store
 
-import "burk/domain/model"
+import (
+	"slices"
 
-// kindTagList is the SQL list of the six file-type kind tags.
-const kindTagList = `'image', 'audio', 'font', 'model', 'archive', 'other'`
+	"burk/domain/model"
+)
 
-// isKindTag reports whether tag is one of the six file-type kind tags.
+// kindTagList is the SQL list of the seven tab tags.
+const kindTagList = `'image', 'audio', 'video', 'model', 'animation', 'font', 'other'`
+
+// isKindTag reports whether tag is one of the tab tags.
 func isKindTag(tag string) bool {
-	switch model.Kind(tag) {
-	case model.KindImage, model.KindAudio, model.KindFont, model.KindModel, model.KindArchive, model.KindOther:
-		return true
-	}
-	return false
+	return slices.Contains(model.TabKinds(), model.Kind(tag))
 }
 
 // searchStats returns kind-tab counts (ignoring q.Kind), non-kind tag counts
@@ -45,7 +45,7 @@ func (s *Store) searchStats(q model.Query) (map[model.Kind]int, map[string]int, 
 		return nil, nil, 0, err
 	}
 	total := counts[q.Kind]
-	if total == 0 {
+	if total == 0 && isKindTag(string(q.Kind)) {
 		return counts, nil, 0, nil
 	}
 	tagArgs := append([]any{string(q.Kind)}, args...)
@@ -56,6 +56,9 @@ func (s *Store) searchStats(q model.Query) (map[model.Kind]int, map[string]int, 
 		WHERE `+where+` GROUP BY t.tag`,
 		tagArgs...,
 	)
+	if !isKindTag(string(q.Kind)) {
+		total = tagCounts[string(q.Kind)]
+	}
 	return counts, tagCounts, total, err
 }
 

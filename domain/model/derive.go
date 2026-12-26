@@ -82,40 +82,45 @@ var audioTokens = map[string]string{
 
 // DeriveTags returns the sorted, deduplicated lowercase tags derived for an
 // asset from its kind, pack name, path, duration, and embedded metadata: its
-// file-type tag plus any applicable multi-label content tags.
+// tab tag plus any applicable multi-label content tags.
 func DeriveTags(kind Kind, packName, assetPath string, duration time.Duration, meta map[string]string) []string {
 	var tags []string
-	if kind != "" {
-		tags = append(tags, strings.ToLower(string(kind)))
-	}
 	switch kind {
 	case KindModel:
-		tags = append(tags, deriveModelTags(packName, assetPath, meta)...)
+		tags = deriveModelTags(packName, assetPath, duration, meta)
+	case KindArchive:
+		tags = []string{"other", "archive"}
+	case KindOther:
+		tags = []string{"other"}
 	case KindImage:
-		tags = append(tags, deriveVisualTags(packName, assetPath)...)
+		tags = append([]string{"image"}, deriveVisualTags(packName, assetPath)...)
 	case KindAudio:
-		tags = append(tags, deriveAudioTags(packName, assetPath, duration, meta)...)
+		tags = append([]string{"audio"}, deriveAudioTags(packName, assetPath, duration, meta)...)
+	default:
+		if kind != "" {
+			tags = []string{strings.ToLower(string(kind))}
+		}
+	}
+	if (kind == KindOther || kind == KindArchive) && projectFile(assetPath) {
+		tags = append(tags, "project")
 	}
 	slices.Sort(tags)
 	return slices.Compact(tags)
 }
 
-// deriveModelTags derives content tags for 3D models, giving embedded clip,
+// deriveModelTags derives the tab and content tags for 3D models, giving embedded clip,
 // mesh, and rig metadata precedence over path and pack tokens.
-func deriveModelTags(packName, assetPath string, meta map[string]string) []string {
+func deriveModelTags(packName, assetPath string, duration time.Duration, meta map[string]string) []string {
 	var out []string
-	hasClips := strings.TrimSpace(meta["clips"]) != ""
+	animated := strings.TrimSpace(meta["clips"]) != "" || duration.Milliseconds() > 0
 	meshes, _ := strconv.Atoi(strings.TrimSpace(meta["meshes"]))
 	hasRig := strings.TrimSpace(meta["rig"]) != ""
 	bones, _ := strconv.Atoi(strings.TrimSpace(meta["bones"]))
 
 	// An animation-only file (clips with no meshes) is purely an animation clip,
 	// even when it carries a skeleton rig or bones (e.g. Mixamo "Without Skin").
-	if hasClips && meshes == 0 {
-		return []string{"animations"}
-	}
-	if hasClips {
-		out = append(out, "animations")
+	if animated && meshes == 0 {
+		return []string{"animation"}
 	}
 	if hasRig || bones > 0 {
 		out = append(out, "characters")
@@ -125,7 +130,21 @@ func deriveModelTags(packName, assetPath string, meta map[string]string) []strin
 	if len(out) == 0 {
 		out = append(out, matchTokens(packName, visualTokens)...)
 	}
-	return out
+	if animated {
+		out = slices.DeleteFunc(out, func(tag string) bool { return tag == "animations" })
+		return append(out, "animation")
+	}
+	return append(out, "model")
+}
+
+// projectFile identifies editable source and project formats.
+func projectFile(assetPath string) bool {
+	switch strings.ToLower(path.Ext(assetPath)) {
+	case ".blend", ".psd", ".ase", ".aseprite", ".xcf", ".uasset", ".umap", ".tscn", ".tres", ".unitypackage",
+		".flp", ".als", ".c4d", ".max", ".mb", ".ma", ".spp", ".sbs", ".sbsar":
+		return true
+	}
+	return false
 }
 
 // deriveVisualTags derives content tags for images from path tokens first,

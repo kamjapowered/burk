@@ -18,7 +18,7 @@ import (
 
 // Version is the schema's version, kept in PRAGMA user_version. a db with
 // another version is rebuilt (decisions/0002).
-const Version = 14
+const Version = 15
 
 //go:embed schema.sql
 var schema string

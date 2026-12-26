@@ -9,8 +9,7 @@ import (
 // Kind is what an asset is, decided by its extension.
 type Kind string
 
-// The kinds. only image, audio and font are previewed; archive is listed, not
-// indexed; other is listed.
+// The technical kinds. archives and other files have no preview.
 const (
 	KindImage   Kind = "image"
 	KindAudio   Kind = "audio"
@@ -29,6 +28,8 @@ func KindOf(name string) Kind {
 		return KindImage
 	case ".wav", ".ogg", ".mp3", ".flac":
 		return KindAudio
+	case ".mp4", ".webm", ".mov":
+		return KindVideo
 	case ".ttf", ".otf":
 		return KindFont
 	case ".glb", ".obj", ".fbx":
@@ -41,5 +42,10 @@ func KindOf(name string) Kind {
 
 // Kinds returns every kind, in the order burk lists them.
 func Kinds() []Kind {
-	return []Kind{KindImage, KindAudio, KindFont, KindModel, KindArchive, KindOther}
+	return []Kind{KindImage, KindAudio, KindVideo, KindFont, KindModel, KindArchive, KindOther}
+}
+
+// TabKinds returns the tags used for search tabs and sibling counts.
+func TabKinds() []Kind {
+	return []Kind{KindImage, KindAudio, KindVideo, KindModel, "animation", KindFont, KindOther}
 }

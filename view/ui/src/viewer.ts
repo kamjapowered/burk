@@ -6,6 +6,7 @@
 // or .obj's orbit viewport (model_viewer.ts), or the file's extension.
 import type { Asset } from "./api";
 import { audioViewer } from "./audio_viewer";
+import { videoViewer } from "./video_viewer";
 import { icon } from "./components";
 import { h } from "./dom";
 import { modelFormat, modelViewer } from "./model_viewer";
@@ -26,7 +27,7 @@ export interface ViewerHooks {
   clipped?: (clips: number) => void; // a model's clips, once it is read
 }
 
-// Viewer is a viewer's element, .viewer.frame.<image|audio|font|model|none>,
+// Viewer is a viewer's element, .viewer.frame.<image|audio|video|font|model|none>,
 // its controls (null when nothing previews), and what leaving the page
 // undoes: the sound stops, the font's pin is released, the image's
 // observer disconnects and the model's scene goes.
@@ -49,6 +50,8 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
       return imageViewer(a, raw, hooks);
     case "audio":
       return audioViewer(a, raw, hooks);
+    case "video":
+      return videoViewer(a, raw, hooks);
     case "font":
       return fontViewer(a, hooks);
   }
@@ -58,7 +61,7 @@ export function viewerOf(a: Asset, hooks: ViewerHooks): Viewer {
 
 // previewed says whether a has a preview; any other file shows its extension.
 export function previewed(a: Asset): boolean {
-  return ["image", "audio", "font"].includes(a.kind) || (a.kind === "model" && modelFormat(a.path) !== null);
+  return ["image", "audio", "video", "font"].includes(a.kind) || (a.kind === "model" && modelFormat(a.path) !== null);
 }
 
 // noViewer is the file glyph and the extension of a file with no preview.

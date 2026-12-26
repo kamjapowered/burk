@@ -18,7 +18,7 @@ func newSearch() *cobra.Command {
 			"word of terms. _ and - split words; a trailing * makes a word a prefix: door*. " +
 			"with no terms and no --tag it lists every asset, by pack, then path.",
 	}
-	kind := c.Flags().String("type", "", "only assets of this kind")
+	kind := c.Flags().String("type", "", "only assets with this tab tag or archive")
 	pack := c.Flags().String("pack", "", "only assets of this pack, by name or key")
 	tags := c.Flags().StringArray("tag", nil, "only assets holding this tag (repeatable, AND); alone, every one of them")
 	limit := c.Flags().Int("limit", 50, "print at most this many hits")

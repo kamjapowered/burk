@@ -37,6 +37,8 @@ func KindFolder(k model.Kind) string {
 		return "images"
 	case model.KindAudio:
 		return "audio"
+	case model.KindVideo:
+		return "videos"
 	case model.KindFont:
 		return "fonts"
 	case model.KindModel:

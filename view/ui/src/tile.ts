@@ -111,6 +111,8 @@ function faceOf(a: Asset, name: string, thumbs?: ThumbQueue): Node[] {
       return [thumbOf(a, name, SPRITE_BOX)];
     case "audio":
       return [h("div", { class: "tile-wave" }, icon("audio")), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "video":
+      return [icon("video"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
     case "font":
       return [h("span", { class: "face-font" }, "Aa")];
   }

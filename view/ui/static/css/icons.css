@@ -39,6 +39,8 @@
 .icon-all { mask-image: url("/sprites/all.svg"); }
 .icon-image { mask-image: url("/sprites/image.svg"); }
 .icon-audio { mask-image: url("/sprites/audio.svg"); }
+.icon-video { mask-image: url("/sprites/video.svg"); }
+.icon-animation { mask-image: url("/sprites/animation.svg"); }
 .icon-font { mask-image: url("/sprites/font.svg"); }
 .icon-model { mask-image: url("/sprites/model.svg"); }
 .icon-archive { mask-image: url("/sprites/archive.svg"); }

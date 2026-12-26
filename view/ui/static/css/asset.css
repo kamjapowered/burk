@@ -38,6 +38,13 @@ section.asset > .panel.frame {
   image-rendering: pixelated;
 }
 
+.viewer.video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 /* the controls take the toolbar's width; what ends it sits at its right */
 .viewer-controls {
   flex: 1;

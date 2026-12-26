@@ -34,7 +34,19 @@
   color: var(--ink);
 }
 
-/* small, so seven tabs of a whole collection's counts fit the inventory */
+/* eight asset tabs with collection-wide counts fit the inventory. */
+.tabs[aria-label="kind"] .tab {
+  gap: 5px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.tabs[aria-label="kind"] .tab .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* small, so collection-wide counts fit next to their labels */
 .tab-count {
   font: var(--small);
   color: var(--muted);

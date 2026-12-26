@@ -84,10 +84,13 @@ func (s *Store) everyStats(q model.Query) (map[model.Kind]int, map[string]int, i
 		return nil, nil, 0, err
 	}
 	total := counts[q.Kind]
-	if total == 0 {
+	if total == 0 && isKindTag(string(q.Kind)) {
 		return counts, nil, 0, nil
 	}
 	tagCounts, err := s.everyKindTagCounts(q)
+	if !isKindTag(string(q.Kind)) {
+		total = tagCounts[string(q.Kind)]
+	}
 	return counts, tagCounts, total, err
 }
 

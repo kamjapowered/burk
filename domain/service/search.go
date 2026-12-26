@@ -62,7 +62,7 @@ func parseTerms(terms []string) []model.Term {
 // parseKind returns the kind called name, or an error listing the kinds.
 func parseKind(name string) (model.Kind, error) {
 	var names []string
-	for _, k := range model.Kinds() {
+	for _, k := range append(model.TabKinds(), model.KindArchive) {
 		if string(k) == name {
 			return k, nil
 		}

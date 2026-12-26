@@ -66,7 +66,7 @@ func toAssetJSON(a model.Asset, withCRC32 bool) assetJSON {
 }
 
 // SearchJSON writes the page as one json document: the counts hold every
-// kind, 0 included, and next, the cursor that --after takes for the page
+// tab tag, 0 included, and next, the cursor that --after takes for the page
 // after it, is left out on the last page.
 func SearchJSON(w io.Writer, p model.Page) error {
 	doc := struct {
@@ -76,7 +76,7 @@ func SearchJSON(w io.Writer, p model.Page) error {
 		Hits      []assetJSON    `json:"hits"`
 		Next      string         `json:"next,omitempty"`
 	}{Total: p.Total, Counts: map[string]int{}, TagCounts: p.TagCounts, Hits: make([]assetJSON, 0, len(p.Hits)), Next: p.Next}
-	for _, k := range model.Kinds() {
+	for _, k := range model.TabKinds() {
 		doc.Counts[string(k)] = p.Counts[k]
 	}
 	for _, h := range p.Hits {

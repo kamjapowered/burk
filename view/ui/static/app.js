@@ -1,5 +1,5 @@
 // view/ui/src/api.ts
-var KINDS = ["image", "audio", "font", "model", "archive", "other"];
+var KINDS = ["image", "audio", "video", "model", "animation", "font", "other"];
 function tagsOfQuery(q) {
   const out = [];
   const seen = new Set;
@@ -168,7 +168,7 @@ function h(tag, attrs, ...children) {
 }
 
 // view/ui/src/components.ts
-var ICONS = ["all", "image", "audio", "font", "model", "archive", "other", "remove", "open"];
+var ICONS = ["all", "image", "audio", "video", "font", "model", "animation", "archive", "other", "remove", "open"];
 function icon(name) {
   return h("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
 }
@@ -816,6 +816,8 @@ function faceOf(a, name, thumbs) {
       return [thumbOf(a, name, SPRITE_BOX)];
     case "audio":
       return [h("div", { class: "tile-wave" }, icon("audio")), h("span", { class: "face-text" }, a.duration_ms === undefined ? extensionText(name, a.kind) : durationText(a.duration_ms))];
+    case "video":
+      return [icon("video"), h("span", { class: "face-text" }, extensionText(name, a.kind))];
     case "font":
       return [h("span", { class: "face-font" }, "Aa")];
   }
@@ -1043,6 +1045,48 @@ function audioViewer(a, raw, hooks) {
   };
 }
 
+// view/ui/src/video_viewer.ts
+function videoViewer(a, raw, hooks) {
+  const video = h("video", { src: raw, preload: "metadata", playsinline: "" });
+  const element = h("div", { class: "viewer frame video" }, video);
+  const time = h("span", { class: "time" });
+  let left = false;
+  const play = playButton(() => {
+    if (video.paused) {
+      video.play().catch((e) => {
+        if (!left && !(e instanceof DOMException && e.name === "AbortError")) {
+          hooks.failed?.(`the video ${a.path} did not play: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      });
+    } else
+      video.pause();
+    draw();
+  });
+  const draw = () => {
+    play.show(!video.paused && !video.ended);
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    time.replaceChildren(`${clockText(video.currentTime)} / ${clockText(duration)}`);
+  };
+  draw();
+  for (const type of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "ended"]) {
+    video.addEventListener(type, draw);
+  }
+  video.addEventListener("error", () => {
+    if (!left)
+      hooks.failed?.(`the video ${a.path} did not load`);
+  });
+  return {
+    element,
+    controls: h("div", { class: "viewer-controls" }, play.element, loopButton(false, (on) => {
+      video.loop = on;
+    }), time),
+    leave() {
+      left = true;
+      video.pause();
+    }
+  };
+}
+
 // view/ui/src/font_queue.ts
 var AT_ONCE = 2;
 var CAPACITY = 128;
@@ -1150,6 +1194,8 @@ function viewerOf(a, hooks) {
       return imageViewer(a, raw, hooks);
     case "audio":
       return audioViewer(a, raw, hooks);
+    case "video":
+      return videoViewer(a, raw, hooks);
     case "font":
       return fontViewer(a, hooks);
   }
@@ -1157,7 +1203,7 @@ function viewerOf(a, hooks) {
   return format === null ? noViewer(a) : modelViewer(a, format, raw, hooks);
 }
 function previewed(a) {
-  return ["image", "audio", "font"].includes(a.kind) || a.kind === "model" && modelFormat(a.path) !== null;
+  return ["image", "audio", "video", "font"].includes(a.kind) || a.kind === "model" && modelFormat(a.path) !== null;
 }
 function noViewer(a) {
   return {

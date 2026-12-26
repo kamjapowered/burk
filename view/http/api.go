@@ -31,8 +31,8 @@ type PackTag struct {
 }
 
 // SearchResult is /api/search's answer: the hits of one page, how many
-// assets matched in all, how many of each kind matched with kind= ignored
-// (every kind, 0 included: the kind tabs), and the cursor that asks for the
+// assets matched in all, how many of each tab tag matched with kind= ignored
+// (every tab tag, 0 included), and the cursor that asks for the
 // next page as after=; left out on the last page.
 type SearchResult struct {
 	Total     int            `json:"total"`

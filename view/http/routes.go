@@ -47,6 +47,9 @@ var rawTypes = map[string]string{
 	".wav":   "audio/wav",
 	".mp3":   "audio/mpeg",
 	".flac":  "audio/flac",
+	".mp4":   "video/mp4",
+	".webm":  "video/webm",
+	".mov":   "video/quicktime",
 	".ttf":   "font/ttf",
 	".otf":   "font/otf",
 	".woff":  "font/woff",
@@ -114,7 +117,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 		Hits:      make([]Asset, 0, len(page.Hits)),
 		Next:      page.Next,
 	}
-	for _, k := range model.Kinds() {
+	for _, k := range model.TabKinds() {
 		out.Counts[string(k)] = page.Counts[k]
 	}
 	for _, h := range page.Hits {
